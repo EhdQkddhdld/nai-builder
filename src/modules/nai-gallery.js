@@ -734,13 +734,15 @@
     let rawSlots=[];
     try{rawSlots=window.rdMb401Codex?.getCastSlots?.()||[];}catch(_){}
     return chars.map((c,i)=>{
-      const rawName=String(castList[i]?.koName||castList[i]?.name||castList[i]?.label||"").trim();
-      const shortName=rawName?rawName.slice(0,4):"";
-      const label="캐릭"+(i+1);
-      const cellLabel=shortName||label;
-      const theme=window.rdMb401Codex?.getCastSlotTheme?.(rawSlots[i],i);
+      const sl=rawSlots[i]||null;
+      const disp=sl?window.rdMb401Codex?.getCastSlotDisplay?.(sl,i):null;
+      const rawName=String(disp?.short||disp?.full||castList[i]?.koName||castList[i]?.name||castList[i]?.label||"").trim();
+      const fallback="캐릭"+(i+1);
+      const realName=rawName||fallback;
+      const shortName=realName.slice(0,5);
+      const theme=window.rdMb401Codex?.getCastSlotTheme?.(sl,i);
       const tone=theme?.tone||("f"+((i%4)+1));
-      return {idx:i,cell:c.cell,label,shortName,cellLabel,tone,display:shortName?(label+" "+shortName):label};
+      return {idx:i,cell:c.cell,label:realName,shortName,cellLabel:shortName,tone,display:realName};
     });
   }
   function paintCoordPad(){

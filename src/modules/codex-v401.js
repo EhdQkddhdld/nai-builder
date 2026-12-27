@@ -7405,6 +7405,7 @@ const customGroups=readTabCustomGroups(tabId);
       id:typeof s?.id==='string'&&s.id?s.id:'cs_'+(i+1),
       role:s?.role==='partner'?'partner':'female',
       charId:typeof s?.charId==='string'?s.charId:'',
+      customName:typeof s?.customName==='string'?s.customName.trim().slice(0,24):'',
       tags:Array.isArray(s?.tags)?s.tags.filter(x=>x&&typeof x.tag==='string'&&x.tag.trim()).map(loadSlotTag):[],
       targets:Object.fromEntries(personTabs.map(k=>[k,Array.isArray(s?.targets?.[k])?s.targets[k].filter(t=>typeof t?.tag==='string'&&t.tag.trim()).map(loadSlotTag):[]])),
       ucTags:Array.isArray(s?.ucTags)?s.ucTags.filter(t=>typeof t?.tag==='string'&&t.tag.trim()).map(loadSlotTag):[],
@@ -7466,10 +7467,20 @@ const customGroups=readTabCustomGroups(tabId);
    if(!slot||slot.role!=='partner'||isFemaleCastSlot(slot))return false;
    return slotHasTag(slot,/\btentacles?\b/)&&!slotHasTag(slot,/\b(boy|male|man|orc|goblin|monster|furry|slime)\b/);
   }
+  function isSlotExplicitlyNamed(sl,cat){
+   if(!sl)return false;
+   if(typeof sl.customName==='string'&&sl.customName.trim())return true;
+   return Boolean(sl.charId&&cat[sl.charId]?.name);
+  }
   function getCastSlotDisplay(slot,idx){
-   const num=idx+1;
+   const i=Number.isInteger(idx)&&idx>=0?idx:Math.max(0,castSlots.indexOf(slot));
+   const num=i+1;
    const defFull='캐릭'+num;
    if(!slot)return {mode:'empty',short:String(num),full:defFull};
+   const custom=typeof slot.customName==='string'?slot.customName.trim():'';
+   if(custom){
+    return {mode:'custom',short:custom,full:custom};
+   }
    const cat=typeof getEffectiveCharacters==='function'?getEffectiveCharacters():{};
    const rawNamed=(slot.charId&&cat[slot.charId]?.name)||'';
    if(rawNamed){
@@ -7478,25 +7489,26 @@ const customGroups=readTabCustomGroups(tabId);
     const nm=/\bfutanari\b/.test(blob)?(baseName+'(후타)'):baseName;
     return {mode:'named',short:nm,full:nm};
    }
-   const hasAnyTags=Boolean(
-    (Array.isArray(slot.tags)&&slot.tags.length)||
-    (Array.isArray(slot.presetIds)&&slot.presetIds.length)||
-    (slot.targets&&Object.values(slot.targets).some(a=>Array.isArray(a)&&a.length))
-   );
-   if(!hasAnyTags){
-    if(slot.role==='partner'&&(slot.partnerKind||'male')==='male'){
-     return {mode:'generic',short:'남자'+num,full:'남자'+num};
-    }
-    return {mode:'empty',short:String(num),full:defFull};
+   const gender=getCastSlotGender(slot);
+   let genRank=1;
+   for(let j=0;j<i&&j<castSlots.length;j++){
+    const prev=castSlots[j];
+    if(!isSlotExplicitlyNamed(prev,cat)&&getCastSlotGender(prev)===gender)genRank+=1;
    }
-   const blob=getSlotCombinedTags(slot).join(', ').toLowerCase();
-   const isMale=/\b(boy|boys|male|man|men|1boy|2boys|faceless\s*male|shota|dilf)\b/.test(blob)||(slot.role==='partner'&&(slot.partnerKind||'male')==='male');
-   const isFemale=/\b(girl|girls|female|woman|women|1girl|2girls|milf|loli)\b/.test(blob);
-   if(isMale&&!isFemale)return {mode:'generic',short:'남자'+num,full:'남자'+num};
-   if(isFemale&&!isMale)return {mode:'generic',short:'여자'+num,full:'여자'+num};
-   if(slot.role==='partner')return {mode:'generic',short:'남자'+num,full:'남자'+num};
-   if(slot.role==='female'&&(Array.isArray(slot.tags)&&slot.tags.length))return {mode:'generic',short:'여자'+num,full:'여자'+num};
-   return {mode:'empty',short:String(num),full:defFull};
+   const prefix=gender==='male'?'남자':(gender==='female'?'여자':'이종');
+   const lbl=prefix+genRank;
+   return {mode:'generic',short:lbl,full:lbl};
+  }
+  function setCastSlotName(idx,name){
+   const sl=castSlots[idx];
+   if(!sl)return false;
+   const clean=String(name||'').trim().slice(0,24);
+   if((sl.customName||'')===clean)return false;
+   pushUndo(CAST_SLOTS_KEY,true);
+   sl.customName=clean;
+   saveCastSlots();
+   window.generate?.();
+   return true;
   }
   function getCastSlotLabel(slot,idx){
    return getCastSlotDisplay(slot,idx).full;
@@ -9008,6 +9020,7 @@ const customGroups=readTabCustomGroups(tabId);
   setActiveCastIdx:i=>{const next=Math.max(0,Math.min(castSlots.length-1,Number(i)||0));const changed=next!==activeCastIdx;activeCastIdx=next;return changed;},
   getCastSlotLabel,
   getCastSlotDisplay,
+  setCastSlotName,
   getCastSlotGender,
   getCastSlotTheme,
   getCastSummary,
