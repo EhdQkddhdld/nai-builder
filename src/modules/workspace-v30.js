@@ -6856,44 +6856,28 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        searchInput.setAttribute('aria-label','캐릭터 검색');
        searchInput.value=mb332CharQuery;
        searchWrap.classList.add('mb344-tools');
-       const directTagBtn=button('＋',()=>{
+       const charSearchBtn=button('',()=>{
         if(batch()||busy())return;
-        const raw=searchInput.value.trim();
-        if(!raw){searchInput.focus();window.rdToast?.('담을 캐릭터 태그를 입력해 주세요','warn');return;}
-        const tags=raw.split(',').map(s=>s.trim()).filter(Boolean);
-        const idx=api401?.getActiveCastIdx?.()??0;
-        let added=0;
-        for(const t of tags){if(api401?.toggleCastSlotTag?.(idx,t)!==undefined)added++;}
-        searchInput.value='';mb332CharQuery='';
-        mb332AfterSelect();paintCharGrid();
-        window.rdToast?.((added?tags.join(', ')+' 태그를 담았어요':'태그를 반영했어요'),'ok');
+        searchInput.focus();
+        mb332CharQuery=searchInput.value||'';
+        paintCharGrid();
        });
-       directTagBtn.id='mb52110-char-direct-btn';
-       directTagBtn.className='mb5205-direct-icon';
-       directTagBtn.setAttribute('aria-label','입력한 태그 직접 담기');
-       directTagBtn.title='직접 담기';
-       const newCharBtn=button('',()=>{
-        if(batch()||busy())return;
-        const orig=$('rd-char-add');
-        if(orig){orig.click();return;}
-        if(typeof window.startNewCharacter==='function')window.startNewCharacter();
-       });
-       newCharBtn.id='mb52110-char-new-btn';
-       newCharBtn.className='mb518-cadd-btn mb518-cadd-icon mb5205-direct-icon';
-       newCharBtn.setAttribute('aria-label','새 캐릭터 등록');
-       newCharBtn.title='새 캐릭터 등록';
+       charSearchBtn.id='mb52110-char-direct-btn';
+       charSearchBtn.className='mb5205-direct-icon mb52119-search-icon';
+       charSearchBtn.setAttribute('aria-label','캐릭터 검색');
+       charSearchBtn.title='검색';
        {const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
         svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','18');svg.setAttribute('height','18');
-        svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.85');
+        svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2.1');
         svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');
-        for(const d of ['M12 10v6M9 13h6','M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z']){
-         const p=document.createElementNS(NS,'path');p.setAttribute('d',d);svg.append(p);
-        }
-        newCharBtn.append(svg);}
-       searchWrap.append(searchInput,directTagBtn,newCharBtn);
+        const c=document.createElementNS(NS,'circle');c.setAttribute('cx','11');c.setAttribute('cy','11');c.setAttribute('r','7');
+        const p=document.createElementNS(NS,'path');p.setAttribute('d','m20 20-3.5-3.5');
+        svg.append(c,p);
+        charSearchBtn.append(svg);}
+       searchWrap.append(searchInput,charSearchBtn);
        const recentWrap=node('div',null,'mb332-qrecent');
        const gridWrap=node('div',null,'mb514-char-vsec-host');
-       body.prepend(searchWrap);body.append(recentWrap,gridWrap);
+       castBar.after(searchWrap);body.append(recentWrap,gridWrap);
 
        const makeCharPill=(src)=>{
         const ko=src.querySelector('.ko')?.textContent?.trim();
