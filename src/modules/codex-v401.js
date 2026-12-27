@@ -4638,16 +4638,14 @@
    return false;
   }
   function handleSearchEnter(listEl,rawQ,rowForTag){
-   /* v5.20.7: never auto-add/click tags on Enter or IME confirm; only direct card tap adds */
+   /* v5.21.21: never auto-add or outline-highlight exact match on Enter; keep exact match ranked at top only */
    if(!listEl||!rawQ)return false;
    const btns=Array.from(listEl.querySelectorAll('button[data-tag]')).filter(b=>!b.disabled&&!b.hidden);
    if(!btns.length)return false;
-   const exact=btns.length===1?btns[0]:btns.find(b=>isExactTagQueryMatch(rawQ,b.dataset.tag,rowForTag?rowForTag(b.dataset.tag):null));
-   const target=btns.find(b=>b.classList.contains('mb510-kbd-focus'))||exact||btns[0];
    for(const b of btns){b.classList.remove('mb510-kbd-focus');b.removeAttribute('aria-selected');}
-   target.classList.add('mb510-kbd-focus');
-   target.setAttribute('aria-selected','true');
-   target.scrollIntoView?.({block:'nearest'});
+   const exact=btns.length===1?btns[0]:btns.find(b=>isExactTagQueryMatch(rawQ,b.dataset.tag,rowForTag?rowForTag(b.dataset.tag):null));
+   if(listEl.scrollTop>0)listEl.scrollTop=0;
+   (exact||btns[0])?.scrollIntoView?.({block:'nearest'});
    return false;
   }
   function bindLiveTagSearch(input,paint,enter,immediate=()=>{},delay=120,opts={}){
@@ -5332,7 +5330,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      }
      if(!chip&&item&&arr){
       nameEl.classList.add('mb513-lp-target');
-      const curScopeKey=(id==='uc'&&!slotNo)?'uc':(slotNo?'slot-'+(slotNo-1):'common');
+      const curScopeKey=(id==='uc'&&!slotNo)?'uc':(slotNo?(id==='uc'?'slot-uc-'+(slotNo-1):'slot-'+(slotNo-1)):'common');
       const moveItemTo=(targetKey,targetLabel)=>{
        if(!row.isConnected||!arr.includes(item))return;
        const srcIdx=arr.indexOf(item);
@@ -5345,6 +5343,12 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        }else if(targetKey==='uc'){
         if(!Array.isArray(state.tabTags.uc))state.tabTags.uc=[];
         destArr=state.tabTags.uc;
+       }else if(targetKey.startsWith('slot-uc-')){
+        const sIdx=parseInt(targetKey.slice(8),10);
+        const sl=castSlots[sIdx];
+        if(!sl)return;
+        if(!Array.isArray(sl.ucTags))sl.ucTags=[];
+        destArr=sl.ucTags;
        }else if(targetKey.startsWith('slot-')){
         const sIdx=parseInt(targetKey.slice(5),10);
         const sl=castSlots[sIdx];
@@ -5357,63 +5361,28 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        if(!destArr||destArr===arr)return;
        pushUndo(slotNo?CAST_SLOTS_KEY:TAB_TAGS_KEY,true);
        const [moved]=arr.splice(srcIdx,1);
-       if(targetKey==='common'||targetKey==='uc'){delete moved.role;delete moved.rolePrefix;delete moved.autoPaired;}
+       if(targetKey==='common'||targetKey==='uc'||targetKey.startsWith('slot-uc-')){delete moved.role;delete moved.rolePrefix;delete moved.autoPaired;delete moved.pairTargets;}
        const exists=destArr.some(x=>normKey(x.tag)===normKey(moved.tag));
        if(!exists)destArr.push(moved);
        saveTabTags();
+       if(slotNo||targetKey.startsWith('slot-'))saveCastSlots();
        window.generate?.();
        paintTray();
        changed();
        window.rdRefreshCanvasQuickSheet?.();
        window.rdToast?.(exists?targetLabel+'에 이미 있어 정리했어요':targetLabel+'(으)로 옮겼어요','ok');
       };
-      const showMovePop=()=>{
-       const old=$('mb513-move-pop');if(old){old._closeMove?.();old.remove();}
-       const pop=ep(node('div','mb513-move-pop','mb513-move-pop'));
-       pop.setAttribute('role','menu');
-       pop.setAttribute('aria-label','태그 분류 이동');
-       let armT=0,off=null;
-       const closePop=()=>{
-        if(armT){clearTimeout(armT);armT=0;}
-        if(off){document.removeEventListener('pointerdown',off,true);off=null;}
-        row.classList.remove('mb513-lp-arming');
-        pop.remove();
-       };
-       pop._closeMove=closePop;
-       pop.append(node('span',null,'mb513-move-lbl','분류 이동'));
-       const opts=[{key:'common',label:'공용 (전체)',scope:'common'}];
-       castSlots.forEach((sl,si)=>{
-        const lbl=typeof getCastSlotLabel==='function'?getCastSlotLabel(sl,si):('캐릭 '+(si+1));
-        opts.push({key:'slot-'+si,label:lbl,scope:si===0?'c1':(si===1?'c2':'c3')});
-       });
-       opts.push({key:'uc',label:'제외 (UC)',scope:'uc'});
-       for(const opt of opts){
-        const isCur=opt.key===curScopeKey;
-        const mb=button(opt.label,()=>{
-         closePop();
-         if(!isCur)moveItemTo(opt.key,opt.label);
-        });
-        mb.className='mb513-move-btn';
-        mb.dataset.scope=opt.scope;
-        mb.disabled=isCur;
-        if(isCur)mb.setAttribute('aria-current','true');
-        pop.append(mb);
-       }
-       const cancelBtn=button('닫기',closePop);
-       cancelBtn.className='mb513-move-cancel';
-       pop.append(cancelBtn);
-       row.append(pop);
-       armT=setTimeout(()=>{armT=0;if(!pop.isConnected)return;off=e=>{if(!pop.contains(e.target))closePop();};document.addEventListener('pointerdown',off,true);},20);
-      };
-      let lpTimer=0,lpX=0,lpY=0,dragActive=false,dragMoved=false;
-      let ghostEl=null,dropBarEl=null,hoverKey='',hoverLabel='';
+      let lpTimer=0,lpX=0,lpY=0,dragActive=false,dragMoved=false,isTouchDrag=false;
+      let ghostEl=null,hoverKey='',hoverLabel='';
       let hoverRow=null,hoverPos='after',scrollRaf=0,lastPtrX=0,lastPtrY=0;
       const findScrollHost=()=>{
-       let el=tray.parentElement;
-       while(el&&el!==document.body){
+       const cand=[list,tray];
+       let cur=tray.parentElement;
+       while(cur&&cur!==document.body){cand.push(cur);cur=cur.parentElement;}
+       for(const el of cand){
+        if(!el)continue;
         const ov=getComputedStyle(el).overflowY;
-        if((ov==='auto'||ov==='scroll')&&el.scrollHeight>el.clientHeight+8)return el;
-        el=el.parentElement;
+        if((ov==='auto'||ov==='scroll'||ov==='overlay')&&el.scrollHeight>el.clientHeight+4)return el;
        }
        return document.scrollingElement||document.documentElement;
       };
@@ -5428,7 +5397,6 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        row.classList.remove('mb513-lp-arming','mb513-drag-source','mb518-drag-origin');
        document.body.classList.remove('mb513-tag-dragging');
        if(ghostEl){ghostEl.remove();ghostEl=null;}
-       if(dropBarEl){dropBarEl.remove();dropBarEl=null;}
        for(const el of document.querySelectorAll('.mb513-drop-over'))el.classList.remove('mb513-drop-over');
       };
       const startTagDrag=(cx,cy)=>{
@@ -5437,23 +5405,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        row.classList.remove('mb513-lp-arming');
        row.classList.add('mb513-drag-source','mb518-drag-origin');
        document.body.classList.add('mb513-tag-dragging');
-       const oldBar=$('mb513-drop-bar');if(oldBar)oldBar.remove();
        const oldGhost=$('mb513-drag-ghost');if(oldGhost)oldGhost.remove();
-       dropBarEl=ep(node('div','mb513-drop-bar','mb513-drop-bar mb518-sticky-drop'));
-       const opts=[{key:'common',label:'공용',full:'공용 (전체)',scope:'common'}];
-       castSlots.forEach((sl,si)=>{
-        const lbl=typeof getCastSlotLabel==='function'?getCastSlotLabel(sl,si):('캐릭 '+(si+1));
-        opts.push({key:'slot-'+si,label:lbl,full:lbl,scope:si===0?'c1':(si===1?'c2':'c3')});
-       });
-       opts.push({key:'uc',label:'제외',full:'제외 (UC)',scope:'uc'});
-       for(const opt of opts){
-        const pill=node('div',null,'mb513-drop-pill'+(opt.key===curScopeKey?' is-current':''),opt.label);
-        pill.dataset.scope=opt.scope;
-        pill.dataset.scopeKey=opt.key;
-        pill.dataset.scopeLabel=opt.full;
-        dropBarEl.append(pill);
-       }
-       tray.prepend(dropBarEl);
        ghostEl=ep(node('div','mb513-drag-ghost','mb513-drag-ghost'));
        const koLbl=getKoForTag(item.tag);
        ghostEl.append(
@@ -5462,14 +5414,21 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        );
        document.body.append(ghostEl);
        ghostEl.style.transform='translate3d('+Math.round(cx-60)+'px,'+Math.round(cy-28)+'px,0) scale(1.06)';
-       const scHost=findScrollHost();
        const tickScroll=()=>{
         if(!dragActive){scrollRaf=0;return;}
-        const rect=scHost===document.documentElement||scHost===document.body?{top:0,bottom:window.innerHeight}:scHost.getBoundingClientRect();
-        const edge=76;
+        const scHost=findScrollHost();
+        const rawRect=scHost===document.documentElement||scHost===document.body?{top:0,bottom:window.innerHeight}:scHost.getBoundingClientRect();
+        const effTop=Math.max(rawRect.top,44);
+        const effBottom=Math.min(rawRect.bottom,window.innerHeight-68);
+        const edge=92;
         let dy=0;
-        if(lastPtrY<rect.top+edge)dy=-Math.ceil(((rect.top+edge-lastPtrY)/edge)*14);
-        else if(lastPtrY>rect.bottom-edge)dy=Math.ceil(((lastPtrY-(rect.bottom-edge))/edge)*14);
+        if(lastPtrY<effTop+edge){
+         const ratio=Math.min(1.5,(effTop+edge-lastPtrY)/edge);
+         dy=-Math.max(4,Math.ceil(ratio*16));
+        }else if(lastPtrY>effBottom-edge){
+         const ratio=Math.min(1.5,(lastPtrY-(effBottom-edge))/edge);
+         dy=Math.max(4,Math.ceil(ratio*16));
+        }
         if(dy){
          const prevTop=scHost.scrollTop;
          scHost.scrollTop+=dy;
@@ -5493,30 +5452,23 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
         return cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom;
        };
        let matched=null;
-       if(dropBarEl){
-        for(const pill of dropBarEl.querySelectorAll('.mb513-drop-pill')){
-         if(hit(pill)){matched=pill;break;}
-        }
-       }
-       if(!matched){
-        for(const rEl of list.querySelectorAll('.mb551-tray-row')){
-         if(rEl===row)continue;
-         if(hit(rEl)){
-          const rr=rEl.getBoundingClientRect();
-          const pos=(cy<rr.top+rr.height/2)?'before':'after';
-          rEl.classList.add(pos==='before'?'mb518-ins-before':'mb518-ins-after');
-          hoverRow=rEl;hoverPos=pos;
-          const gEl=rEl.closest('.mb512-tray-grp[data-scope-key]');
-          if(gEl){
-           gEl.classList.add('mb513-drop-over');
-           hoverKey=gEl.dataset.scopeKey||'';
-           hoverLabel=gEl.dataset.scopeLabel||'';
-          }
-          break;
+       for(const rEl of list.querySelectorAll('.mb551-tray-row')){
+        if(rEl===row)continue;
+        if(hit(rEl)){
+         const rr=rEl.getBoundingClientRect();
+         const pos=(cy<rr.top+rr.height/2)?'before':'after';
+         rEl.classList.add(pos==='before'?'mb518-ins-before':'mb518-ins-after');
+         hoverRow=rEl;hoverPos=pos;
+         const gEl=rEl.closest('.mb512-tray-grp[data-scope-key]');
+         if(gEl){
+          gEl.classList.add('mb513-drop-over');
+          hoverKey=gEl.dataset.scopeKey||'';
+          hoverLabel=gEl.dataset.scopeLabel||'';
          }
+         break;
         }
        }
-       if(!matched&&!hoverRow){
+       if(!hoverRow){
         for(const gEl of list.querySelectorAll('.mb512-tray-grp[data-scope-key]')){
          if(hit(gEl)){matched=gEl;break;}
         }
@@ -5542,15 +5494,21 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        e.stopPropagation();
        updateTagDrag(pt.clientX,pt.clientY);
       };
-      const onDocEnd=()=>{
+      const onDocEnd=e=>{
+       if(e&&e.type==='pointercancel'&&isTouchDrag)return;
+       if(dragActive&&e){
+        const pt=e.changedTouches?.[0]||(typeof e.clientX==='number'?e:null);
+        if(pt&&!(pt.clientX===0&&pt.clientY===0))updateTagDrag(pt.clientX,pt.clientY);
+       }
        document.removeEventListener('pointermove',onDocMove,true);
        document.removeEventListener('pointerup',onDocEnd,true);
        document.removeEventListener('pointercancel',onDocEnd,true);
        document.removeEventListener('touchmove',onDocMove,true);
        document.removeEventListener('touchend',onDocEnd,true);
        document.removeEventListener('touchcancel',onDocEnd,true);
+       isTouchDrag=false;
        if(!dragActive)return;
-       const k=hoverKey,lbl=hoverLabel,moved=dragMoved,insRow=hoverRow,insPos=hoverPos;
+       const k=hoverKey,lbl=hoverLabel,insRow=hoverRow,insPos=hoverPos;
        cleanupDrag();
        if(insRow&&k===curScopeKey&&insRow.dataset.tagKey){
         const dstIdx=arr.findIndex(x=>normKey(x.tag)===insRow.dataset.tagKey);
@@ -5568,13 +5526,12 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        }else if(k&&k!==curScopeKey){
         try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}
         moveItemTo(k,lbl);
-       }else if(!moved){
-        showMovePop();
        }
       };
       nameEl.addEventListener('pointerdown',e=>{
        if(e.button&&e.button!==0)return;
        lpX=e.clientX;lpY=e.clientY;
+       isTouchDrag=(e.pointerType==='touch');
        row.classList.add('mb513-lp-arming');
        lpTimer=setTimeout(()=>{
         lpTimer=0;
@@ -5592,14 +5549,9 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
        if(lpTimer&&(Math.abs(e.clientX-lpX)>10||Math.abs(e.clientY-lpY)>10))clearLp();
       });
       nameEl.addEventListener('pointerup',clearLp);
-      nameEl.addEventListener('pointercancel',clearLp);
+      nameEl.addEventListener('pointercancel',e=>{if(!dragActive)clearLp();});
       nameEl.addEventListener('contextmenu',e=>{
        e.preventDefault();
-       clearLp();
-       if(!dragActive){
-        try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}
-        showMovePop();
-       }
       });
      }
      row.append(nameEl);
@@ -7222,30 +7174,55 @@ const customGroups=readTabCustomGroups(tabId);
    if(role==='mutual#')return 'mutual#';
    return '';
   }
-  function syncPairedRole(slotIdx,tabId,item,newRole){
-   if(castSlots.length!==2||slotIdx<0||slotIdx>1)return;
-   const partner=castSlots[1-slotIdx];
-   if(!partner)return;
+  function getOtherSlotIndices(slotIdx){
+   const out=[];
+   for(let i=0;i<castSlots.length;i++){if(i!==slotIdx)out.push(i);}
+   return out;
+  }
+  function resolvePairTargets(slotIdx,item,explicitTargets){
+   const others=getOtherSlotIndices(slotIdx);
+   if(castSlots.length<=2)return others;
+   const raw=Array.isArray(explicitTargets)?explicitTargets:(Array.isArray(item?.pairTargets)?item.pairTargets:null);
+   if(!raw)return others;
+   return raw.filter(i=>Number.isInteger(i)&&i>=0&&i<castSlots.length&&i!==slotIdx);
+  }
+  function syncPairedRole(slotIdx,tabId,item,newRole,explicitTargets){
+   if(castSlots.length<2||!Number.isInteger(slotIdx)||slotIdx<0||slotIdx>=castSlots.length)return;
+   const others=getOtherSlotIndices(slotIdx);
    const tKey=ROLE_ALLOWED_TABS.has(tabId)?tabId:'action';
-   if(!partner.targets)partner.targets={};
-   if(!Array.isArray(partner.targets[tKey]))partner.targets[tKey]=[];
-   const pArr=partner.targets[tKey];
    const baseTag=String(item.tag||'').replace(SLOT_ROLE_RE,'').trim();
    const nk=normKey(baseTag);
-   const pIdx=pArr.findIndex(x=>normKey(String(x.tag||'').replace(SLOT_ROLE_RE,''))===nk);
+   if(!nk)return;
    const opp=oppositeRolePrefix(newRole);
-   if(!opp){
-    if(pIdx>=0){
-     if(pArr[pIdx].autoPaired)pArr.splice(pIdx,1);
-     else{delete pArr[pIdx].rolePrefix;pArr[pIdx].tag=String(pArr[pIdx].tag||'').replace(SLOT_ROLE_RE,'');}
+   const selected=opp?resolvePairTargets(slotIdx,item,explicitTargets):[];
+   const selSet=new Set(selected);
+   if(castSlots.length>=3&&opp){item.pairTargets=selected.slice();}
+   else{delete item.pairTargets;}
+   for(const pi of others){
+    const partner=castSlots[pi];
+    if(!partner)continue;
+    if(!partner.targets)partner.targets={};
+    if(!Array.isArray(partner.targets[tKey]))partner.targets[tKey]=[];
+    const pArr=partner.targets[tKey];
+    const pIdx=pArr.findIndex(x=>normKey(String(x.tag||'').replace(SLOT_ROLE_RE,''))===nk);
+    if(!opp||!selSet.has(pi)){
+     if(pIdx>=0){
+      if(pArr[pIdx].autoPaired)pArr.splice(pIdx,1);
+      else if(!opp){delete pArr[pIdx].rolePrefix;pArr[pIdx].tag=String(pArr[pIdx].tag||'').replace(SLOT_ROLE_RE,'');}
+     }
+     continue;
     }
-    return;
-   }
-   if(pIdx>=0){
-    pArr[pIdx].tag=baseTag;
-    pArr[pIdx].rolePrefix=opp;
-   }else{
-    pArr.push({tag:baseTag,weight:1,rolePrefix:opp,autoPaired:true});
+    if(pIdx>=0){
+     pArr[pIdx].tag=baseTag;
+     pArr[pIdx].rolePrefix=opp;
+     if(typeof item.weight==='number'&&Number.isFinite(item.weight))pArr[pIdx].weight=item.weight;
+     if(item.disabled)pArr[pIdx].disabled=true;
+     else delete pArr[pIdx].disabled;
+    }else{
+     const entry={tag:baseTag,weight:Number.isFinite(Number(item.weight))?Number(item.weight):1,rolePrefix:opp,autoPaired:true};
+     if(item.disabled)entry.disabled=true;
+     pArr.push(entry);
+    }
    }
   }
   function syncPairedItemState(slotIdx,tabId,item,patch){
@@ -7257,8 +7234,10 @@ const customGroups=readTabCustomGroups(tabId);
    if(!selfPaired)return 0;
    const tKey=ROLE_ALLOWED_TABS.has(tabId)?tabId:(personTabs.includes(tabId)?tabId:'action');
    let updated=0;
+   const targetSet=(castSlots.length>=3&&Array.isArray(item.pairTargets)&&item.pairTargets.length)?new Set(item.pairTargets):null;
    castSlots.forEach((partner,pi)=>{
     if(pi===slotIdx||!partner?.targets)return;
+    if(targetSet&&!targetSet.has(pi))return;
     const scanKeys=[tKey,...Object.keys(partner.targets).filter(k=>k!==tKey)];
     for(const k of scanKeys){
      const pArr=partner.targets[k];
@@ -7293,41 +7272,108 @@ const customGroups=readTabCustomGroups(tabId);
    const idx=Math.max(0,SLOT_ROLE_VALUES.indexOf(item.rolePrefix||existing));
    const curVal=SLOT_ROLE_VALUES[idx];
    const roleHints=['기본 (역할 지정 없음)','주체 (source# · 하는 쪽)','대상 (target# · 받는 쪽)','상호 (mutual# · 서로)'];
-   const isPaired=castSlots.length===2&&Boolean(curVal);
-   const lbl=SLOT_ROLE_LABELS[idx]+(isPaired?' ⇄':'');
-   const applyRole=(nextVal)=>{
+   const sIdxInit=Number.isInteger(ctx.slotIdx)?ctx.slotIdx:castSlots.findIndex(sl=>sl.tags?.includes(item)||Object.values(sl.targets||{}).some(a=>Array.isArray(a)&&a.includes(item)));
+   const isMulti=castSlots.length>=3;
+   const pairedList=curVal?resolvePairTargets(sIdxInit,item):[];
+   const isPaired=castSlots.length>=2&&Boolean(curVal)&&pairedList.length>0;
+   const lbl=SLOT_ROLE_LABELS[idx]+(isPaired?(isMulti&&pairedList.length<castSlots.length-1?'·'+pairedList.length:' ⇄'):'');
+   const applyRole=(nextVal,explicitTargets,keepOpen=false)=>{
     pushUndo(CAST_SLOTS_KEY,true);
     item.tag=String(item.tag||'').replace(SLOT_ROLE_RE,'');
     if(nextVal){item.rolePrefix=nextVal;delete item.autoPaired;}
-    else{delete item.rolePrefix;delete item.autoPaired;}
+    else{delete item.rolePrefix;delete item.autoPaired;delete item.pairTargets;}
     const sIdx=Number.isInteger(ctx.slotIdx)?ctx.slotIdx:castSlots.findIndex(sl=>sl.tags?.includes(item)||Object.values(sl.targets||{}).some(a=>Array.isArray(a)&&a.includes(item)));
-    syncPairedRole(sIdx,ctx.tabId||'action',item,nextVal);
-    saveCastSlots();window.generate?.();paint();changed();
+    syncPairedRole(sIdx,ctx.tabId||'action',item,nextVal,explicitTargets);
+    saveCastSlots();window.generate?.();
+    if(!keepOpen){paint();changed();}
    };
    const b=button(lbl,ev=>{
     ev?.stopPropagation?.();
     const old=$('mb518-role-pop');if(old){const same=old._anchor===b;old._closePop?.();old.remove();if(same)return;}
-    const pop=ep(node('div','mb518-role-pop','mb518-role-pop'));
+    const pop=ep(node('div','mb518-role-pop','mb518-role-pop'+(isMulti?' is-multi':'')));
     pop._anchor=b;
     pop.setAttribute('role','menu');pop.setAttribute('aria-label','태그 역할 선택');
-    let armT=0;
+    let armT=0,dirty=false;
+    const sIdx=Number.isInteger(ctx.slotIdx)?ctx.slotIdx:castSlots.findIndex(sl=>sl.tags?.includes(item)||Object.values(sl.targets||{}).some(a=>Array.isArray(a)&&a.includes(item)));
+    const others=getOtherSlotIndices(sIdx);
+    let liveRole=curVal;
+    let liveTargets=new Set(liveRole?resolvePairTargets(sIdx,item):others);
     const onOut=e=>{if(!pop.contains(e.target)&&e.target!==b)close();};
     const close=()=>{
      if(armT){clearTimeout(armT);armT=0;}
      document.removeEventListener('pointerdown',onOut,true);
      if(pop.isConnected)pop.remove();
+     if(dirty){paint();changed();}
     };
     pop._closePop=close;
+    const roleRow=node('div',null,'mb52121-role-row');
+    const optBtns=[];
+    const partnerBtns=[];
+    let allBtn=null;
+    const syncPopUi=()=>{
+     optBtns.forEach(({rv,el})=>el.classList.toggle('active',rv===liveRole));
+     if(allBtn)allBtn.classList.toggle('active',Boolean(liveRole)&&others.length>0&&others.every(i=>liveTargets.has(i)));
+     partnerBtns.forEach(({pi,el})=>el.classList.toggle('active',Boolean(liveRole)&&liveTargets.has(pi)));
+    };
     SLOT_ROLE_VALUES.forEach((rv,ri)=>{
-     const opt=button(SLOT_ROLE_LABELS[ri],()=>{close();applyRole(rv);});
-     opt.className='mb518-role-opt'+(rv===curVal?' active':'');
+     const opt=button(SLOT_ROLE_LABELS[ri],()=>{
+      if(!isMulti||!rv){close();applyRole(rv,null,false);return;}
+      liveRole=rv;
+      if(!liveTargets.size)others.forEach(i=>liveTargets.add(i));
+      dirty=true;
+      applyRole(liveRole,[...liveTargets],true);
+      syncPopUi();
+     });
+     opt.className='mb518-role-opt'+(rv===liveRole?' active':'');
      opt.dataset.role=rv;
      opt.title=roleHints[ri];
-     pop.append(opt);
+     optBtns.push({rv,el:opt});
+     roleRow.append(opt);
     });
+    pop.append(roleRow);
+    if(isMulti&&others.length){
+     const pRow=node('div',null,'mb52121-partner-row');
+     pRow.append(node('span',null,'mb52121-partner-lbl','상대'));
+     allBtn=button('전체',()=>{
+      if(!liveRole)liveRole='source#';
+      liveTargets=new Set(others);
+      dirty=true;
+      applyRole(liveRole,[...liveTargets],true);
+      syncPopUi();
+     });
+     allBtn.className='mb52121-partner-chip';
+     pRow.append(allBtn);
+     for(const pi of others){
+      const sl=castSlots[pi];
+      const pLbl=typeof getCastSlotLabel==='function'?getCastSlotLabel(sl,pi):('캐릭 '+(pi+1));
+      const pb=button(pLbl,()=>{
+       if(!liveRole){
+        liveRole='source#';
+        liveTargets=new Set([pi]);
+       }else if(liveTargets.has(pi)){
+        if(liveTargets.size>1)liveTargets.delete(pi);
+        else{liveTargets.clear();liveRole='';}
+       }else{
+        liveTargets.add(pi);
+       }
+       dirty=true;
+       applyRole(liveRole,[...liveTargets],true);
+       syncPopUi();
+      });
+      pb.className='mb52121-partner-chip';
+      pb.dataset.scope=pi===0?'c1':(pi===1?'c2':'c3');
+      partnerBtns.push({pi,el:pb});
+      pRow.append(pb);
+     }
+     const doneBtn=button('완료',close);
+     doneBtn.className='mb52121-partner-done';
+     pRow.append(doneBtn);
+     pop.append(pRow);
+     syncPopUi();
+    }
     document.body.append(pop);
     const r=b.getBoundingClientRect();
-    const pw=pop.offsetWidth||220,ph=pop.offsetHeight||52;
+    const pw=pop.offsetWidth||240,ph=pop.offsetHeight||52;
     const left=Math.max(8,Math.min(window.innerWidth-pw-8,r.right-pw));
     const top=r.top-ph-6>8?(r.top-ph-6):Math.min(window.innerHeight-ph-8,r.bottom+6);
     pop.style.left=Math.round(left)+'px';
@@ -7336,7 +7382,7 @@ const customGroups=readTabCustomGroups(tabId);
    });
    b.className='mb550-role-btn'+(isPaired?' is-paired':'');
    b.dataset.role=curVal;
-   b.title=roleHints[idx]+(isPaired?' · 2인 자동 짝맞춤':'');
+   b.title=roleHints[idx]+(isPaired?(isMulti?' · 다인 자동 짝맞춤 ('+pairedList.length+'명)':' · 2인 자동 짝맞춤'):'');
    b.setAttribute('aria-label','태그 역할: '+roleHints[idx]);
    return b;
   }
@@ -7344,6 +7390,7 @@ const customGroups=readTabCustomGroups(tabId);
    const t={tag:x.tag.trim(),weight:Number.isFinite(Number(x.weight))?Number(x.weight):1};
    if(SLOT_ROLE_VALUES.includes(x.rolePrefix)&&x.rolePrefix)t.rolePrefix=x.rolePrefix;
    if(x.autoPaired===true)t.autoPaired=true;
+   if(Array.isArray(x.pairTargets)&&x.pairTargets.length)t.pairTargets=x.pairTargets.filter(n=>Number.isInteger(n)&&n>=0);
    if(x.disabled===true)t.disabled=true;
    return t;
   }

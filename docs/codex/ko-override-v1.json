@@ -2,7 +2,7 @@
   "schemaVersion": "ko-override-v1",
   "baseCodexSha256": "9705a07b65e073e90a2fb3f21090757163d2bc8a80c03d2c480876d31ab86977",
   "tierCoverage": "100% full codex coverage (41,316/41,316 tags translated, 0 untranslated)",
-  "entryCount": 9279,
+  "entryCount": 9751,
   "entries": {
     "1girl": {
       "curatedKo": "여자 1명",
@@ -108,10 +108,11 @@
       ]
     },
     "dress": {
-      "curatedKo": "원피스(드레스)",
+      "curatedKo": "드레스",
       "aliases": [
         "드레스",
-        "원피스"
+        "원피스",
+        "원피스(드레스)"
       ]
     },
     "gloves": {
@@ -153,10 +154,12 @@
       ]
     },
     "jewelry": {
-      "curatedKo": "장신구(보석)",
+      "curatedKo": "장신구",
       "aliases": [
         "주얼리",
-        "장신구"
+        "장신구",
+        "장신구(보석)",
+        "보석"
       ]
     },
     "ribbon": {
@@ -179,9 +182,10 @@
       ]
     },
     "bare shoulders": {
-      "curatedKo": "맨어깨 노출",
+      "curatedKo": "맨어깨",
       "aliases": [
-        "어깨 노출"
+        "어깨 노출",
+        "맨어깨 노출"
       ]
     },
     "medium breasts": {
@@ -191,10 +195,11 @@
       ]
     },
     "purple eyes": {
-      "curatedKo": "자안",
+      "curatedKo": "보라 눈",
       "aliases": [
         "보라색 눈",
-        "눈색"
+        "눈색",
+        "자안"
       ]
     },
     "blue hair": {
@@ -205,10 +210,12 @@
       ]
     },
     "green eyes": {
-      "curatedKo": "녹안",
+      "curatedKo": "초록 눈",
       "aliases": [
         "초록 눈",
-        "눈색"
+        "눈색",
+        "녹안",
+        "초록색 눈"
       ]
     },
     "multicolored hair": {
@@ -263,10 +270,12 @@
       ]
     },
     "yellow eyes": {
-      "curatedKo": "황안",
+      "curatedKo": "노란 눈",
       "aliases": [
         "노란 눈",
-        "눈색"
+        "눈색",
+        "황안",
+        "노란색 눈"
       ]
     },
     "swimsuit": {
@@ -296,10 +305,11 @@
       ]
     },
     "monochrome": {
-      "curatedKo": "단색화",
+      "curatedKo": "단색조",
       "aliases": [
         "모노크롬",
-        "채색"
+        "채색",
+        "단색화"
       ]
     },
     ":d": {
@@ -309,9 +319,10 @@
       ]
     },
     "hair ribbon": {
-      "curatedKo": "헤어 리본",
+      "curatedKo": "머리 리본",
       "aliases": [
-        "머리장식"
+        "머리장식",
+        "헤어 리본"
       ]
     },
     "ass": {
@@ -321,9 +332,10 @@
       ]
     },
     "hair bow": {
-      "curatedKo": "헤어 보우",
+      "curatedKo": "머리 나비 리본",
       "aliases": [
-        "머리장식"
+        "머리장식",
+        "헤어 보우"
       ]
     },
     "parted lips": {
@@ -340,10 +352,11 @@
       ]
     },
     "comic": {
-      "curatedKo": "만화(컷)",
+      "curatedKo": "만화",
       "aliases": [
         "코믹",
-        "만화"
+        "만화",
+        "만화(컷)"
       ]
     },
     "small breasts": {
@@ -374,11 +387,12 @@
       ]
     },
     "greyscale": {
-      "curatedKo": "그레이스케일",
+      "curatedKo": "흑백",
       "aliases": [
         "회색조",
         "흑백",
-        "채색"
+        "채색",
+        "그레이스케일"
       ]
     },
     "necktie": {
@@ -401,9 +415,10 @@
       ]
     },
     "one eye closed": {
-      "curatedKo": "한쪽 눈 감기(윙크)",
+      "curatedKo": "한쪽 눈 감기",
       "aliases": [
-        "윙크"
+        "윙크",
+        "한쪽 눈 감기(윙크)"
       ]
     },
     "penis": {
@@ -448,10 +463,11 @@
       ]
     },
     "bowtie": {
-      "curatedKo": "나비넥타이(보타이)",
+      "curatedKo": "나비넥타이",
       "aliases": [
         "보타이",
-        "나비넥타이"
+        "나비넥타이",
+        "나비넥타이(보타이)"
       ]
     },
     "black skirt": {
@@ -468,10 +484,12 @@
       ]
     },
     "day": {
-      "curatedKo": "낮(주간)",
+      "curatedKo": "낮",
       "aliases": [
         "낮",
-        "대낮"
+        "대낮",
+        "낮(주간)",
+        "주간"
       ]
     },
     "white dress": {
@@ -588,17 +606,20 @@
       ]
     },
     "black eyes": {
-      "curatedKo": "흑안",
+      "curatedKo": "검은 눈",
       "aliases": [
         "검은 눈",
-        "눈색"
+        "눈색",
+        "흑안"
       ]
     },
     "sweatdrop": {
-      "curatedKo": "땀방울(만화)",
+      "curatedKo": "만화 땀방울",
       "aliases": [
         "식은땀 기호",
-        "당황 땀방울"
+        "당황 땀방울",
+        "땀방울(만화)",
+        "땀방울"
       ]
     },
     "huge breasts": {
@@ -701,9 +722,10 @@
       ]
     },
     "upper teeth only": {
-      "curatedKo": "윗니",
+      "curatedKo": "윗니만 보임",
       "aliases": [
-        "이빨"
+        "이빨",
+        "윗니"
       ]
     },
     "border": {
@@ -713,9 +735,10 @@
       ]
     },
     "orange eyes": {
-      "curatedKo": "주황색 눈",
+      "curatedKo": "주황 눈",
       "aliases": [
-        "눈색"
+        "눈색",
+        "주황색 눈"
       ]
     },
     "neckerchief": {
@@ -725,10 +748,11 @@
       ]
     },
     "aqua eyes": {
-      "curatedKo": "청록색 눈",
+      "curatedKo": "청록 눈",
       "aliases": [
         "아쿠아색 눈",
-        "눈색"
+        "눈색",
+        "청록색 눈"
       ]
     },
     "dark-skinned female": {
@@ -738,9 +762,10 @@
       ]
     },
     "symbol-shaped pupils": {
-      "curatedKo": "상징 동공",
+      "curatedKo": "기호 모양 동공",
       "aliases": [
-        "눈모양"
+        "눈모양",
+        "상징 동공"
       ]
     },
     "mole under eye": {
@@ -797,9 +822,10 @@
       ]
     },
     "hand on own hip": {
-      "curatedKo": "한 손 허리에",
+      "curatedKo": "허리에 손",
       "aliases": [
-        "허리에 한 손"
+        "허리에 한 손",
+        "한 손 허리에"
       ]
     },
     "gradient hair": {
@@ -905,10 +931,12 @@
       ]
     },
     ":3": {
-      "curatedKo": "고양이 입 (:3)",
+      "curatedKo": "고양이 입",
       "aliases": [
         "고양이입",
-        "이모티콘표정"
+        "이모티콘표정",
+        "고양이 입 (:3)",
+        ":3"
       ]
     },
     "legs": {
@@ -1155,10 +1183,12 @@
       ]
     },
     ";d": {
-      "curatedKo": "윙크 웃음 (;D)",
+      "curatedKo": "윙크 웃음",
       "aliases": [
         "윙크웃음",
-        "이모티콘표정"
+        "이모티콘표정",
+        "윙크 웃음 (;D)",
+        ";D"
       ]
     },
     "> <": {
@@ -1193,9 +1223,10 @@
       ]
     },
     "chibi only": {
-      "curatedKo": "치비만",
+      "curatedKo": "치비 전용",
       "aliases": [
-        "치비"
+        "치비",
+        "치비만"
       ]
     },
     "cloak": {
@@ -1357,9 +1388,10 @@
       ]
     },
     "thought bubble": {
-      "curatedKo": "생각 풍선",
+      "curatedKo": "생각 말풍선",
       "aliases": [
-        "말풍선"
+        "말풍선",
+        "생각 풍선"
       ]
     },
     "black-framed eyewear": {
@@ -1659,10 +1691,11 @@
       ]
     },
     "bubble": {
-      "curatedKo": "버블",
+      "curatedKo": "비눗방울",
       "aliases": [
         "방울",
-        "거품"
+        "거품",
+        "버블"
       ]
     },
     "heart hair ornament": {
@@ -1772,10 +1805,11 @@
       ]
     },
     "doggystyle": {
-      "curatedKo": "도기스타일 후배위",
+      "curatedKo": "도기스타일",
       "aliases": [
         "후배위",
-        "개자세"
+        "개자세",
+        "도기스타일 후배위"
       ]
     },
     "arm tattoo": {
@@ -1855,9 +1889,10 @@
       ]
     },
     "cum in mouth": {
-      "curatedKo": "입싸",
+      "curatedKo": "입안 사정",
       "aliases": [
-        "정액"
+        "정액",
+        "입싸"
       ]
     },
     "red hairband": {
@@ -2019,10 +2054,11 @@
       ]
     },
     "reaching towards viewer": {
-      "curatedKo": "화면 쪽으로 손 뻗기",
+      "curatedKo": "화면 쪽 손 뻗기",
       "aliases": [
         "팔 뻗기",
-        "손 내밀기"
+        "손 내밀기",
+        "화면 쪽으로 손 뻗기"
       ]
     },
     "eyebrows": {
@@ -8089,10 +8125,11 @@
       ]
     },
     "breast focus": {
-      "curatedKo": "가슴 클로즈업 강조",
+      "curatedKo": "가슴 중심",
       "aliases": [
         "가슴 집중",
-        "가슴 강조"
+        "가슴 강조",
+        "가슴 클로즈업 강조"
       ]
     },
     "crotch focus": {
@@ -8357,11 +8394,12 @@
       ]
     },
     "thighhighs": {
-      "curatedKo": "사이하이 삭스",
+      "curatedKo": "사이하이",
       "aliases": [
         "니삭스",
         "오버니",
-        "허벅지 양말"
+        "허벅지 양말",
+        "사이하이 삭스"
       ]
     },
     "cowboy shot": {
@@ -8585,10 +8623,11 @@
       ]
     },
     "after sex": {
-      "curatedKo": "성관계 직후",
+      "curatedKo": "성행위 후",
       "aliases": [
         "성행위이후",
-        "관계 후"
+        "관계 후",
+        "성관계 직후"
       ]
     },
     "implied after sex": {
@@ -8605,9 +8644,10 @@
       ]
     },
     "after vaginal": {
-      "curatedKo": "질 삽입 후",
+      "curatedKo": "질내 삽입 후",
       "aliases": [
-        "질삽입후"
+        "질삽입후",
+        "질 삽입 후"
       ]
     },
     "holding weapon": {
@@ -8623,11 +8663,12 @@
       ]
     },
     "spread legs": {
-      "curatedKo": "다리 넓게 벌리기",
+      "curatedKo": "다리 벌리기",
       "aliases": [
         "다리 벌리기",
         "다리벌리기",
-        "쩍벌"
+        "쩍벌",
+        "다리 넓게 벌리기"
       ]
     },
     "kneeling": {
@@ -8896,10 +8937,12 @@
       ]
     },
     "outside border": {
-      "curatedKo": "틀 밖으로",
+      "curatedKo": "외부 테두리",
       "aliases": [
         "틀밖으로",
-        "프레임 밖"
+        "프레임 밖",
+        "틀 밖으로",
+        "테두리 돌출"
       ]
     },
     "spoken ellipsis": {
@@ -8916,10 +8959,12 @@
       ]
     },
     "open clothes": {
-      "curatedKo": "열린 옷",
+      "curatedKo": "풀어헤친 옷",
       "aliases": [
         "옷 풀어헤침",
-        "앞섶 열림"
+        "앞섶 열림",
+        "열린 옷",
+        "앞섬이 열린 옷"
       ]
     },
     "v-neck": {
@@ -8938,10 +8983,11 @@
       ]
     },
     "sex from behind": {
-      "curatedKo": "뒤에서 성행위",
+      "curatedKo": "후배위",
       "aliases": [
         "후배위",
-        "뒷치기"
+        "뒷치기",
+        "뒤에서 성행위"
       ]
     },
     "motor vehicle": {
@@ -9005,7 +9051,7 @@
       ]
     },
     "uwu": {
-      "curatedKo": "으우 표정 (uwu)",
+      "curatedKo": "으우 표정",
       "aliases": [
         "uwu",
         "귀여운 표정"
@@ -9535,9 +9581,10 @@
       ]
     },
     "overexposed": {
-      "curatedKo": "강한 노출 과다",
+      "curatedKo": "노출 과다",
       "aliases": [
-        "노출 과다"
+        "노출 과다",
+        "강한 노출 과다"
       ]
     },
     "exposed back": {
@@ -9566,10 +9613,12 @@
       ]
     },
     ":q": {
-      "curatedKo": "입술 핥기 (:q)",
+      "curatedKo": "입술 핥는 표정",
       "aliases": [
         "입술 핥기",
-        "혀 내밀기"
+        "혀 내밀기",
+        "입술 핥기 (:q)",
+        ":q"
       ]
     },
     "old": {
@@ -10118,8 +10167,10 @@
       "aliases": []
     },
     "twitter strip game": {
-      "curatedKo": "트위터 옷벗기기 챌린지",
-      "aliases": []
+      "curatedKo": "트위터 탈의 게임",
+      "aliases": [
+        "트위터 옷벗기기 챌린지"
+      ]
     },
     "vertical-striped shorts": {
       "curatedKo": "세로 줄무늬 반바지",
@@ -10720,10 +10771,11 @@
       ]
     },
     "spoken squiggle": {
-      "curatedKo": "말풍선 낙서 효과",
+      "curatedKo": "낙서 말풍선",
       "aliases": [
         "말풍선 낙서",
-        "만화 효과"
+        "만화 효과",
+        "말풍선 낙서 효과"
       ]
     },
     "presenting own armpit": {
@@ -10734,7 +10786,7 @@
       ]
     },
     "o3o": {
-      "curatedKo": "오므린 입 (o3o)",
+      "curatedKo": "오므린 입 표정",
       "aliases": [
         "3 모양 입",
         "이모티콘 얼굴"
@@ -10782,12 +10834,13 @@
       ]
     },
     "body armor": {
-      "curatedKo": "방탄조끼",
+      "curatedKo": "방탄 아머",
       "aliases": [
         "방탄복",
         "플레이트 캐리어",
         "바디 아머",
-        "갑옷"
+        "갑옷",
+        "방탄조끼"
       ]
     },
     "snow halation": {
@@ -10874,15 +10927,17 @@
       ]
     },
     "unworn footwear": {
-      "curatedKo": "벗어놓은 신발",
+      "curatedKo": "벗어놓은 신발류",
       "aliases": [
-        "신발"
+        "신발",
+        "벗어놓은 신발"
       ]
     },
     "normal suit": {
-      "curatedKo": "노멀 슈트",
+      "curatedKo": "우주 노멀 슈트",
       "aliases": [
-        "우주복"
+        "우주복",
+        "노멀 슈트"
       ]
     },
     "bow flower": {
@@ -11492,9 +11547,10 @@
       ]
     },
     "locked arms": {
-      "curatedKo": "팔짱 끼기",
+      "curatedKo": "서로 팔짱 끼기",
       "aliases": [
-        "포즈"
+        "포즈",
+        "팔짱 끼기"
       ]
     },
     "green thighhighs": {
@@ -12489,9 +12545,11 @@
       ]
     },
     "tribadism": {
-      "curatedKo": "보비기 (트리바디즘)",
+      "curatedKo": "트리바디즘",
       "aliases": [
-        "트리바디즘"
+        "트리바디즘",
+        "보비기 (트리바디즘)",
+        "보비기"
       ]
     },
     "nursing handjob": {
@@ -13089,10 +13147,12 @@
       ]
     },
     "spitroast": {
-      "curatedKo": "양쪽 동시 삽입 (스핏로스트)",
+      "curatedKo": "스핏로스트",
       "aliases": [
         "스핏로스트",
-        "이중 삽입"
+        "이중 삽입",
+        "양쪽 동시 삽입 (스핏로스트)",
+        "양쪽 동시 삽입"
       ]
     },
     "doll": {
@@ -13247,9 +13307,11 @@
       ]
     },
     "squeans": {
-      "curatedKo": "빙글빙글 효과",
+      "curatedKo": "어지럼 기호",
       "aliases": [
-        "어지러움 표현"
+        "어지러움 표현",
+        "빙글빙글 효과",
+        "현기증 기호"
       ]
     },
     "deep skin": {
@@ -13993,9 +14055,10 @@
       ]
     },
     "crossed arms": {
-      "curatedKo": "팔짱",
+      "curatedKo": "팔짱 끼기",
       "aliases": [
-        "팔짱 끼기"
+        "팔짱 끼기",
+        "팔짱"
       ]
     },
     "hand on another's head": {
@@ -14011,9 +14074,10 @@
       ]
     },
     "double v": {
-      "curatedKo": "더블 V",
+      "curatedKo": "더블 브이",
       "aliases": [
-        "양손 브이"
+        "양손 브이",
+        "더블 V"
       ]
     },
     "heart hands": {
@@ -14065,27 +14129,31 @@
       ]
     },
     "holding": {
-      "curatedKo": "들고 있기",
+      "curatedKo": "들기",
       "aliases": [
-        "잡기"
+        "잡기",
+        "들고 있기"
       ]
     },
     "standing": {
-      "curatedKo": "서 있는 자세",
+      "curatedKo": "서기",
       "aliases": [
-        "서기"
+        "서기",
+        "서 있는 자세"
       ]
     },
     "sitting": {
-      "curatedKo": "앉은 자세",
+      "curatedKo": "앉기",
       "aliases": [
-        "앉기"
+        "앉기",
+        "앉은 자세"
       ]
     },
     "lying": {
-      "curatedKo": "누운 자세",
+      "curatedKo": "눕기",
       "aliases": [
-        "눕기"
+        "눕기",
+        "누운 자세"
       ]
     },
     "hand up": {
@@ -14137,9 +14205,10 @@
       ]
     },
     "knees together feet apart": {
-      "curatedKo": "무릎 붙이고 발 벌리기",
+      "curatedKo": "무릎 모아 발 벌리기",
       "aliases": [
-        "X자 다리"
+        "X자 다리",
+        "무릎 붙이고 발 벌리기"
       ]
     },
     "arms at sides": {
@@ -14307,9 +14376,11 @@
       ]
     },
     "multiple views": {
-      "curatedKo": "다각도 (다중 시점)",
+      "curatedKo": "다중 시점",
       "aliases": [
-        "다중 시점"
+        "다중 시점",
+        "다각도 (다중 시점)",
+        "다각도"
       ]
     },
     "symmetry": {
@@ -14447,10 +14518,12 @@
       ]
     },
     "reflection": {
-      "curatedKo": "반사 (비침)",
+      "curatedKo": "반사",
       "aliases": [
         "거울상",
-        "수면 반사"
+        "수면 반사",
+        "반사 (비침)",
+        "비침"
       ]
     },
     "city lights": {
@@ -14941,7 +15014,7 @@
       ]
     },
     "au ra": {
-      "curatedKo": "아우라족 (뿔·비늘)",
+      "curatedKo": "아우라족",
       "aliases": [
         "아우라 종족",
         "파이널 판타지 14 종족"
@@ -14978,7 +15051,12 @@
       ]
     },
     "deformed": {
-      "curatedKo": "기형 · 형태 붕괴"
+      "curatedKo": "신체 변형",
+      "aliases": [
+        "기형 · 형태 붕괴",
+        "형태 붕괴",
+        "기형"
+      ]
     },
     "shoes": {
       "curatedKo": "신발"
@@ -15008,7 +15086,10 @@
       "curatedKo": "활처럼 휜 등"
     },
     "girl on top": {
-      "curatedKo": "여성이 위에"
+      "curatedKo": "여성 상위",
+      "aliases": [
+        "여성이 위에"
+      ]
     },
     "bad proportions": {
       "curatedKo": "어색한 비율"
@@ -15017,7 +15098,10 @@
       "curatedKo": "투명한 몸"
     },
     "spoken question mark": {
-      "curatedKo": "말풍선 물음표"
+      "curatedKo": "물음표 말풍선",
+      "aliases": [
+        "말풍선 물음표"
+      ]
     },
     "covering breasts": {
       "curatedKo": "가슴 가리기"
@@ -15035,7 +15119,10 @@
       "curatedKo": "와이드 샷"
     },
     "restroom": {
-      "curatedKo": "공중화장실"
+      "curatedKo": "화장실 실내",
+      "aliases": [
+        "공중화장실"
+      ]
     },
     "keyring": {
       "curatedKo": "열쇠고리"
@@ -15104,7 +15191,10 @@
       "curatedKo": "차부다이 (좌식 밥상)"
     },
     "fainted": {
-      "curatedKo": "기절한 상태"
+      "curatedKo": "기절",
+      "aliases": [
+        "기절한 상태"
+      ]
     },
     "bootjob": {
       "curatedKo": "부츠 애무"
@@ -24829,7 +24919,7 @@
       "aliases": []
     },
     "ribbon-trimmed cloak": {
-      "curatedKo": "리본 트리밍 망토 (ribbon-trimmed cloak)",
+      "curatedKo": "리본 장식 롱 망토",
       "aliases": []
     },
     "rope choker": {
@@ -34801,7 +34891,7 @@
       "aliases": []
     },
     "ultima thule (ff14)": {
-      "curatedKo": "울티마 수레 (FF14)",
+      "curatedKo": "울티마 툴레 (FF14)",
       "aliases": []
     },
     "un heavy fighter jet (evangelion)": {
@@ -35791,7 +35881,7 @@
       "aliases": []
     },
     "kneesocks (psg) (cosplay)": {
-      "curatedKo": "니소크스 코스프레 (PSG)",
+      "curatedKo": "니삭스 코스프레 (PSG)",
       "aliases": []
     },
     "knickers": {
@@ -40619,7 +40709,7 @@
       "aliases": []
     },
     "ass cleavage": {
-      "curatedKo": "엉덩이 골 (ass cleavage)",
+      "curatedKo": "엉덩이 골 노출",
       "aliases": []
     },
     "ass crack": {
@@ -40675,8 +40765,10 @@
       "aliases": []
     },
     "blowjob gesture": {
-      "curatedKo": "펠라치오 제스처",
-      "aliases": []
+      "curatedKo": "오럴 제스처",
+      "aliases": [
+        "펠라치오 제스처"
+      ]
     },
     "blue ball": {
       "curatedKo": "파란 공",
@@ -40735,7 +40827,7 @@
       "aliases": []
     },
     "clothed famale nude male": {
-      "curatedKo": "착의 여성·나체 남성 (clothed famale nude male)",
+      "curatedKo": "착의 여성·나체 남성 오타",
       "aliases": []
     },
     "clothed female": {
@@ -40883,8 +40975,10 @@
       "aliases": []
     },
     "head bow": {
-      "curatedKo": "머리 나비리본",
-      "aliases": []
+      "curatedKo": "정수리 나비 리본",
+      "aliases": [
+        "머리 나비리본"
+      ]
     },
     "hips": {
       "curatedKo": "골반 특징",
@@ -41141,12 +41235,13 @@
       ]
     },
     "standing carry": {
-      "curatedKo": "들박 (안아 올린 입위)",
+      "curatedKo": "들박",
       "aliases": [
         "들박",
         "에키벤",
         "안아 올린 입위",
-        "공중 입위"
+        "공중 입위",
+        "들박 (안아 올린 입위)"
       ]
     },
     "lactation": {
@@ -41246,7 +41341,10 @@
       "curatedKo": "넘버즈 (나노하)"
     },
     "chipped horns": {
-      "curatedKo": "부러진 뿔"
+      "curatedKo": "이 빠진 뿔",
+      "aliases": [
+        "부러진 뿔"
+      ]
     },
     "jackal tail": {
       "curatedKo": "자칼 꼬리"
@@ -41444,7 +41542,7 @@
       "curatedKo": "동분기 애니"
     },
     "h&k hk416": {
-      "curatedKo": "소총 (h&k hk416)"
+      "curatedKo": "HK416 소총"
     },
     "hat bell": {
       "curatedKo": "모자 방울"
@@ -41492,13 +41590,16 @@
       "curatedKo": "땡땡이 리본"
     },
     "checkered bow": {
-      "curatedKo": "격자무늬 리본"
+      "curatedKo": "체커보드 리본",
+      "aliases": [
+        "격자무늬 리본"
+      ]
     },
     "chest tuft": {
       "curatedKo": "복슬복슬한 가슴"
     },
     "footwear ribbon": {
-      "curatedKo": "신발리본 (ribbon)"
+      "curatedKo": "신발 리본 장식"
     },
     "checkered shirt": {
       "curatedKo": "체크 셔츠"
@@ -41519,7 +41620,10 @@
       "curatedKo": "부토니에르"
     },
     "two-sided cloak": {
-      "curatedKo": "투톤 망토"
+      "curatedKo": "양면 투톤 망토",
+      "aliases": [
+        "투톤 망토"
+      ]
     },
     "checkered dress": {
       "curatedKo": "격자무늬 드레스"
@@ -41537,7 +41641,7 @@
       "curatedKo": "불탑"
     },
     "henshin": {
-      "curatedKo": "변신 (henshin)"
+      "curatedKo": "변신 연출"
     },
     "dress tug": {
       "curatedKo": "드레스 밑단 당기기"
@@ -41568,7 +41672,7 @@
       "curatedKo": "차량 내부"
     },
     "hair flip": {
-      "curatedKo": "머리넘기기 (hair flip)"
+      "curatedKo": "머리카락 젖히기"
     },
     "torn cloak": {
       "curatedKo": "너덜너덜한 망토"
@@ -41583,10 +41687,10 @@
       "curatedKo": "닌텐도 3DS"
     },
     "uvula": {
-      "curatedKo": "목젖 (uvula)"
+      "curatedKo": "목젖 노출"
     },
     "hanbok": {
-      "curatedKo": "한복 (hanbok)"
+      "curatedKo": "한국 한복"
     },
     "closet": {
       "curatedKo": "옷장"
@@ -41613,28 +41717,31 @@
       "curatedKo": "헬멧 손에 들기"
     },
     "holding footwear": {
-      "curatedKo": "신발 들기 (footwear)"
+      "curatedKo": "신발 손에 들기"
     },
     "hand on lap": {
       "curatedKo": "무릎 위 손"
     },
     "ribbon earrings": {
-      "curatedKo": "리본 장식"
+      "curatedKo": "리본 끈 귀걸이",
+      "aliases": [
+        "리본 장식"
+      ]
     },
     "braided sidelock": {
-      "curatedKo": "땋은 옆머리 (sidelock)"
+      "curatedKo": "옆머리 땋기"
     },
     "yellow cloak": {
       "curatedKo": "노란색 망토"
     },
     "torpedo launcher": {
-      "curatedKo": "어뢰 발사관 (launcher)"
+      "curatedKo": "어뢰 발사 장치"
     },
     "baggy clothes": {
       "curatedKo": "배기 스타일"
     },
     "shuujin academy school uniform": {
-      "curatedKo": "페르소나교복 (uniform)"
+      "curatedKo": "슈진 학원 교복"
     },
     "multicolored ribbon": {
       "curatedKo": "여러색 리본"
@@ -41643,13 +41750,13 @@
       "curatedKo": "스트라이프 모자"
     },
     "calico": {
-      "curatedKo": "삼색 고양이 무늬 (calico)"
+      "curatedKo": "삼색 얼룩 무늬"
     },
     "cup ramen": {
-      "curatedKo": "컵라면 (cup ramen)"
+      "curatedKo": "컵라면 용기"
     },
     "load bearing vest": {
-      "curatedKo": "전술 조끼 (vest)"
+      "curatedKo": "전술 로드 베스트"
     },
     "mechanical eye": {
       "curatedKo": "기계식 의안"
@@ -41682,16 +41789,16 @@
       "curatedKo": "목도"
     },
     "chin strap": {
-      "curatedKo": "턱끈 (chin strap)"
+      "curatedKo": "모자 턱끈"
     },
     "arm between legs": {
-      "curatedKo": "다리 사이 팔 (legs)"
+      "curatedKo": "다리 사이로 넣은 팔"
     },
     "grey cloak": {
       "curatedKo": "잿빛 망토"
     },
     "yellow gemstone": {
-      "curatedKo": "노란 보석 (gemstone)"
+      "curatedKo": "노란 보석 장식"
     },
     "rice hat": {
       "curatedKo": "농모"
@@ -41703,7 +41810,7 @@
       "curatedKo": "마법 머스킷총"
     },
     "visor": {
-      "curatedKo": "바이저 (visor)"
+      "curatedKo": "바이저 착용"
     },
     "spiked headband": {
       "curatedKo": "뾰족한 돌기 머리띠"
@@ -41712,16 +41819,16 @@
       "curatedKo": "스타킹 위 사이하이"
     },
     "power suit": {
-      "curatedKo": "파워 슈트 (power suit)"
+      "curatedKo": "파워 슈트"
     },
     "varia suit": {
       "curatedKo": "배리어 슈트"
     },
     "sleeve grab": {
-      "curatedKo": "소매 잡기 (sleeve grab)"
+      "curatedKo": "소매 붙잡기"
     },
     "fruit hat ornament": {
-      "curatedKo": "과일 모자 장식 (ornament)"
+      "curatedKo": "과일 모자 장식"
     },
     "desert eagle": {
       "curatedKo": "데저트 이글"
@@ -41799,12 +41906,13 @@
       "curatedKo": "나이팅게일 할로윈 코스프레"
     },
     "peeing": {
-      "curatedKo": "소변 보기 (방뇨)",
+      "curatedKo": "소변 보기",
       "aliases": [
         "오줌 싸기",
         "방뇨",
         "배뇨",
-        "쉬하기"
+        "쉬하기",
+        "소변 보기 (방뇨)"
       ]
     },
     "pose": {
@@ -41990,9 +42098,12 @@
       ]
     },
     "!?": {
-      "curatedKo": "물음느낌표 (!?)",
+      "curatedKo": "물음 느낌표",
       "aliases": [
-        "느낌물음표"
+        "느낌물음표",
+        "물음느낌표 (!?)",
+        "물음느낌표",
+        "!?"
       ]
     },
     "humanoid robot": {
@@ -42345,8 +42456,2207 @@
     },
     "ch-53": {
       "curatedKo": "CH-53 수송헬기"
+    },
+    "ips cells": {
+      "curatedKo": "유도만능줄기세포",
+      "aliases": []
+    },
+    "buster sword": {
+      "curatedKo": "버스터 소드",
+      "aliases": []
+    },
+    "materia": {
+      "curatedKo": "마테리아",
+      "aliases": []
+    },
+    "qr code": {
+      "curatedKo": "QR 코드",
+      "aliases": []
+    },
+    "watching television": {
+      "curatedKo": "TV 시청",
+      "aliases": []
+    },
+    "nintendo ds": {
+      "curatedKo": "닌텐도 DS",
+      "aliases": []
+    },
+    "side ponytail with braided base": {
+      "curatedKo": "땋은 밑동 옆 포니테일",
+      "aliases": []
+    },
+    "ohananomitsu high school uniform": {
+      "curatedKo": "오하나노미츠고교 교복",
+      "aliases": []
+    },
+    "panty & stocking with garterbelt (style)": {
+      "curatedKo": "팬스워 스타일",
+      "aliases": []
+    },
+    "toeless socks": {
+      "curatedKo": "발가락 트임 양말",
+      "aliases": []
+    },
+    "ungagged": {
+      "curatedKo": "재갈 풀림",
+      "aliases": []
+    },
+    "kimono partially removed": {
+      "curatedKo": "기모노 반탈의",
+      "aliases": []
+    },
+    "through portal": {
+      "curatedKo": "포털 통과 중",
+      "aliases": []
+    },
+    "giving food": {
+      "curatedKo": "음식 건네기",
+      "aliases": []
+    },
+    "collapsed bipod": {
+      "curatedKo": "접힌 양각대",
+      "aliases": []
+    },
+    "on truck": {
+      "curatedKo": "트럭 위",
+      "aliases": []
+    },
+    "sleeve slit": {
+      "curatedKo": "소매 트임",
+      "aliases": []
+    },
+    "partially cracked egg": {
+      "curatedKo": "금 간 달걀",
+      "aliases": []
+    },
+    "startend (hololive)": {
+      "curatedKo": "스타트엔드",
+      "aliases": []
+    },
+    "peed self": {
+      "curatedKo": "실금 직후",
+      "aliases": []
+    },
+    "extreme dangling": {
+      "curatedKo": "신발 끝 걸침",
+      "aliases": []
+    },
+    "kissing stomach": {
+      "curatedKo": "배에 입맞춤",
+      "aliases": []
+    },
+    "spitting on another": {
+      "curatedKo": "침 뱉기",
+      "aliases": []
+    },
+    "dock (tail)": {
+      "curatedKo": "말꼬리 뿌리",
+      "aliases": []
+    },
+    "tail around waist": {
+      "curatedKo": "허리 감싼 꼬리",
+      "aliases": []
+    },
+    "group (toaru)": {
+      "curatedKo": "그룹 (학원도시)",
+      "aliases": []
+    },
+    "hippopotamus ears": {
+      "curatedKo": "하마 귀",
+      "aliases": []
+    },
+    "spoken symbol": {
+      "curatedKo": "말풍선 기호",
+      "aliases": []
+    },
+    "chestnut": {
+      "curatedKo": "밤열매",
+      "aliases": []
+    },
+    "chrysanthemum print": {
+      "curatedKo": "국화 무늬",
+      "aliases": []
+    },
+    "army": {
+      "curatedKo": "육군",
+      "aliases": []
+    },
+    "spider print": {
+      "curatedKo": "거미 무늬",
+      "aliases": []
+    },
+    "zebra print": {
+      "curatedKo": "얼룩말 무늬",
+      "aliases": []
+    },
+    "stuffed bird": {
+      "curatedKo": "새 인형",
+      "aliases": []
+    },
+    "spines": {
+      "curatedKo": "등가시",
+      "aliases": []
+    },
+    "telstar": {
+      "curatedKo": "텔스타 축구공",
+      "aliases": []
+    },
+    "teabag": {
+      "curatedKo": "홍차 티백",
+      "aliases": []
+    },
+    "glock": {
+      "curatedKo": "글록 권총",
+      "aliases": []
+    },
+    "alternate pectoral size": {
+      "curatedKo": "흉근 크기 변경",
+      "aliases": []
+    },
+    "bookbag": {
+      "curatedKo": "북백 가방",
+      "aliases": []
+    },
+    "husky": {
+      "curatedKo": "허스키",
+      "aliases": []
+    },
+    "poke ball (legends)": {
+      "curatedKo": "레전드 몬스터볼",
+      "aliases": []
+    },
+    "gleam": {
+      "curatedKo": "은은한 광택",
+      "aliases": []
+    },
+    "ponytail holder": {
+      "curatedKo": "포니테일 끈",
+      "aliases": []
+    },
+    "amulet": {
+      "curatedKo": "호신부적",
+      "aliases": []
+    },
+    "hedge": {
+      "curatedKo": "생울타리",
+      "aliases": []
+    },
+    "overall skirt": {
+      "curatedKo": "오버올 치마",
+      "aliases": []
+    },
+    "pages": {
+      "curatedKo": "책 페이지",
+      "aliases": []
+    },
+    "dirigible": {
+      "curatedKo": "경식 비행선",
+      "aliases": []
+    },
+    "yuanlingpao": {
+      "curatedKo": "원령포 (한푸)",
+      "aliases": []
+    },
+    "pear": {
+      "curatedKo": "서양배",
+      "aliases": []
+    },
+    "ribbon as bra": {
+      "curatedKo": "리본 감은 브라",
+      "aliases": []
+    },
+    "horn flower": {
+      "curatedKo": "뿔 꽃장식",
+      "aliases": []
+    },
+    "kettle": {
+      "curatedKo": "물 주전자",
+      "aliases": []
+    },
+    "foam": {
+      "curatedKo": "하얀 거품",
+      "aliases": []
+    },
+    "crescent choker": {
+      "curatedKo": "초승달 초커",
+      "aliases": []
+    },
+    "artillery": {
+      "curatedKo": "야포",
+      "aliases": []
+    },
+    "cowl": {
+      "curatedKo": "수도사 두건",
+      "aliases": []
+    },
+    "poleyn": {
+      "curatedKo": "무릎 갑옷",
+      "aliases": []
+    },
+    "knee guards": {
+      "curatedKo": "무릎 가드",
+      "aliases": []
+    },
+    "ear protection": {
+      "curatedKo": "방음 귀마개",
+      "aliases": []
+    },
+    "window light": {
+      "curatedKo": "창문 빛",
+      "aliases": []
+    },
+    "workout clothes": {
+      "curatedKo": "헬스 운동복",
+      "aliases": []
+    },
+    "leg hold": {
+      "curatedKo": "다리 고정",
+      "aliases": []
+    },
+    "kita high school uniform (subarashiki hibi)": {
+      "curatedKo": "키타 고교 교복 (스바히비)",
+      "aliases": []
+    },
+    "genshin impact sticker redraw (meme)": {
+      "curatedKo": "원신 스티커 패러디",
+      "aliases": []
+    },
+    "single wide sleeve": {
+      "curatedKo": "한쪽 넓은 소매",
+      "aliases": []
+    },
+    "tiger i": {
+      "curatedKo": "티거 1 전차",
+      "aliases": []
+    },
+    "poster (medium)": {
+      "curatedKo": "포스터 형식",
+      "aliases": []
+    },
+    "mismatched horns": {
+      "curatedKo": "짝짝이 뿔",
+      "aliases": []
+    },
+    "crayon drawing": {
+      "curatedKo": "크레용 그림",
+      "aliases": []
+    },
+    "arm hair": {
+      "curatedKo": "팔 털",
+      "aliases": []
+    },
+    "sparse arm hair": {
+      "curatedKo": "옅은 팔 털",
+      "aliases": []
+    },
+    "thick navel hair": {
+      "curatedKo": "짙은 배꼽 털",
+      "aliases": []
+    },
+    "sparse navel hair": {
+      "curatedKo": "옅은 배꼽 털",
+      "aliases": []
+    },
+    "sparse leg hair": {
+      "curatedKo": "옅은 다리 털",
+      "aliases": []
+    },
+    "very hairy": {
+      "curatedKo": "풍성한 체모",
+      "aliases": []
+    },
+    "hand hair": {
+      "curatedKo": "손등 털",
+      "aliases": []
+    },
+    "finger gun to own head": {
+      "curatedKo": "관자놀이 손가락 총",
+      "aliases": []
+    },
+    "stand (jojo)": {
+      "curatedKo": "스탠드 (죠죠)",
+      "aliases": []
+    },
+    "levitation": {
+      "curatedKo": "공중 부양",
+      "aliases": []
+    },
+    "mundane utility": {
+      "curatedKo": "일상 속 초능력",
+      "aliases": []
+    },
+    "umbrakinesis": {
+      "curatedKo": "어둠 조종",
+      "aliases": []
+    },
+    "geokinesis": {
+      "curatedKo": "대지 조종",
+      "aliases": []
+    },
+    "presenting breasts": {
+      "curatedKo": "가슴 내밀기",
+      "aliases": []
+    },
+    "super saiyan": {
+      "curatedKo": "초사이어인",
+      "aliases": []
+    },
+    "dragon ball (object)": {
+      "curatedKo": "드래곤볼 구슬",
+      "aliases": []
+    },
+    "blood in mouth": {
+      "curatedKo": "입안 피",
+      "aliases": []
+    },
+    "tossing": {
+      "curatedKo": "가볍게 던지기",
+      "aliases": []
+    },
+    "electric bass guitar": {
+      "curatedKo": "일렉 베이스",
+      "aliases": []
+    },
+    "head-mounted display": {
+      "curatedKo": "헤드마운트 디스플레이",
+      "aliases": []
+    },
+    "playstation portable": {
+      "curatedKo": "PSP 게임기",
+      "aliases": []
+    },
+    "medicine": {
+      "curatedKo": "의약품",
+      "aliases": []
+    },
+    "white nails": {
+      "curatedKo": "하얀 손톱",
+      "aliases": []
+    },
+    "two-tone nails": {
+      "curatedKo": "투톤 네일",
+      "aliases": []
+    },
+    "chipmunk ears": {
+      "curatedKo": "줄무늬 다람쥐 귀",
+      "aliases": []
+    },
+    "grabbing another's head": {
+      "curatedKo": "상대 머리 잡기",
+      "aliases": []
+    },
+    ":i": {
+      "curatedKo": "볼 부풀리기 표정",
+      "aliases": []
+    },
+    "blob": {
+      "curatedKo": "젤리 덩어리",
+      "aliases": []
+    },
+    "seashell": {
+      "curatedKo": "조개껍데기",
+      "aliases": []
+    },
+    "conch": {
+      "curatedKo": "소라껍데기",
+      "aliases": []
+    },
+    "hill": {
+      "curatedKo": "언덕",
+      "aliases": []
+    },
+    "valley": {
+      "curatedKo": "계곡",
+      "aliases": []
+    },
+    "over the knee": {
+      "curatedKo": "무릎 위 엎드리기",
+      "aliases": []
+    },
+    "between thighs": {
+      "curatedKo": "허벅지 안쪽 사이",
+      "aliases": []
+    },
+    "clothes rack": {
+      "curatedKo": "행거 옷걸이",
+      "aliases": []
+    },
+    "sheet music": {
+      "curatedKo": "악보 종이",
+      "aliases": []
+    },
+    "stethoscope": {
+      "curatedKo": "청진기",
+      "aliases": []
+    },
+    "crutch": {
+      "curatedKo": "목발",
+      "aliases": []
+    },
+    "paint": {
+      "curatedKo": "물감",
+      "aliases": []
+    },
+    "spray paint": {
+      "curatedKo": "스프레이 페인트",
+      "aliases": []
+    },
+    "satogahama baseball uniform": {
+      "curatedKo": "사토가하마 야구복",
+      "aliases": []
+    },
+    "shamoji": {
+      "curatedKo": "밥주걱",
+      "aliases": []
+    },
+    "animal ear helmet": {
+      "curatedKo": "동물귀 투구",
+      "aliases": []
+    },
+    "pitching": {
+      "curatedKo": "야구 투구",
+      "aliases": []
+    },
+    "clothes tug": {
+      "curatedKo": "옷자락 당기기",
+      "aliases": []
+    },
+    "jiaozi": {
+      "curatedKo": "군만두·교자",
+      "aliases": []
+    },
+    "tail around another's leg": {
+      "curatedKo": "상대 다리 감은 꼬리",
+      "aliases": []
+    },
+    "costume": {
+      "curatedKo": "코스튬 의상",
+      "aliases": []
+    },
+    "handprint": {
+      "curatedKo": "손바닥 자국",
+      "aliases": []
+    },
+    "chest ribbon": {
+      "curatedKo": "가슴 리본 끈",
+      "aliases": []
+    },
+    "checkered bikini": {
+      "curatedKo": "체커보드 비키니",
+      "aliases": []
+    },
+    "wreckage": {
+      "curatedKo": "파손 잔해",
+      "aliases": []
+    },
+    "drawing on fourth wall": {
+      "curatedKo": "화면 유리 낙서",
+      "aliases": []
+    },
+    "container": {
+      "curatedKo": "컨테이너 통",
+      "aliases": []
+    },
+    "flying saucer": {
+      "curatedKo": "원반형 비행접시",
+      "aliases": []
+    },
+    "spoken flying sweatdrops": {
+      "curatedKo": "말풍선 튀는 땀방울",
+      "aliases": []
+    },
+    "ak-47": {
+      "curatedKo": "AK-47 소총",
+      "aliases": []
+    },
+    "menu board": {
+      "curatedKo": "입간판 메뉴판",
+      "aliases": []
+    },
+    "distress": {
+      "curatedKo": "괴로움",
+      "aliases": []
+    },
+    "hinamatsuri": {
+      "curatedKo": "히나마츠리",
+      "aliases": []
+    },
+    "bait and switch": {
+      "curatedKo": "낚시 반전 연출",
+      "aliases": []
+    },
+    "cutting another's hair": {
+      "curatedKo": "상대 머리 자르기",
+      "aliases": []
+    },
+    "kesa": {
+      "curatedKo": "승려 가사",
+      "aliases": []
+    },
+    "breaking": {
+      "curatedKo": "파손·깨짐",
+      "aliases": []
+    },
+    "striped headband": {
+      "curatedKo": "줄무늬 헤드밴드",
+      "aliases": []
+    },
+    "pink wrist cuffs": {
+      "curatedKo": "분홍 손목 커프스",
+      "aliases": []
+    },
+    "purple wrist cuffs": {
+      "curatedKo": "보라 손목 커프스",
+      "aliases": []
+    },
+    "fur wrist cuffs": {
+      "curatedKo": "털 손목 커프스",
+      "aliases": []
+    },
+    "bathroom scale": {
+      "curatedKo": "욕실 체중계",
+      "aliases": []
+    },
+    "bird boy": {
+      "curatedKo": "조인 소년",
+      "aliases": []
+    },
+    "fish boy": {
+      "curatedKo": "어인 소년",
+      "aliases": []
+    },
+    "clinging": {
+      "curatedKo": "꼭 매달리기",
+      "aliases": []
+    },
+    "sweeping": {
+      "curatedKo": "빗자루질",
+      "aliases": []
+    },
+    "miku day": {
+      "curatedKo": "미쿠 데이",
+      "aliases": []
+    },
+    "bikini day": {
+      "curatedKo": "비키니 데이",
+      "aliases": []
+    },
+    "military fatigues": {
+      "curatedKo": "군용 작업복",
+      "aliases": []
+    },
+    "gaiters": {
+      "curatedKo": "각반 게이터",
+      "aliases": []
+    },
+    "anzio school uniform": {
+      "curatedKo": "안치오 고교 교복",
+      "aliases": []
+    },
+    "keizoku school uniform": {
+      "curatedKo": "케이조쿠 고교 교복",
+      "aliases": []
+    },
+    "lasso": {
+      "curatedKo": "던지는 올가미",
+      "aliases": []
+    },
+    "floating scarf": {
+      "curatedKo": "휘날리는 스카프",
+      "aliases": []
+    },
+    "expressive clothes": {
+      "curatedKo": "감정 표현 의상",
+      "aliases": []
+    },
+    "shiny and normal": {
+      "curatedKo": "이로치·일반 비교",
+      "aliases": []
+    },
+    "regional and normal": {
+      "curatedKo": "리전폼·일반 비교",
+      "aliases": []
+    },
+    "pecha berry": {
+      "curatedKo": "복숭열매",
+      "aliases": []
+    },
+    "green border": {
+      "curatedKo": "녹색 테두리선",
+      "aliases": []
+    },
+    "bishamonten's pagoda": {
+      "curatedKo": "비사문천의 보탑",
+      "aliases": []
+    },
+    "sorcerer's sutra scroll": {
+      "curatedKo": "성련선 두루마리",
+      "aliases": []
+    },
+    "night raven college uniform": {
+      "curatedKo": "나이트 레이븐 교복",
+      "aliases": []
+    },
+    "number print": {
+      "curatedKo": "숫자 프린트",
+      "aliases": []
+    },
+    "cross-laced skirt": {
+      "curatedKo": "코르셋 끈 스커트",
+      "aliases": []
+    },
+    "toggles": {
+      "curatedKo": "토글 단추",
+      "aliases": []
+    },
+    "criss-cross back-straps": {
+      "curatedKo": "등 X자 스트랩",
+      "aliases": []
+    },
+    "holy grail (fate)": {
+      "curatedKo": "성배 (페이트)",
+      "aliases": []
+    },
+    "dynamax": {
+      "curatedKo": "다이맥스",
+      "aliases": []
+    },
+    "locket": {
+      "curatedKo": "로켓 목걸이",
+      "aliases": []
+    },
+    "diamond earrings": {
+      "curatedKo": "다이아몬드 귀걸이",
+      "aliases": []
+    },
+    "pushing away": {
+      "curatedKo": "밀어내기",
+      "aliases": []
+    },
+    "punishment": {
+      "curatedKo": "벌칙",
+      "aliases": []
+    },
+    "baby carry": {
+      "curatedKo": "아기 안아 들기",
+      "aliases": []
+    },
+    "karaoke box": {
+      "curatedKo": "노래방 부스",
+      "aliases": []
+    },
+    "bloomers pull": {
+      "curatedKo": "블루머 내리기",
+      "aliases": []
+    },
+    "hand on leg": {
+      "curatedKo": "한 손 다리 위",
+      "aliases": []
+    },
+    "weapon bag": {
+      "curatedKo": "무기 수납 가방",
+      "aliases": []
+    },
+    "himejoshi": {
+      "curatedKo": "백합 오타쿠",
+      "aliases": []
+    },
+    "game boy (original)": {
+      "curatedKo": "초대 게임보이",
+      "aliases": []
+    },
+    "hoshi no tsue": {
+      "curatedKo": "별의 지팡이",
+      "aliases": []
+    },
+    "grasslands": {
+      "curatedKo": "넓은 초원",
+      "aliases": []
+    },
+    "against table": {
+      "curatedKo": "테이블에 몸 기대기",
+      "aliases": []
+    },
+    "kaomoji": {
+      "curatedKo": "카오모지",
+      "aliases": []
+    },
+    "goat tail": {
+      "curatedKo": "염소 꼬리",
+      "aliases": []
+    },
+    "scorpion tail": {
+      "curatedKo": "전갈 꼬리",
+      "aliases": []
+    },
+    "orange trim": {
+      "curatedKo": "주황색 트리밍",
+      "aliases": []
+    },
+    "nanodesu (phrase)": {
+      "curatedKo": "나노데스 말버릇",
+      "aliases": []
+    },
+    "aunt and nephew": {
+      "curatedKo": "이모와 남자 조카",
+      "aliases": []
+    },
+    "holding another's foot": {
+      "curatedKo": "상대 발 잡기",
+      "aliases": []
+    },
+    "familiar": {
+      "curatedKo": "사역마",
+      "aliases": []
+    },
+    "mimic": {
+      "curatedKo": "미믹 몬스터",
+      "aliases": []
+    },
+    "armbinder": {
+      "curatedKo": "암바인더",
+      "aliases": []
+    },
+    "dildo gag": {
+      "curatedKo": "구강 재갈 도구",
+      "aliases": []
+    },
+    "crown hair ornament": {
+      "curatedKo": "왕관 머리 장식",
+      "aliases": []
+    },
+    "grape hair ornament": {
+      "curatedKo": "포도 머리 장식",
+      "aliases": []
+    },
+    "fruit cup": {
+      "curatedKo": "과일 컵 디저트",
+      "aliases": []
+    },
+    "1970s (style)": {
+      "curatedKo": "1970년대 화풍",
+      "aliases": []
+    },
+    "cartoonized": {
+      "curatedKo": "카툰 스타일화",
+      "aliases": []
+    },
+    "bkub (style)": {
+      "curatedKo": "브쿠부 화풍",
+      "aliases": []
+    },
+    "trampling": {
+      "curatedKo": "마구 짓밟기",
+      "aliases": []
+    },
+    "pink buruma": {
+      "curatedKo": "분홍 부르마",
+      "aliases": []
+    },
+    "pink nightgown": {
+      "curatedKo": "분홍 나이트가운",
+      "aliases": []
+    },
+    "wardrobe": {
+      "curatedKo": "대형 옷장",
+      "aliases": []
+    },
+    "blood halo": {
+      "curatedKo": "피의 후광",
+      "aliases": []
+    },
+    "tilted halo": {
+      "curatedKo": "기울어진 후광",
+      "aliases": []
+    },
+    "pyramid (geometry)": {
+      "curatedKo": "사각뿔 도형",
+      "aliases": []
+    },
+    "holding oar": {
+      "curatedKo": "배 노 들기",
+      "aliases": []
+    },
+    "face grab": {
+      "curatedKo": "얼굴 움켜쥐기",
+      "aliases": []
+    },
+    "masu": {
+      "curatedKo": "나무 되잔",
+      "aliases": []
+    },
+    "mamemaki": {
+      "curatedKo": "마메마키 콩뿌리기",
+      "aliases": []
+    },
+    "mons pubis": {
+      "curatedKo": "두덩",
+      "aliases": []
+    },
+    "resting": {
+      "curatedKo": "잠시 쉬기",
+      "aliases": []
+    },
+    "thigh bow": {
+      "curatedKo": "허벅지 나비 리본",
+      "aliases": []
+    },
+    "heart eyepatch": {
+      "curatedKo": "하트 안대",
+      "aliases": []
+    },
+    "chain belt": {
+      "curatedKo": "체인 벨트",
+      "aliases": []
+    },
+    "aqua choker": {
+      "curatedKo": "아쿠아 초커",
+      "aliases": []
+    },
+    "elbow sleeve": {
+      "curatedKo": "팔꿈치 소매",
+      "aliases": []
+    },
+    "skull belt": {
+      "curatedKo": "해골 벨트",
+      "aliases": []
+    },
+    "multiple hat bows": {
+      "curatedKo": "다중 모자 리본",
+      "aliases": []
+    },
+    "hand on own foot": {
+      "curatedKo": "자기 발에 손 올리기",
+      "aliases": []
+    },
+    "beach volleyball": {
+      "curatedKo": "비치발리볼",
+      "aliases": []
+    },
+    "tennis": {
+      "curatedKo": "테니스",
+      "aliases": []
+    },
+    "feet on table": {
+      "curatedKo": "테이블 위 발",
+      "aliases": []
+    },
+    "feet on chair": {
+      "curatedKo": "의자 위 발",
+      "aliases": []
+    },
+    "tea party": {
+      "curatedKo": "티파티 모임",
+      "aliases": []
+    },
+    "sweater tug": {
+      "curatedKo": "스웨터 잡아당기기",
+      "aliases": []
+    },
+    "chocolate syrup": {
+      "curatedKo": "초콜릿 시럽",
+      "aliases": []
+    },
+    "soy sauce": {
+      "curatedKo": "간장 소스",
+      "aliases": []
+    },
+    "unhappy": {
+      "curatedKo": "불만족 표정",
+      "aliases": []
+    },
+    "sobbing": {
+      "curatedKo": "흐느낌",
+      "aliases": []
+    },
+    "sitting on food": {
+      "curatedKo": "음식 위에 걸터앉기",
+      "aliases": []
+    },
+    "see-through bodysuit": {
+      "curatedKo": "시스루 보디슈트",
+      "aliases": []
+    },
+    "zipper leotard": {
+      "curatedKo": "지퍼 레오타드",
+      "aliases": []
+    },
+    "backless bodysuit": {
+      "curatedKo": "등 노출 보디슈트",
+      "aliases": []
+    },
+    "team magma": {
+      "curatedKo": "마그마단",
+      "aliases": []
+    },
+    "team skull": {
+      "curatedKo": "스컬단",
+      "aliases": []
+    },
+    "pink helmet": {
+      "curatedKo": "분홍 헬멧",
+      "aliases": []
+    },
+    "brown helmet": {
+      "curatedKo": "갈색 헬멧",
+      "aliases": []
+    },
+    "holding carton": {
+      "curatedKo": "종이팩 들기",
+      "aliases": []
+    },
+    "holding palette": {
+      "curatedKo": "화구 팔레트 들기",
+      "aliases": []
+    },
+    "hand on another's crotch": {
+      "curatedKo": "상대 사타구니에 손",
+      "aliases": []
+    },
+    "dildo under panties": {
+      "curatedKo": "속옷 안 성인기구",
+      "aliases": []
+    },
+    "unexpectedly evil": {
+      "curatedKo": "의외의 흑막",
+      "aliases": []
+    },
+    "mixed signals": {
+      "curatedKo": "엇갈린 신호",
+      "aliases": []
+    },
+    "nuzzle": {
+      "curatedKo": "코 비비기",
+      "aliases": []
+    },
+    "striped armband": {
+      "curatedKo": "줄무늬 완장",
+      "aliases": []
+    },
+    "arm bow": {
+      "curatedKo": "팔 나비 리본",
+      "aliases": []
+    },
+    "fur-trimmed robe": {
+      "curatedKo": "털 트리밍 로브",
+      "aliases": []
+    },
+    "peaked lapels": {
+      "curatedKo": "피크드 라펠",
+      "aliases": []
+    },
+    "faceoff": {
+      "curatedKo": "정면 대치",
+      "aliases": []
+    },
+    "single handcuff": {
+      "curatedKo": "한쪽 수갑",
+      "aliases": []
+    },
+    "walkman nw-s203f": {
+      "curatedKo": "워크맨 NW-S203F",
+      "aliases": []
+    },
+    "pink overalls": {
+      "curatedKo": "분홍 멜빵바지",
+      "aliases": []
+    },
+    "gold leotard": {
+      "curatedKo": "금색 레오타드",
+      "aliases": []
+    },
+    "pink tube top": {
+      "curatedKo": "분홍 튜브톱",
+      "aliases": []
+    },
+    "brown tunic": {
+      "curatedKo": "갈색 튜닉",
+      "aliases": []
+    },
+    "yotsuba university affiliated junior high school uniform": {
+      "curatedKo": "요츠바 부속중 교복",
+      "aliases": []
+    },
+    "kazamatsuri institute high school uniform": {
+      "curatedKo": "카자마츠리고 교복",
+      "aliases": []
+    },
+    "kanon school uniform": {
+      "curatedKo": "카논 교복",
+      "aliases": []
+    },
+    "n corp. fanatic (identity) (project moon)": {
+      "curatedKo": "N사 광신도 인격",
+      "aliases": []
+    },
+    "kurokumo clan (identity) (project moon)": {
+      "curatedKo": "흑운회 인격",
+      "aliases": []
+    },
+    "cross-laced shorts": {
+      "curatedKo": "코르셋 끈 반바지",
+      "aliases": []
+    },
+    "striped camisole": {
+      "curatedKo": "줄무늬 캐미솔",
+      "aliases": []
+    },
+    "multicolored panties": {
+      "curatedKo": "다색 팬티",
+      "aliases": []
+    },
+    "decorations": {
+      "curatedKo": "실내 장식물",
+      "aliases": []
+    },
+    "lunatic gun": {
+      "curatedKo": "루나틱 건",
+      "aliases": []
+    },
+    "moriya's iron rings": {
+      "curatedKo": "모리야의 철륜",
+      "aliases": []
+    },
+    "holding unworn dress": {
+      "curatedKo": "벗은 드레스 들기",
+      "aliases": []
+    },
+    "holding unworn skirt": {
+      "curatedKo": "벗은 치마 들기",
+      "aliases": []
+    },
+    "object in clothes": {
+      "curatedKo": "옷 속 물건",
+      "aliases": []
+    },
+    "weapon between breasts": {
+      "curatedKo": "가슴 사이 무기",
+      "aliases": []
+    },
+    "green hands": {
+      "curatedKo": "초록색 손",
+      "aliases": []
+    },
+    "purple hands": {
+      "curatedKo": "보라색 손",
+      "aliases": []
+    },
+    "vault suit": {
+      "curatedKo": "볼트 슈트",
+      "aliases": []
+    },
+    "rags": {
+      "curatedKo": "누더기 옷",
+      "aliases": []
+    },
+    "la manchaland (identity) (project moon)": {
+      "curatedKo": "라만차랜드 인격",
+      "aliases": []
+    },
+    "ring (identity) (project moon)": {
+      "curatedKo": "약지 인격",
+      "aliases": []
+    },
+    "why dis ninja look so mad (meme)": {
+      "curatedKo": "왜 이렇게 화났어 밈",
+      "aliases": []
+    },
+    "hand shadow covering breasts (meme)": {
+      "curatedKo": "손 그림자 가림 밈",
+      "aliases": []
+    },
+    "mark under eye": {
+      "curatedKo": "눈 밑 표식",
+      "aliases": []
+    },
+    "tail belt": {
+      "curatedKo": "꼬리 벨트",
+      "aliases": []
+    },
+    "middle w": {
+      "curatedKo": "중지 W 손모양",
+      "aliases": []
+    },
+    "pull cord": {
+      "curatedKo": "당김 줄",
+      "aliases": []
+    },
+    "pilot suit": {
+      "curatedKo": "조종사 슈트",
+      "aliases": []
+    },
+    "frilled headwear": {
+      "curatedKo": "프릴 모자 장식",
+      "aliases": []
+    },
+    "holding leg": {
+      "curatedKo": "한쪽 다리 붙잡기",
+      "aliases": []
+    },
+    "markings": {
+      "curatedKo": "문양 표식",
+      "aliases": []
+    },
+    "ace of diamonds": {
+      "curatedKo": "다이아몬드 에이스",
+      "aliases": []
+    },
+    "holding paper": {
+      "curatedKo": "종이 들기",
+      "aliases": []
+    },
+    "holding picture frame": {
+      "curatedKo": "액자 들기",
+      "aliases": []
+    },
+    "winged hair ornament": {
+      "curatedKo": "날개형 머리 장식",
+      "aliases": []
+    },
+    "pile of books": {
+      "curatedKo": "쌓인 책 무더기",
+      "aliases": []
+    },
+    "pom pom hair ornament": {
+      "curatedKo": "폼폼 머리 장식",
+      "aliases": []
+    },
+    "shuriken hair ornament": {
+      "curatedKo": "표창 머리 장식",
+      "aliases": []
+    },
+    "bad leg": {
+      "curatedKo": "다리 작화 오류",
+      "aliases": []
+    },
+    "king (chess)": {
+      "curatedKo": "체스 킹",
+      "aliases": []
+    },
+    "lipstick ring": {
+      "curatedKo": "립스틱 링 자국",
+      "aliases": []
+    },
+    "yellow border": {
+      "curatedKo": "노란 외곽선",
+      "aliases": []
+    },
+    "cracked glass": {
+      "curatedKo": "금 간 유리",
+      "aliases": []
+    },
+    "overall shorts": {
+      "curatedKo": "오버올 반바지",
+      "aliases": []
+    },
+    "chipmunk tail": {
+      "curatedKo": "줄무늬 다람쥐 꼬리",
+      "aliases": []
+    },
+    "mp3 player": {
+      "curatedKo": "MP3 플레이어",
+      "aliases": []
+    },
+    "turntable": {
+      "curatedKo": "턴테이블",
+      "aliases": []
+    },
+    "leopard girl": {
+      "curatedKo": "표범귀 소녀",
+      "aliases": []
+    },
+    "pink trim": {
+      "curatedKo": "분홍색 트리밍",
+      "aliases": []
+    },
+    "plume": {
+      "curatedKo": "깃털 장식술",
+      "aliases": []
+    },
+    "brushing own hair": {
+      "curatedKo": "자기 머리 빗기",
+      "aliases": []
+    },
+    "honkai: star rail sticker redraw (meme)": {
+      "curatedKo": "스타레일 스티커 패러디",
+      "aliases": []
+    },
+    "floating hair ornament": {
+      "curatedKo": "공중 부양 머리 장식",
+      "aliases": []
+    },
+    "brown hood": {
+      "curatedKo": "갈색 두건",
+      "aliases": []
+    },
+    "wooden box": {
+      "curatedKo": "나무 상자함",
+      "aliases": []
+    },
+    "feather fan": {
+      "curatedKo": "깃털 부채살",
+      "aliases": []
+    },
+    "purple outline": {
+      "curatedKo": "보라색 외곽선",
+      "aliases": []
+    },
+    "kishimen hair": {
+      "curatedKo": "납작 면발 머리",
+      "aliases": []
+    },
+    "hair undone": {
+      "curatedKo": "풀어헤친 머리",
+      "aliases": []
+    },
+    "heart lock (kantai collection)": {
+      "curatedKo": "하트 자물쇠 (칸코레)",
+      "aliases": []
+    },
+    "on cloud": {
+      "curatedKo": "구름 위에 앉기",
+      "aliases": []
+    },
+    "cheek tattoo": {
+      "curatedKo": "뺨 문신 타투",
+      "aliases": []
+    },
+    "hugging another's tail": {
+      "curatedKo": "상대 꼬리 껴안기",
+      "aliases": []
+    },
+    "dismemberment": {
+      "curatedKo": "신체 절단",
+      "aliases": []
+    },
+    "panties around ankles": {
+      "curatedKo": "양 발목에 걸린 팬티",
+      "aliases": []
+    },
+    "adjusting shoe": {
+      "curatedKo": "한쪽 신발 고쳐 신기",
+      "aliases": []
+    },
+    "holding spork": {
+      "curatedKo": "스포크 들기",
+      "aliases": []
+    },
+    "holding cocktail shaker": {
+      "curatedKo": "칵테일 셰이커 들기",
+      "aliases": []
+    },
+    "anzio military uniform": {
+      "curatedKo": "안치오 전차도 군복",
+      "aliases": []
+    },
+    "power suit (metroid)": {
+      "curatedKo": "메트로이드 파워 슈트",
+      "aliases": []
+    },
+    "peach hat ornament": {
+      "curatedKo": "복숭아 모자 장식",
+      "aliases": []
+    },
+    "alternate costume": {
+      "curatedKo": "대체 의상",
+      "aliases": [
+        "다른 의상"
+      ]
+    },
+    "japanese clothes": {
+      "curatedKo": "일본 전통 의상",
+      "aliases": [
+        "일본옷",
+        "화복"
+      ]
+    },
+    "black thighhighs": {
+      "curatedKo": "검은 사이하이",
+      "aliases": [
+        "검은색 사이하이"
+      ]
+    },
+    "elbow gloves": {
+      "curatedKo": "팔꿈치 장갑",
+      "aliases": [
+        "오페라 글러브"
+      ]
+    },
+    "open jacket": {
+      "curatedKo": "풀어헤친 재킷",
+      "aliases": [
+        "열린 재킷"
+      ]
+    },
+    "fingerless gloves": {
+      "curatedKo": "반장갑",
+      "aliases": [
+        "핑거리스 글러브"
+      ]
+    },
+    "white thighhighs": {
+      "curatedKo": "흰 사이하이",
+      "aliases": [
+        "흰색 사이하이"
+      ]
+    },
+    "red bow": {
+      "curatedKo": "붉은 나비 리본",
+      "aliases": [
+        "붉은 보우"
+      ]
+    },
+    "vest": {
+      "curatedKo": "조끼",
+      "aliases": [
+        "베스트"
+      ]
+    },
+    "armor": {
+      "curatedKo": "갑옷",
+      "aliases": [
+        "아머"
+      ]
+    },
+    "clothing cutout": {
+      "curatedKo": "의상 컷아웃",
+      "aliases": [
+        "컷아웃",
+        "트임"
+      ]
+    },
+    "puffy short sleeves": {
+      "curatedKo": "퍼프 반소매",
+      "aliases": [
+        "퍼프 반팔"
+      ]
+    },
+    "thigh strap": {
+      "curatedKo": "허벅지 스트랩",
+      "aliases": [
+        "허벅지장식"
+      ]
+    },
+    "fur trim": {
+      "curatedKo": "털 장식",
+      "aliases": [
+        "퍼 트리밍",
+        "털장식"
+      ]
+    },
+    "bdsm": {
+      "curatedKo": "BDSM 플레이",
+      "aliases": [
+        "구속 플레이",
+        "BDSM"
+      ]
+    },
+    "restrained": {
+      "curatedKo": "구속",
+      "aliases": [
+        "제압"
+      ]
+    },
+    "cowgirl position": {
+      "curatedKo": "기승위",
+      "aliases": [
+        "마주보는 기승위"
+      ]
+    },
+    "standing sex from behind": {
+      "curatedKo": "입위 후배위",
+      "aliases": [
+        "서서 후배위"
+      ]
+    },
+    "kneeling fellatio": {
+      "curatedKo": "무릎 꿇은 펠라치오",
+      "aliases": [
+        "무릎 꿇고 오럴"
+      ]
+    },
+    "bent over desk": {
+      "curatedKo": "책상에 엎드림",
+      "aliases": [
+        "책상에 숙임"
+      ]
+    },
+    "bound arms": {
+      "curatedKo": "팔 결박",
+      "aliases": [
+        "팔 묶기"
+      ]
+    },
+    "tentacle sex": {
+      "curatedKo": "촉수 성행위",
+      "aliases": [
+        "촉수물"
+      ]
+    },
+    "reverse suspended congress": {
+      "curatedKo": "역현수 자세",
+      "aliases": [
+        "역 현수 자세"
+      ]
+    },
+    "shibari over clothes": {
+      "curatedKo": "착의 시바리",
+      "aliases": [
+        "옷 위 속박"
+      ]
+    },
+    "fellatio gesture": {
+      "curatedKo": "펠라치오 제스처",
+      "aliases": [
+        "펠라티오 제스처"
+      ]
+    },
+    "bound ankles": {
+      "curatedKo": "발목 결박",
+      "aliases": [
+        "묶인 발목"
+      ]
+    },
+    "thigh sex": {
+      "curatedKo": "허벅지 성행위",
+      "aliases": [
+        "허벅지 사이"
+      ]
+    },
+    "sitting on face": {
+      "curatedKo": "안면기승",
+      "aliases": [
+        "얼굴에 앉기"
+      ]
+    },
+    "holding sex toy": {
+      "curatedKo": "섹스토이 들기",
+      "aliases": [
+        "성인용품 들고 있기"
+      ]
+    },
+    "breast bondage": {
+      "curatedKo": "가슴 결박",
+      "aliases": [
+        "가슴 속박"
+      ]
+    },
+    "imminent fellatio": {
+      "curatedKo": "펠라치오 직전",
+      "aliases": [
+        "펠라티오 직전"
+      ]
+    },
+    "ribbon bondage": {
+      "curatedKo": "리본 결박",
+      "aliases": [
+        "리본 속박"
+      ]
+    },
+    "hug": {
+      "curatedKo": "포옹",
+      "aliases": [
+        "허그"
+      ]
+    },
+    "holding cup": {
+      "curatedKo": "컵 들기",
+      "aliases": [
+        "컵들기"
+      ]
+    },
+    "holding gun": {
+      "curatedKo": "총 들기",
+      "aliases": [
+        "총들기"
+      ]
+    },
+    "mouth hold": {
+      "curatedKo": "입에 물기",
+      "aliases": [
+        "입에물기"
+      ]
+    },
+    "grabbing another's breast": {
+      "curatedKo": "상대 가슴 잡기",
+      "aliases": [
+        "남의 가슴 만지기"
+      ]
+    },
+    "outstretched arm": {
+      "curatedKo": "팔 뻗기",
+      "aliases": [
+        "팔뻗기"
+      ]
+    },
+    "pointing": {
+      "curatedKo": "가리키기",
+      "aliases": [
+        "손가락질"
+      ]
+    },
+    "clenched hand": {
+      "curatedKo": "주먹 쥐기",
+      "aliases": [
+        "주먹쥐기"
+      ]
+    },
+    "index finger raised": {
+      "curatedKo": "검지 세우기",
+      "aliases": [
+        "검지세우기"
+      ]
+    },
+    "holding book": {
+      "curatedKo": "책 들기",
+      "aliases": [
+        "책들기"
+      ]
+    },
+    "hand on own face": {
+      "curatedKo": "얼굴에 손",
+      "aliases": [
+        "얼굴에손"
+      ]
+    },
+    "breast press": {
+      "curatedKo": "가슴 밀착",
+      "aliases": [
+        "가슴밀착"
+      ]
+    },
+    "interlocked fingers": {
+      "curatedKo": "깍지 끼기",
+      "aliases": [
+        "깍지끼기"
+      ]
+    },
+    "dual wielding": {
+      "curatedKo": "양손 무기",
+      "aliases": [
+        "쌍수"
+      ]
+    },
+    "adjusting clothes": {
+      "curatedKo": "옷 고쳐 입기",
+      "aliases": [
+        "옷 고쳐입기"
+      ]
+    },
+    "leaning close": {
+      "curatedKo": "가까이 숙이기",
+      "aliases": [
+        "가까이 숙임"
+      ]
+    },
+    "arm under breasts": {
+      "curatedKo": "가슴 아래 팔",
+      "aliases": [
+        "가슴아래팔"
+      ]
+    },
+    "looking to the side": {
+      "curatedKo": "옆 바라보기",
+      "aliases": [
+        "옆 보기"
+      ]
+    },
+    "bright pupils": {
+      "curatedKo": "밝은 동공",
+      "aliases": [
+        "밝은동공"
+      ]
+    },
+    "looking down": {
+      "curatedKo": "내려다보기",
+      "aliases": [
+        "아래 보기"
+      ]
+    },
+    "light blush": {
+      "curatedKo": "옅은 홍조",
+      "aliases": [
+        "옅은홍조"
+      ]
+    },
+    "white pupils": {
+      "curatedKo": "흰 동공",
+      "aliases": [
+        "흰동공"
+      ]
+    },
+    "heart-shaped pupils": {
+      "curatedKo": "하트 동공",
+      "aliases": [
+        "하트눈"
+      ]
+    },
+    "wavy mouth": {
+      "curatedKo": "물결 입",
+      "aliases": [
+        "물결입"
+      ]
+    },
+    "slit pupils": {
+      "curatedKo": "세로 동공",
+      "aliases": [
+        "고양이 동공",
+        "찢어진동공"
+      ]
+    },
+    "shaded face": {
+      "curatedKo": "그림자 얼굴",
+      "aliases": [
+        "그림자얼굴"
+      ]
+    },
+    "anger vein": {
+      "curatedKo": "빠직 마크",
+      "aliases": [
+        "빠직마크"
+      ]
+    },
+    "colored sclera": {
+      "curatedKo": "유색 공막",
+      "aliases": [
+        "유색공막"
+      ]
+    },
+    "tearing up": {
+      "curatedKo": "눈물 고임",
+      "aliases": [
+        "눈물고임"
+      ]
+    },
+    "multicolored eyes": {
+      "curatedKo": "다색 눈",
+      "aliases": [
+        "다색안"
+      ]
+    },
+    "^^^": {
+      "curatedKo": "경악 마크",
+      "aliases": [
+        "놀람마크"
+      ]
+    },
+    "tsurime": {
+      "curatedKo": "치켜뜬 눈",
+      "aliases": [
+        "츠리메",
+        "치켜뜬눈"
+      ]
+    },
+    "glowing eyes": {
+      "curatedKo": "빛나는 눈",
+      "aliases": [
+        "빛나는눈"
+      ]
+    },
+    "looking ahead": {
+      "curatedKo": "앞을 보기",
+      "aliases": [
+        "앞을보기"
+      ]
+    },
+    "colored eyelashes": {
+      "curatedKo": "유색 속눈썹",
+      "aliases": [
+        "유색속눈썹"
+      ]
+    },
+    "tareme": {
+      "curatedKo": "처진 눈",
+      "aliases": [
+        "타레메",
+        "처진 눈매"
+      ]
+    },
+    "@ @": {
+      "curatedKo": "소용돌이 눈",
+      "aliases": [
+        "소용돌이눈"
+      ]
+    },
+    "bedroom eyes": {
+      "curatedKo": "나른한 눈빛",
+      "aliases": [
+        "유혹 눈빛"
+      ]
+    },
+    "ringed eyes": {
+      "curatedKo": "동심원 눈",
+      "aliases": [
+        "고리눈",
+        "링 아이"
+      ]
+    },
+    "profile": {
+      "curatedKo": "옆얼굴",
+      "aliases": [
+        "측면 프로필",
+        "프로필"
+      ]
+    },
+    "high angle": {
+      "curatedKo": "하이 앵글",
+      "aliases": [
+        "하이앵글"
+      ]
+    },
+    "low angle": {
+      "curatedKo": "로우 앵글",
+      "aliases": [
+        "로우앵글"
+      ]
+    },
+    "top-down": {
+      "curatedKo": "탑다운 뷰",
+      "aliases": [
+        "탑다운뷰"
+      ]
+    },
+    "foot out of frame": {
+      "curatedKo": "한발 잘림",
+      "aliases": [
+        "한쪽 발 프레임 아웃"
+      ]
+    },
+    "head out of frame": {
+      "curatedKo": "머리 잘림",
+      "aliases": [
+        "머리잘림"
+      ]
+    },
+    "3koma": {
+      "curatedKo": "3컷 만화",
+      "aliases": [
+        "3컷만화"
+      ]
+    },
+    "facing another": {
+      "curatedKo": "마주 보기 (눈 감음)",
+      "aliases": [
+        "마주보기"
+      ]
+    },
+    "tilt-shift": {
+      "curatedKo": "틸트 시프트",
+      "aliases": [
+        "틸트시프트"
+      ]
+    },
+    "facing to the side": {
+      "curatedKo": "옆으로 향함",
+      "aliases": [
+        "옆으로 향한 얼굴"
+      ]
+    },
+    "framed breasts": {
+      "curatedKo": "가슴 프레이밍",
+      "aliases": [
+        "가슴 강조"
+      ]
+    },
+    "sideways": {
+      "curatedKo": "가로 회전",
+      "aliases": [
+        "옆으로 돌린 이미지"
+      ]
+    },
+    "projected inset": {
+      "curatedKo": "배경 투영 컷",
+      "aliases": [
+        "투영 인세트"
+      ]
+    },
+    "zoom layer": {
+      "curatedKo": "확대 레이어",
+      "aliases": [
+        "줌 레이어"
+      ]
+    },
+    "turnaround": {
+      "curatedKo": "삼면도",
+      "aliases": [
+        "턴어라운드",
+        "다각도 시트"
+      ]
+    },
+    "wet clothes": {
+      "curatedKo": "젖은 옷",
+      "aliases": [
+        "물에 젖은 옷"
+      ]
+    },
+    "cum on hair": {
+      "curatedKo": "머리카락 정액",
+      "aliases": [
+        "머리카락정액"
+      ]
+    },
+    "saliva trail": {
+      "curatedKo": "침 줄기",
+      "aliases": [
+        "침연결"
+      ]
+    },
+    "female orgasm": {
+      "curatedKo": "여성 오르가슴",
+      "aliases": [
+        "여성 오르가즘"
+      ]
+    },
+    "cum pool": {
+      "curatedKo": "정액 고임",
+      "aliases": [
+        "체액 고임"
+      ]
+    },
+    "cum on stomach": {
+      "curatedKo": "복부 정액",
+      "aliases": [
+        "복부의 정액"
+      ]
+    },
+    "spreading another's pussy": {
+      "curatedKo": "상대 보지 벌리기",
+      "aliases": [
+        "보지 벌리기"
+      ]
+    },
+    "weapon": {
+      "curatedKo": "무기",
+      "aliases": [
+        "휴대 무기"
+      ]
+    },
+    "cellphone": {
+      "curatedKo": "휴대폰",
+      "aliases": [
+        "핸드폰"
+      ]
+    },
+    "bed sheet": {
+      "curatedKo": "침대 시트",
+      "aliases": [
+        "시트"
+      ]
+    },
+    "stuffed toy": {
+      "curatedKo": "봉제 인형",
+      "aliases": [
+        "봉제인형"
+      ]
+    },
+    "yellow background": {
+      "curatedKo": "노란 배경",
+      "aliases": [
+        "노란배경"
+      ]
+    },
+    "red background": {
+      "curatedKo": "빨간 배경",
+      "aliases": [
+        "빨간배경"
+      ]
+    },
+    "building": {
+      "curatedKo": "건물",
+      "aliases": [
+        "빌딩"
+      ]
+    },
+    "scenery": {
+      "curatedKo": "풍경",
+      "aliases": [
+        "풍경화"
+      ]
+    },
+    "green background": {
+      "curatedKo": "초록 배경",
+      "aliases": [
+        "초록배경"
+      ]
+    },
+    "purple background": {
+      "curatedKo": "보라 배경",
+      "aliases": [
+        "보라배경"
+      ]
+    },
+    "carrying": {
+      "curatedKo": "운반",
+      "aliases": [
+        "운반하기"
+      ]
+    },
+    "two-tone background": {
+      "curatedKo": "투톤 배경",
+      "aliases": [
+        "투톤배경"
+      ]
+    },
+    "swim ring": {
+      "curatedKo": "수영 튜브",
+      "aliases": [
+        "물놀이 튜브",
+        "부력 도구"
+      ]
+    },
+    "on chair": {
+      "curatedKo": "의자 위",
+      "aliases": [
+        "의자에"
+      ]
+    },
+    "chibi": {
+      "curatedKo": "SD 캐릭터",
+      "aliases": [
+        "치비"
+      ]
+    },
+    "light particles": {
+      "curatedKo": "빛 입자",
+      "aliases": [
+        "빛입자"
+      ]
+    },
+    "white outline": {
+      "curatedKo": "흰 윤곽선",
+      "aliases": [
+        "흰윤곽선"
+      ]
+    },
+    "emphasis lines": {
+      "curatedKo": "집중선",
+      "aliases": [
+        "강조선"
+      ]
+    },
+    "volumetric lighting": {
+      "curatedKo": "입체광",
+      "aliases": [
+        "볼류메트릭",
+        "볼류메트릭 라이팅"
+      ]
+    },
+    "shiny hair": {
+      "curatedKo": "윤기 나는 머리",
+      "aliases": [
+        "윤기 머리"
+      ]
+    },
+    "pixel art": {
+      "curatedKo": "픽셀 아트",
+      "aliases": [
+        "픽셀아트"
+      ]
+    },
+    "confetti": {
+      "curatedKo": "색종이 조각",
+      "aliases": [
+        "색종이조각"
+      ]
+    },
+    "blue hour": {
+      "curatedKo": "블루 아워",
+      "aliases": [
+        "블루아워",
+        "박명"
+      ]
+    },
+    "english text": {
+      "curatedKo": "영어 텍스트",
+      "aliases": [
+        "영어"
+      ]
+    },
+    "mosaic censoring": {
+      "curatedKo": "모자이크 검열",
+      "aliases": [
+        "모자이크"
+      ]
+    },
+    "bar censor": {
+      "curatedKo": "막대 검열",
+      "aliases": [
+        "검열 막대"
+      ]
+    },
+    "chinese text": {
+      "curatedKo": "중국어 텍스트",
+      "aliases": [
+        "중국어"
+      ]
+    },
+    "korean text": {
+      "curatedKo": "한국어 텍스트",
+      "aliases": [
+        "한국어"
+      ]
+    },
+    "washed out": {
+      "curatedKo": "물 빠진 색감",
+      "aliases": [
+        "색 바램"
+      ]
+    },
+    "page number": {
+      "curatedKo": "페이지 번호",
+      "aliases": [
+        "페이지번호"
+      ]
+    },
+    "silent comic": {
+      "curatedKo": "무성 만화",
+      "aliases": [
+        "무성만화"
+      ]
+    },
+    "jpeg artifacts": {
+      "curatedKo": "JPEG 압축 노이즈",
+      "aliases": [
+        "JPEG 아티팩트",
+        "화질"
+      ]
+    },
+    "black border": {
+      "curatedKo": "검은 테두리",
+      "aliases": [
+        "검은테두리"
+      ]
+    },
+    "colored speech bubble": {
+      "curatedKo": "컬러 말풍선",
+      "aliases": [
+        "색이 있는 말풍선"
+      ]
+    },
+    "romaji text": {
+      "curatedKo": "로마자 텍스트",
+      "aliases": [
+        "일본어 로마자 표기"
+      ]
+    },
+    "spoken interrobang": {
+      "curatedKo": "?! 말풍선",
+      "aliases": [
+        "물음느낌표"
+      ]
+    },
+    "text background": {
+      "curatedKo": "텍스트 배경",
+      "aliases": [
+        "문자 배경"
+      ]
+    },
+    "spoken character": {
+      "curatedKo": "문자 말풍선",
+      "aliases": [
+        "말풍선 캐릭터"
+      ]
+    },
+    "fewer digits": {
+      "curatedKo": "손가락 부족",
+      "aliases": [
+        "적은 손가락"
+      ]
+    },
+    "russian text": {
+      "curatedKo": "러시아어 텍스트",
+      "aliases": [
+        "러시아어"
+      ]
+    },
+    "round border": {
+      "curatedKo": "둥근 테두리",
+      "aliases": [
+        "프레임모양"
+      ]
+    },
+    "scan artifacts": {
+      "curatedKo": "스캔 노이즈",
+      "aliases": [
+        "스캔 아티팩트",
+        "스캔 품질"
+      ]
+    },
+    "bad feet": {
+      "curatedKo": "잘못된 발",
+      "aliases": [
+        "발 오류",
+        "어색한 발 그림"
+      ]
+    },
+    "blank speech bubble": {
+      "curatedKo": "빈 말풍선",
+      "aliases": [
+        "빈말풍선"
+      ]
+    },
+    "bilingual text": {
+      "curatedKo": "이중 언어 텍스트",
+      "aliases": [
+        "이중언어 텍스트"
+      ]
+    },
+    "text-only page": {
+      "curatedKo": "텍스트 전용",
+      "aliases": [
+        "텍스트 페이지"
+      ]
+    },
+    "red border": {
+      "curatedKo": "빨간 테두리",
+      "aliases": [
+        "빨간테두리"
+      ]
+    },
+    "bad hands": {
+      "curatedKo": "잘못된 손",
+      "aliases": [
+        "손 오류",
+        "잘못 그린 손"
+      ]
+    },
+    "mizu happi": {
+      "curatedKo": "미즈 핫피",
+      "aliases": [
+        "일본전통의상"
+      ]
+    },
+    "flip phone": {
+      "curatedKo": "폴더폰",
+      "aliases": [
+        "휴대폰"
+      ]
+    },
+    "landscape": {
+      "curatedKo": "대자연 풍경",
+      "aliases": [
+        "풍경"
+      ]
+    },
+    "air bubble": {
+      "curatedKo": "공기 방울",
+      "aliases": [
+        "거품"
+      ]
+    },
+    "suspended congress": {
+      "curatedKo": "공중 들박",
+      "aliases": [
+        "들박"
+      ]
+    },
+    "overexposure": {
+      "curatedKo": "과다 노출 효과",
+      "aliases": [
+        "노출 과다"
+      ]
     }
   },
-  "count": 9279,
-  "updatedAt": "2026-12-26"
+  "count": 9751,
+  "updatedAt": "2026-12-27T08:42:15Z"
 }
