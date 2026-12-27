@@ -6621,9 +6621,15 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         btnEl.dataset.charTone=theme.tone;
         if(btnEl.parentElement)btnEl.parentElement.dataset.charTone=theme.tone;
        }
-       btnEl.replaceChildren(mkCastSvg(['M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6'],[['12','8','4']],16),txt);
-       btnEl.setAttribute('aria-label',fullLbl);
-       btnEl.title=fullLbl;
+       const parts=[mkCastSvg(['M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6'],[['12','8','4']],16),txt];
+       if(btnEl.classList.contains('active')){
+        const ed=mkCastSvg(['M12 20h9','M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'],[],12);
+        ed.setAttribute('class','mb52118-edit-ic');
+        parts.push(ed);
+       }
+       btnEl.replaceChildren(...parts);
+       btnEl.setAttribute('aria-label',btnEl.classList.contains('active')?(fullLbl+' 이름 변경'):fullLbl);
+       btnEl.title=btnEl.classList.contains('active')?(fullLbl+' (탭하여 이름 변경)'):fullLbl;
       };
       const slotBtnMap=[];
       const refreshSlotLabels=()=>{
@@ -6637,8 +6643,56 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        const sl=slots[i];
        const sw=node('div',null,'mb530-cast-slot-wrap');
        const lbl=api401?.getCastSlotLabel?.(sl,i)||(i===0?'캐릭':'캐릭'+(i+1));
+       const openRenameDialog=(slotIdx,curSlot)=>{
+        document.querySelector('.mb52118-rename-backdrop')?.remove();
+        const curLbl=api401?.getCastSlotLabel?.(curSlot,slotIdx)||('캐릭'+(slotIdx+1));
+        const bd=node('div',null,'mb52118-rename-backdrop');
+        bd.setAttribute('role','dialog');bd.setAttribute('aria-modal','true');bd.setAttribute('aria-label','캐릭터 슬롯 관리');
+        const dlg=node('div',null,'mb52118-rename-dialog');
+        const h=node('h3',null,'mb52118-rename-title','캐릭터 슬롯 관리');
+        const hint=node('p',null,'mb52118-rename-hint','비워두면 기본 이름(남자1 · 여자1 · 이종1 또는 선택 캐릭터명)으로 표시돼요.');
+        const inp=node('input',null,'mb52118-rename-inp');
+        inp.type='text';inp.maxLength=24;inp.value=curSlot?.customName||'';inp.placeholder=curLbl;
+        const closeDlg=()=>bd.remove();
+        const commit=(val)=>{
+         api401?.setCastSlotName?.(slotIdx,val);
+         closeDlg();
+         mb332AfterSelect();
+         mb332RenderQuickSheet({keepScroll:true});
+        };
+        const acts=node('div',null,'mb52118-rename-acts');
+        const resetBtn=button('기본 이름',()=>commit(''));
+        resetBtn.className='mb52118-rename-btn is-reset';
+        const cancelBtn=button('취소',closeDlg);
+        cancelBtn.className='mb52118-rename-btn';
+        const saveBtn=button('저장',()=>commit(inp.value));
+        saveBtn.className='mb52118-rename-btn is-primary';
+        acts.append(resetBtn,cancelBtn,saveBtn);
+        dlg.append(h,hint,inp,acts);
+        if(slots.length>1){
+         const delBtn=button('이 슬롯 삭제',()=>{
+          if(batch()||busy())return;
+          closeDlg();
+          if(api401?.removeCastSlot?.(slotIdx)){mb332AfterSelect();mb332RenderQuickSheet({keepScroll:false});}
+         });
+         delBtn.className='mb52118-rename-btn is-danger';
+         dlg.append(delBtn);
+        }
+        bd.append(dlg);
+        bd.addEventListener('click',e=>{if(e.target===bd)closeDlg();});
+        inp.addEventListener('keydown',e=>{
+         if(e.key==='Enter'){e.preventDefault();commit(inp.value);}
+         else if(e.key==='Escape'){e.preventDefault();closeDlg();}
+        });
+        document.body.append(bd);
+        requestAnimationFrame(()=>{inp.focus();inp.select();});
+       };
        const sb=button('',()=>{
         if(batch()||busy())return;
+        if(i===activeIdx){
+         openRenameDialog(i,sl);
+         return;
+        }
         api401?.setActiveCastIdx?.(i);
         mb332RenderQuickSheet({keepScroll:false});
        });
@@ -6647,16 +6701,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        sw.append(sb);
        paintSlotBtn(sb,sl,i);
        slotBtnMap.push({idx:i,btn:sb});
-       if(slots.length>1){
-        const db=button('',()=>{
-         if(batch()||busy())return;
-         if(api401?.removeCastSlot?.(i)){mb332AfterSelect();mb332RenderQuickSheet({keepScroll:false});}
-        });
-        db.className='mb530-cast-del';
-        db.append(mkCastSvg(['M18 6 6 18','M6 6l12 12'],[],12));
-        db.setAttribute('aria-label',lbl+' 슬롯 삭제');
-        sw.append(db);
-       }
+
        castScroll.append(sw);
       }
       {
