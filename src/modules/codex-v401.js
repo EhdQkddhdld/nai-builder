@@ -4342,6 +4342,20 @@
    }
    const m=lookupMeta(tag);
    if(m?.desc&&/[가-힣]/.test(m.desc))return String(m.desc).split(/[,.(]/)[0].trim().slice(0,24);
+   const builtinQuickKo=(()=>{
+    if(!window._mb52119QuickKo){
+     const mp=new Map([['boy','남자'],['1boy','남자'],['girl','여자'],['1girl','여자'],['character','캐릭터']]);
+     for(const pair of [...CAST_QUICK_FEMALE,...CAST_QUICK_PARTNER,...CAST_QUICK_OTHER,...Object.values(TAB_SEARCH_META).flatMap(x=>x.quick||[])]){
+      if(Array.isArray(pair)&&pair[0]&&pair[1]&&/[가-힣]/.test(pair[1])){
+       const nk=String(pair[0]).trim().toLowerCase().replace(/_/g,' ');
+       if(!mp.has(nk))mp.set(nk,String(pair[1]).trim());
+      }
+     }
+     window._mb52119QuickKo=mp;
+    }
+    return window._mb52119QuickKo.get(k)||'';
+   })();
+   if(builtinQuickKo)return builtinQuickKo;
    return '';
   }
   function searchChipName(tag,ko){
@@ -4402,7 +4416,7 @@
     pEl.append(' ',bEl);
    }
    b.append(pEl);
-   const secondary=translated?displayTag+(detail?' · '+detail:''):detail;
+   const secondary=translated?displayTag+(detail?' · '+detail:''):(detail||'영문 태그');
    if(secondary)b.append(node('small',null,'mb562-tag-secondary'+(card?' mb510-ci-en':''),secondary));
   }
   const COOCCUR_KEY='mb_tag_cooccur_v1';
@@ -6182,22 +6196,24 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    const resolveUndoKey=()=>typeof undoKey==='function'?undoKey():undoKey;
    const captureCartUndo=()=>captureUndoSnapshot(resolveUndoKey(),true);
    const isCastSlotCart=()=>typeof undoKey!=='function'&&undoKey===CAST_SLOTS_KEY;
-   const add=button('＋',()=>{
-    if(!input.value.trim())return;
-    if(/(?:^|\s)[!-][^\s\d.]/.test(input.value)){
-     window.rdToast?.('검색 결과를 선택하거나 제외(UC) 바로 담기를 눌러 주세요','warn');return;
-    }
-    const tags=parseWeightedTags(input.value);
-    const snap=captureCartUndo();
-    let count=0;
-    for(const p of tags){
-     const tag=smartByTag.get(dispTag(p.tag).toLowerCase())?.nai||p.tag;
-     if(!current().some(x=>normKey(x.tag)===normKey(tag)||normKey(x.tag)===normKey(p.tag))&&insert(tag,p.weight))count++;
-    }
-    if(count){pushUndoSnapshot(snap);if(!isUcMode?.())learnCooccurrence([...current().map(x=>x.tag),...tags.map(x=>x.tag)]);}
-    input.value='';clrBtn.hidden=true;paint();finish(count,false);
+   const makeSearchSvg=()=>{
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('width','18');svg.setAttribute('height','18');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');
+    svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2.1');
+    svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+    svg.setAttribute('aria-hidden','true');
+    const c=document.createElementNS(ns,'circle');c.setAttribute('cx','11');c.setAttribute('cy','11');c.setAttribute('r','7');
+    const p=document.createElementNS(ns,'path');p.setAttribute('d','m20 20-3.5-3.5');
+    svg.append(c,p);
+    return svg;
+   };
+   const add=button('',()=>{
+    input.focus();
+    if(input.value.trim())input.dispatchEvent(new Event('input',{bubbles:true}));
    });
-   add.className='mb510-mini-btn';
+   add.className='mb510-mini-btn mb52119-search-icon';
    add.addEventListener('mousedown',e=>e.preventDefault());
    const clrBtn=button('×',()=>{
     input.value='';
@@ -6220,10 +6236,10 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     return dst!=='all'&&getTabTags(dst).some(x=>normKey(x.tag)===nk);
    };
    function paint(){
-    add.textContent='＋';
-    add.setAttribute('aria-label','입력한 태그 직접 담기');
-    add.title='직접 담기';
-    add.classList.add('mb5205-direct-icon');
+    add.replaceChildren(makeSearchSvg());
+    add.setAttribute('aria-label','검색');
+    add.title='검색';
+    add.classList.add('mb5205-direct-icon','mb52119-search-icon');
    }
    let freshGuard=null;
    function setFreshGuard(fn){freshGuard=fn;}
@@ -7376,12 +7392,12 @@ const customGroups=readTabCustomGroups(tabId);
    saveCastSlots();window.withUndoSuppressed(syncLegacyCountFromCast);window.generate?.();
   }
   const CAST_QUICK_FEMALE=[
-   ['futanari','후타나리'],['penis','페니스'],['large breasts','거유'],['small breasts','빈유'],
+   ['girl','여자'],['futanari','후타나리'],['penis','페니스'],['large breasts','거유'],['small breasts','빈유'],
    ['cat ears','고양이귀'],['fox ears','여우귀'],['elf','엘프'],['pregnant','임신'],
    ['halo','헤일로'],['demon horns','악마 뿔']
   ];
   const CAST_QUICK_PARTNER=[
-   ['1boy','남자'],['faceless male','얼굴 가림'],['orc','오크'],['goblin','고블린'],
+   ['boy','남자'],['faceless male','얼굴 가림'],['orc','오크'],['goblin','고블린'],
    ['green skin','초록 피부'],['muscular male','근육남'],['old man','아저씨'],['giant','거구'],
    ['monster','몬스터'],['tentacles','촉수'],['slime (substance)','슬라임'],['furry male','수인(남)']
   ];
@@ -8800,14 +8816,12 @@ const customGroups=readTabCustomGroups(tabId);
      kRef.append(node('span',null,'mb5209-kind-main','정밀 레퍼런스'),node('span',null,'mb5209-kind-sub','+5 Anlas'));
      kindRow.append(kTag);if(allowRef)kindRow.append(kRef);
      const tagInp=node('textarea',null,'mb518-add-ta');
-     tagInp.rows=3;tagInp.placeholder='영문 태그 입력 (쉼표 구분, 예: ellen joe, shark tail, maid)';
+     tagInp.rows=5;tagInp.placeholder='영문 태그 입력 (쉼표 구분, 예: ellen joe, shark tail, maid)';
      const refWrap=node('div',null,'mb518-ref-pick');refWrap.hidden=true;refWrap.style.display='none';
      const refFile=node('input');refFile.type='file';refFile.accept='image/*';refFile.hidden=true;
      const refPrev=node('img',null,'mb518-ref-prev');refPrev.hidden=true;
-     const refBtn=button('레퍼런스 이미지 선택',()=>refFile.click());refBtn.className='mb518-ref-btn';
-     const refInfo=node('small',null,'mb518-ref-info',allowRef?(REF_TYPE_KO[REF_TAB_MAP[tabId]]+' 자동 연동 · 선택 시 자동 장착 · 기기 저장소(IDB) 보관'):'');
-     refFile.addEventListener('change',async()=>{
-      const f=refFile.files?.[0];refFile.value='';if(!f)return;
+     const handleRefFile=async(f)=>{
+      if(!f)return;
       try{
        const enc=await window.rdNai?.encodePreciseRefBlob?.(f);
        if(!enc?.b64){window.rdToast?.('이미지를 읽지 못했어요','warn');return;}
@@ -8815,22 +8829,104 @@ const customGroups=readTabCustomGroups(tabId);
        refThumb=enc.thumbDataUrl||enc.thumbUrl||'';
        if(enc.thumbUrl&&enc.thumbUrl.startsWith('blob:')&&enc.thumbDataUrl){try{URL.revokeObjectURL(enc.thumbUrl);}catch(_){}}
        if(refThumb){refPrev.src=refThumb;refPrev.hidden=false;}
-       refBtn.textContent='이미지 변경';
+       refBtn.textContent='🖼️ 사진 변경';
       }catch(_){window.rdToast?.('이미지 처리 중 오류가 났어요','warn');}
+     };
+     let refPasteBusy=false;
+     const pasteRefClipboard=async()=>{
+      if(refPasteBusy)return;
+      refPasteBusy=true;
+      refPasteBtn.disabled=true;
+      try{
+       const nativeHost=(window.AndroidBridge&&typeof window.AndroidBridge.readClipboardImage==='function')
+        ?window.AndroidBridge
+        :(window.AndroidApp&&typeof window.AndroidApp.readClipboardImage==='function'?window.AndroidApp:null);
+       if(nativeHost){
+        let rawRes=null;
+        try{rawRes=nativeHost.readClipboardImage();}catch(_){rawRes=null;}
+        if(typeof rawRes==='string'&&rawRes){
+         let res=null;
+         try{res=JSON.parse(rawRes);}catch(_){res={ok:false,reason:'error'};}
+         if(res&&res.ok&&res.base64){
+          const bin=atob(String(res.base64).replace(/\s+/g,''));
+          const bytes=new Uint8Array(bin.length);
+          for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+          const mime=String(res.mime||'image/png');
+          const ext=mime.includes('webp')?'webp':((mime.includes('jpeg')||mime.includes('jpg'))?'jpg':(mime.includes('gif')?'gif':'png'));
+          await handleRefFile(new File([bytes],String(res.name||('clipboard.'+ext)),{type:mime}));
+          return;
+         }
+         const reason=res?.reason||'error';
+         if(reason==='empty')window.rdToast?.('클립보드가 비어 있어요','warn');
+         else if(reason==='no_image')window.rdToast?.('클립보드에 이미지가 없어요','warn');
+         else if(reason==='too_large')window.rdToast?.('이미지 크기가 너무 커요 (30MB 이하)','warn');
+         else if(reason==='permission_denied')window.rdToast?.('클립보드 접근이 제한됐어요','warn');
+         else window.rdToast?.('클립보드 이미지를 읽지 못했어요','warn');
+         return;
+        }
+       }
+       if(!navigator.clipboard||typeof navigator.clipboard.read!=='function'){
+        window.rdToast?.('클립보드 버튼 미지원 환경이에요 (사진첩을 이용해 주세요)','warn');
+        return;
+       }
+       const cItems=await navigator.clipboard.read();
+       for(const ci of cItems){
+        const imgType=(ci.types||[]).find(t=>t.startsWith('image/'));
+        if(!imgType)continue;
+        const blob=await ci.getType(imgType);
+        const ext=imgType.includes('png')?'png':imgType.includes('webp')?'webp':'jpg';
+        await handleRefFile(new File([blob],'clipboard.'+ext,{type:imgType}));
+        return;
+       }
+       window.rdToast?.('클립보드에 이미지가 없어요','warn');
+      }catch(e){
+       const denied=e?.name==='NotAllowedError'||e?.name==='SecurityError';
+       window.rdToast?.(denied?'클립보드 권한이 필요해요':'클립보드 이미지를 읽지 못했어요','warn');
+      }finally{
+       refPasteBusy=false;
+       refPasteBtn.disabled=false;
+      }
+     };
+     const refActs=node('div',null,'mb52119-ref-acts');
+     const refBtn=button('🖼️ 사진첩',()=>refFile.click());
+     refBtn.className='mb518-ref-btn';
+     refBtn.setAttribute('aria-label','사진첩 · 파일에서 선택');
+     const refPasteBtn=button('📋 클립보드',()=>pasteRefClipboard());
+     refPasteBtn.className='mb518-ref-btn mb52119-ref-paste';
+     refPasteBtn.setAttribute('aria-label','클립보드 이미지 붙여넣기');
+     refActs.append(refBtn,refPasteBtn);
+     const refInfo=node('small',null,'mb518-ref-info',allowRef?(REF_TYPE_KO[REF_TAB_MAP[tabId]]+' 자동 연동 · 선택 시 자동 장착 · 기기 저장소(IDB) 보관'):'');
+     refFile.addEventListener('change',async()=>{
+      const f=refFile.files?.[0];refFile.value='';
+      await handleRefFile(f);
      });
-     refWrap.append(refFile,refBtn,refPrev,refInfo);
+     ui.d.addEventListener('paste',async(ev)=>{
+      if(kind!=='ref')return;
+      const items=ev.clipboardData?.items;
+      if(!items)return;
+      for(const it of items){
+       if(it.kind==='file'&&/^image\//.test(it.type)){
+        ev.preventDefault();
+        const f=it.getAsFile();
+        if(f)await handleRefFile(f);
+        return;
+       }
+      }
+     });
+     refWrap.append(refFile,refActs,refPrev,refInfo);
      const syncKind=()=>{
       const showRef=allowRef&&kind==='ref';
       kTag.setAttribute('aria-pressed',String(!showRef));
       kRef.setAttribute('aria-pressed',String(showRef));
       refWrap.hidden=!showRef;
       refWrap.style.display=showRef?'':'none';
-      tagInp.placeholder=showRef?'보조 태그 (선택 사항 · 머리색/눈색 등 2~3개 추천)':'영문 태그 입력 (쉼표 구분)';
+      tagInp.hidden=showRef;
+      tagInp.style.display=showRef?'none':'';
      };
      syncKind();
      const saveB=button('저장하기',async()=>{
       const nm=(nameInp.value||'').trim();
-      const tg=(tagInp.value||'').trim();
+      const tg=kind==='ref'?'':(tagInp.value||'').trim();
       if(!nm){window.rdToast?.('이름을 입력해 주세요','warn');return;}
       if(kind==='tag'&&!tg){window.rdToast?.('태그를 입력해 주세요','warn');return;}
       if(kind==='ref'&&!refB64){window.rdToast?.('레퍼런스 이미지를 선택해 주세요','warn');return;}
@@ -8935,7 +9031,7 @@ const customGroups=readTabCustomGroups(tabId);
     container.append(ib);
     return ib;
    };
-   const searchRowEl=host.querySelector('.mb510-search-row')||(tabId==='char'?(document.querySelector('#mb332-quick-sheet .mb513-char-active-bar')||document.querySelector('#mb332-quick-sheet .mb336-qsearch-wrap')):null);
+   const searchRowEl=(tabId==='char'?host.querySelector(':scope > .mb336-qsearch-wrap'):null)||host.querySelector('.mb510-search-row');
    const styleActsEl=!searchRowEl&&tabId==='style'?host.querySelector('.mb408-bar-acts'):null;
    const hasInlineTarget=Boolean(searchRowEl||styleActsEl);
    if(searchRowEl)mountInlineIconBtn(searchRowEl);
