@@ -1,6 +1,6 @@
 {
   "schemaVersion": "ko-override-v1",
-  "baseCodexSha256": "aaaef7647f4955f9a9aac7198304738e86adc42f47ec0c543d109c374a73ad08",
+  "baseCodexSha256": "a12f1f6f929ac812f2c6bd05ec80469202ba0707cb047173d4df7d6f1184a337",
   "tierCoverage": "100% full codex coverage (42,237/42,237 tags translated, 0 untranslated)",
   "entryCount": 9773,
   "entries": {
