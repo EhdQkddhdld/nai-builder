@@ -45,6 +45,13 @@ META_KW_SOFT = {
 BANNED_VAGUE_KO = {
     '신체 특징', '신체특징', '신체부분', '의상부분', '사물', '개념', '성관계',
     '생리현상', '성적인 분비', '파이널 판타지 XIV', '언어', '기타태그', '일반태그',
+    '신체 동작', '신체노출', '성기노출', '가슴자세', '이중 애무', '셀프 애무', '몸의 자세', '사진기법',
+}
+ING_VERB_NOUN_BAN = {
+    'peeing': {'오줌', '소변'},
+    'vomiting': {'구토', '구토물'},
+    'bathing': {'목욕'},
+    'sweating': {'땀'},
 }
 TEMPLATE_LEAK_RE = re.compile(r'·.*\([a-z0-9_ -]+\)', re.I)
 BANNED_PREFIX_SUFFIX_RE = re.compile(r'(?:종류|그룹|특징|부분|요소|태그|상태|부위)$')
@@ -67,6 +74,7 @@ G2P_POLLUTION_RE = re.compile(
     r'|아드줏팅|페네트라티온|사레드|옵제크트|나케드|코베링|토게셀|시소날|인벨테드'
     r'|귀데드|쿠페라티베|텟티크레|이에드|아에드|오에드|우에드|(?<![가-힣])픈\s|(?<![가-힣])피레(?=\s|$)'
     r'|[가-힣]*(?:트트|프프|크크)'
+    r'|[가-힣]*(?:츳크린|킷솔|단케|시에베|푸트잉|산크스|크로디웃|문칸켈|파텟타이|파티크트라|브라크핀크|주드게멘|리테라처\s*곤봉|\s태그$|세계\s*트리거|\(토아루\)|^븝\b)'
     r')'
 )
 CORE_KO_SEARCH_SMOKE = {
@@ -114,6 +122,8 @@ def effective_ko(row, overrides, noise_set=None, soft_set=None, generic_set=None
         return ov['curatedKo']
     nset = noise_set if noise_set is not None else META_KW_NOISE
     sset = soft_set if soft_set is not None else META_KW_SOFT
+    root_keep = {'pose','clothing','hat','dress','flower','building','armor','music','machine','plant','fruit','vehicle','language','meme','makeup','hug','pajamas','furniture','symbol','face','expression','gun','alcohol'}
+    allow_soft = row[0].lower() not in root_keep
     ft = fold(row[0])
     seen, out, soft = set(), [], []
     for part in str(row[6] or '').split(','):
@@ -124,7 +134,7 @@ def effective_ko(row, overrides, noise_set=None, soft_set=None, generic_set=None
         if not fk or (ft and fk == ft) or fk in seen:
             continue
         seen.add(fk)
-        if t in sset:
+        if allow_soft and t in sset:
             soft.append(t)
         else:
             out.append(t)
@@ -308,9 +318,11 @@ def main() -> int:
         ko = effective_ko(r, overrides, noise_set=noise_set, soft_set=soft_set, generic_set=generic_set)
         if r[4] >= 1000 and not has_ko(ko):
             untr_1k.append(r[0])
-        if idx <= 5000 or r[4] >= 1000:
+        if idx <= 5000 or r[4] >= 200:
             if ko in BANNED_VAGUE_KO or TEMPLATE_LEAK_RE.search(ko):
                 vague_hits.append(f'{r[0]}->{ko}({r[4]})')
+        if r[0] in ING_VERB_NOUN_BAN and ko in ING_VERB_NOUN_BAN[r[0]]:
+            vague_hits.append(f'{r[0]}->{ko}(ing-noun-ban)')
 
     print(f'Useful >=1k count untranslated: {len(untr_1k)} | Top5k/>=1k vague_or_template: {len(vague_hits)}')
     if untr_1k:

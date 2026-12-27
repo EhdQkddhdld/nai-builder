@@ -731,11 +731,16 @@
       const st=window.rdMb401Codex?.getCastState?.();
       if(Array.isArray(st?.chars))castList=st.chars;
     }catch(_){}
+    let rawSlots=[];
+    try{rawSlots=window.rdMb401Codex?.getCastSlots?.()||[];}catch(_){}
     return chars.map((c,i)=>{
       const rawName=String(castList[i]?.koName||castList[i]?.name||castList[i]?.label||"").trim();
       const shortName=rawName?rawName.slice(0,4):"";
-      const label="C"+(i+1);
-      return {idx:i,cell:c.cell,label,shortName,display:shortName?(label+" "+shortName):label};
+      const label="캐릭"+(i+1);
+      const cellLabel=shortName||label;
+      const theme=window.rdMb401Codex?.getCastSlotTheme?.(rawSlots[i],i);
+      const tone=theme?.tone||("f"+((i%4)+1));
+      return {idx:i,cell:c.cell,label,shortName,cellLabel,tone,display:shortName?(label+" "+shortName):label};
     });
   }
   function paintCoordPad(){
@@ -768,30 +773,25 @@
     const legendWrap=studioNode("div",undefined,"mb52113-char-legend");
     chars.forEach((ch,i)=>{
       const item=studioNode("span",undefined,"mb52113-legend-item mb52113-c"+((i%6)+1));
+      item.dataset.charTone=ch.tone;
       const dot=studioNode("span",undefined,"mb52113-cdot");
       const cellCode=cellOfPt(curPts[i]).code;
-      item.append(dot,document.createTextNode(ch.display+" "+cellCode));
+      item.append(dot,document.createTextNode(ch.display+" · "+cellCode));
       legendWrap.append(item);
     });
+    coordPadMode="grid";
     const actWrap=studioNode("div",undefined,"mb52113-coord-acts");
-    const modeBtn=studioNode("button",coordPadMode==="grid"?"자유":"5×5 셀","mb52113-act-chip"+(coordPadMode==="free"?" is-on":""));
-    modeBtn.type="button";
-    modeBtn.setAttribute("aria-pressed",String(coordPadMode==="free"));
-    modeBtn.addEventListener("click",()=>{
-      coordPadMode=coordPadMode==="grid"?"free":"grid";
-      paintCoordPad();
-    });
     const rstChip=studioNode("button","AI 자동","mb52113-act-chip");
     rstChip.type="button";
     rstChip.disabled=activeCnt===0;
     rstChip.addEventListener("click",()=>{clearCustomCoords();toast("AI 자동 배치로 초기화했어요","ok");});
-    actWrap.append(modeBtn,rstChip);
+    actWrap.append(rstChip);
     topBar.append(legendWrap,actWrap);
     pad.append(topBar);
 
     const hint=studioNode("p",coordPadMode==="grid"
-      ?"캐릭터 칸을 드래그해 원하는 칸에 놓으세요 (다른 캐릭터 칸에 놓으면 자동 교환 · 점선=가장자리)"
-      :"핀을 드래그해 미세 위치를 조절하세요 (초록 점선 안쪽이 잘림 안전 영역)",
+      ?"캐릭터를 드래그해 원하는 칸에 놓으세요.\n다른 캐릭터 칸에 놓으면 자동 교환 · 점선 칸은 가장자리"
+      :"핀을 드래그해 미세 위치를 조절하세요.\n초록 점선 안쪽이 잘림 방지 안전 영역",
       "mb52113-coord-hint");
     pad.append(hint);
 
@@ -811,13 +811,14 @@
           const isEdge=(r===0||r===4||c===0||c===4);
           const occIdx=occMap.has(code)?occMap.get(code):-1;
           const cellBtn=studioNode("div",undefined,"mb52113-cell"+(isEdge?" is-edge":"")+(occIdx>=0?(" is-occ mb52113-c"+((occIdx%6)+1)):""));
+          if(occIdx>=0&&chars[occIdx]?.tone)cellBtn.dataset.charTone=chars[occIdx].tone;
           cellBtn.setAttribute("role","gridcell");
           cellBtn.dataset.cell=code;
           cellBtn.dataset.col=String(c);
           cellBtn.dataset.row=String(r);
           cellBtn.setAttribute("aria-label",code+(occIdx>=0?(" "+chars[occIdx].display+" 드래그 이동"):" 빈 칸"));
           if(occIdx>=0){
-            cellBtn.append(studioNode("span",chars[occIdx].display,"mb52113-cell-lbl"),studioNode("span",code,"mb52113-cell-code"));
+            cellBtn.append(studioNode("span",chars[occIdx].cellLabel,"mb52113-cell-lbl"),studioNode("span",code,"mb52113-cell-code"));
             cellBtn.addEventListener("pointerdown",ev=>{
               ev.preventDefault();
               const pid=ev.pointerId;
@@ -827,7 +828,8 @@
               try{cellBtn.setPointerCapture(pid);}catch(_){}
               cellBtn.classList.add("is-dragging");
               const ghost=studioNode("div",undefined,"mb52113-drag-ghost mb52113-c"+((occIdx%6)+1));
-              ghost.append(studioNode("span",chars[occIdx].display,"mb52113-ghost-lbl"));
+              if(chars[occIdx]?.tone)ghost.dataset.charTone=chars[occIdx].tone;
+              ghost.append(studioNode("span",chars[occIdx].cellLabel,"mb52113-ghost-lbl"));
               const gRect0=grid.getBoundingClientRect();
               ghost.style.left=(ev.clientX-gRect0.left)+"px";
               ghost.style.top=(ev.clientY-gRect0.top)+"px";
@@ -913,7 +915,7 @@
       }
       for(const ch of chars){
         const pt=curPts[ch.idx],ov=customCoords.has(ch.idx);
-        const pin=studioNode("button",ch.display,"mb338-coord-pin mb52113-pin-c"+((ch.idx%6)+1)+(ov?" custom":""));
+        const pin=studioNode("button",ch.cellLabel,"mb338-coord-pin mb52113-pin-c"+((ch.idx%6)+1)+(ov?" custom":""));
         pin.type="button";pin.dataset.idx=String(ch.idx);
         pin.style.left=(pt.x*100).toFixed(1)+"%";
         pin.style.top=(pt.y*100).toFixed(1)+"%";
@@ -955,41 +957,7 @@
       pad.append(freeBox);
     }
 
-    /* 하단 원탭 배치 프리셋 */
-    const preBar=studioNode("div",undefined,"mb52113-presets");
-    const applyPreset=(kind)=>{
-      const n=chars.length;
-      if(kind==="side"){
-        const map=n===1?[[0.5,0.5]]:n===2?[[0.3,0.5],[0.7,0.5]]:n===3?[[0.1,0.5],[0.5,0.5],[0.9,0.5]]:null;
-        chars.forEach((ch,i)=>{
-          if(map&&map[i])customCoords.set(ch.idx,{x:map[i][0],y:map[i][1]});
-          else{const pt=cellOfPt(defaultCharCenter(i,n));customCoords.set(ch.idx,{x:pt.x,y:pt.y});}
-        });
-      }else if(kind==="flip"){
-        chars.forEach((ch,i)=>{
-          const p0=curPts[i];
-          const nx=clampCoord(1-p0.x);
-          const pt=coordPadMode==="grid"?cellOfPt({x:nx,y:p0.y}):{x:nx,y:p0.y};
-          customCoords.set(ch.idx,{x:pt.x,y:pt.y});
-        });
-      }else if(kind==="depth"){
-        const map=n===1?[[0.5,0.7]]:n===2?[[0.3,0.7],[0.7,0.3]]:[[0.3,0.7],[0.7,0.5],[0.5,0.3]];
-        chars.forEach((ch,i)=>{
-          const m=map[i%map.length];
-          customCoords.set(ch.idx,{x:m[0],y:m[1]});
-        });
-      }
-      paintCoordPad();
-      window.rdSyncCoordBadges?.();
-    };
-    const presets=[["side","나란히"],["flip","좌우 반전"],["depth","앞/뒤 원근"]];
-    for(const [k,lbl] of presets){
-      const pb=studioNode("button",lbl,"mb52113-preset-btn");
-      pb.type="button";
-      pb.addEventListener("click",()=>applyPreset(k));
-      preBar.append(pb);
-    }
-    pad.append(preBar);
+
   }
 
   function buildBody(p,o,seed){

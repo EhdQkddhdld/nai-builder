@@ -2,7 +2,7 @@
   "schemaVersion": "ko-override-v1",
   "baseCodexSha256": "9705a07b65e073e90a2fb3f21090757163d2bc8a80c03d2c480876d31ab86977",
   "tierCoverage": "100% full codex coverage (41,316/41,316 tags translated, 0 untranslated)",
-  "entryCount": 9173,
+  "entryCount": 9279,
   "entries": {
     "1girl": {
       "curatedKo": "여자 1명",
@@ -3648,7 +3648,8 @@
     "pee": {
       "curatedKo": "소변",
       "aliases": [
-        "오줌"
+        "오줌",
+        "쉬"
       ]
     },
     "tailcoat": {
@@ -8044,10 +8045,12 @@
       ]
     },
     "bath": {
-      "curatedKo": "목욕(입욕)",
+      "curatedKo": "목욕",
       "aliases": [
         "목욕",
-        "욕조"
+        "욕조",
+        "입욕",
+        "목욕탕"
       ]
     },
     "bathtub": {
@@ -15351,16 +15354,14 @@
       "aliases": []
     },
     "bb dubai (fate) (cosplay)": {
-      "curatedKo": "븝 두바이 코스프레 (페이트)",
-      "aliases": []
+      "curatedKo": "BB 두바이 코스프레 (페이트)"
     },
     "metadata reference": {
       "curatedKo": "메타데이터 레퍼런스",
       "aliases": []
     },
     "beyond the vibes (idolmaster)": {
-      "curatedKo": "너머 비브스 (아이돌마스터)",
-      "aliases": []
+      "curatedKo": "비욘드 더 바이브스 (아이마스)"
     },
     "holding tambourine": {
       "curatedKo": "탬버린 들기",
@@ -15619,8 +15620,7 @@
       "aliases": []
     },
     "bb (swimsuit mooncancer) (fate) (cosplay)": {
-      "curatedKo": "븝 코스프레 (수영복 문칸켈)",
-      "aliases": []
+      "curatedKo": "수영복 BB 코스프레 (페이트)"
     },
     "solitude rain (love live!)": {
       "curatedKo": "솔리튜드 레인 (러브라이브)",
@@ -15651,8 +15651,7 @@
       "aliases": []
     },
     "perfect night (le sserafim)": {
-      "curatedKo": "펠페크트 밤 (레 스세라핌)",
-      "aliases": []
+      "curatedKo": "퍼펙트 나이트 (르세라핌)"
     },
     "eutopia (love live!)": {
       "curatedKo": "에우토피아 (러브라이브)",
@@ -15667,12 +15666,10 @@
       "aliases": []
     },
     "cinderella (grimm) (cosplay)": {
-      "curatedKo": "킨데렐라 코스프레 (그림므)",
-      "aliases": []
+      "curatedKo": "신데렐라 코스프레 (그림 동화)"
     },
     "nero claudius (fate/extra) (cosplay)": {
-      "curatedKo": "네로 크로디웃 코스프레 (파티크트라)",
-      "aliases": []
+      "curatedKo": "네로 클라우디우스 코스프레 (페이트)"
     },
     "happy maker!": {
       "curatedKo": "행복 마켈",
@@ -15779,16 +15776,13 @@
       "aliases": []
     },
     "tsunagaru connect (love live!)": {
-      "curatedKo": "추나가루 콘네크트 (러브라이브)",
-      "aliases": []
+      "curatedKo": "츠나가루 커넥트 (러브라이브)"
     },
     "mordred (fate/apocrypha) (cosplay)": {
-      "curatedKo": "모드르드 코스프레 (파테아포크리파)",
-      "aliases": []
+      "curatedKo": "모드레드 코스프레 (페이트)"
     },
     "rose (blackpink) (cosplay)": {
-      "curatedKo": "장미 코스프레 (브라크핀크)",
-      "aliases": []
+      "curatedKo": "로제 코스프레 (블랙핑크)"
     },
     "stars we chase (love live!)": {
       "curatedKo": "별 에 차세 (러브라이브)",
@@ -15899,8 +15893,7 @@
       "aliases": []
     },
     "tragic drops (love live!)": {
-      "curatedKo": "트라그익 드로프스 (러브라이브)",
-      "aliases": []
+      "curatedKo": "트래직 드롭스 (러브라이브)"
     },
     "yuru yuri's starting": {
       "curatedKo": "유루 백합 (장르) 스탈팅",
@@ -15939,8 +15932,7 @@
       "aliases": []
     },
     "sessyoin kiara (swimsuit mooncancer) (cosplay)": {
-      "curatedKo": "셋쇼인 키아라 코스프레 (수영복 문칸켈)",
-      "aliases": []
+      "curatedKo": "수영복 셋쇼인 키아라 코스프레"
     },
     "shitajiki": {
       "curatedKo": "시타지키",
@@ -15967,8 +15959,7 @@
       "aliases": []
     },
     "cu chulainn (fate/stay night) (cosplay)": {
-      "curatedKo": "쿠 추라인느 코스프레 (파텟타이 밤)",
-      "aliases": []
+      "curatedKo": "쿠 훌린 코스프레 (페스나)"
     },
     "custom order maid 3d 2": {
       "curatedKo": "커스텀 올델 메이드 입체 렌더링 2",
@@ -15983,12 +15974,10 @@
       "aliases": []
     },
     "hasn't kissed anyone ever vs expecting a kiss with tongue (meme)": {
-      "curatedKo": "혀 있는 하스느트 키스드 아뇨네 에브어 VS 에크스페크트잉 키스 (밈)",
-      "aliases": []
+      "curatedKo": "키스 경험 없음 vs 딥키스 기대 (밈)"
     },
     "neptune (neptunia) (cosplay)": {
-      "curatedKo": "네프투네 코스프레 (네프투니아)",
-      "aliases": []
+      "curatedKo": "넵튠 코스프레 (초차원게임 넵튠)"
     },
     "on creature": {
       "curatedKo": "크리처 위에 올라탐",
@@ -16035,8 +16024,7 @@
       "aliases": []
     },
     "lucy (cyberpunk) (cosplay)": {
-      "curatedKo": "루키 코스프레 (사이버펑크)",
-      "aliases": []
+      "curatedKo": "루시 코스프레 (사이버펑크)"
     },
     "madeleine": {
       "curatedKo": "마데레이네",
@@ -16091,8 +16079,7 @@
       "aliases": []
     },
     "a2 (nier:automata) (cosplay)": {
-      "curatedKo": "아2 코스프레 (니어 오토마타)",
-      "aliases": []
+      "curatedKo": "A2 코스프레 (니어 오토마타)"
     },
     "aircraft turret": {
       "curatedKo": "항공기 포탑",
@@ -16151,8 +16138,7 @@
       "aliases": []
     },
     "h&k g28": {
-      "curatedKo": "H&K G28 태그",
-      "aliases": []
+      "curatedKo": "H&K G28 지정사수소총"
     },
     "hamster on head": {
       "curatedKo": "머리 위 햄스터",
@@ -16175,8 +16161,7 @@
       "aliases": []
     },
     "jusenkyou guide (cosplay)": {
-      "curatedKo": "주센쿄 참고·학습 자료 코스프레",
-      "aliases": []
+      "curatedKo": "주천향 안내원 코스프레 (란마)"
     },
     "kageura squad's uniform": {
       "curatedKo": "카게우라 부대 제복",
@@ -16203,16 +16188,17 @@
       "aliases": []
     },
     "minecraft axe": {
-      "curatedKo": "미네크라프트 도끼",
-      "aliases": []
+      "curatedKo": "마인크래프트 도끼"
     },
     "mirai no bokura wa shitteru yo": {
       "curatedKo": "미라이 노 보쿠라 와 싯테루 요",
       "aliases": []
     },
     "missiles": {
-      "curatedKo": "밋시렛",
-      "aliases": []
+      "curatedKo": "미사일 (복수)",
+      "aliases": [
+        "미사일들"
+      ]
     },
     "multicolored wristband": {
       "curatedKo": "다색 손목밴드",
@@ -16243,8 +16229,7 @@
       "aliases": []
     },
     "related": {
-      "curatedKo": "레라트드",
-      "aliases": []
+      "curatedKo": "관련 태그"
     },
     "ribbon-trimmed babydoll": {
       "curatedKo": "리본 트리밍 베이비돌",
@@ -16295,8 +16280,7 @@
       "aliases": []
     },
     "arcueid brunestud (cosplay)": {
-      "curatedKo": "알퀘이드 브루넷투드 코스프레",
-      "aliases": []
+      "curatedKo": "알퀘이드 브륜스터드 코스프레"
     },
     "asobi asobase's school uniform": {
       "curatedKo": "아소비 아소바세 교복",
@@ -16371,8 +16355,11 @@
       "aliases": []
     },
     "manspreading": {
-      "curatedKo": "만스프리딩",
-      "aliases": []
+      "curatedKo": "쩍벌 자세 (맨스프레딩)",
+      "aliases": [
+        "맨스프레딩",
+        "쩍벌"
+      ]
     },
     "mazda mx-5 nd": {
       "curatedKo": "마쓰다 MX-5 ND",
@@ -17319,8 +17306,7 @@
       "aliases": []
     },
     "aiscream (love live!)": {
-      "curatedKo": "아잇크림 (러브라이브)",
-      "aliases": []
+      "curatedKo": "아이스크림 (러브라이브)"
     },
     "ankle fins": {
       "curatedKo": "발목 지느러미",
@@ -17451,8 +17437,7 @@
       "aliases": []
     },
     "h&k vp70": {
-      "curatedKo": "H&K VP70 태그",
-      "aliases": []
+      "curatedKo": "H&K VP70 권총"
     },
     "hair over ass": {
       "curatedKo": "머리 위 엉덩이",
@@ -17703,8 +17688,7 @@
       "aliases": []
     },
     "fn mk 20 ssr": {
-      "curatedKo": "FN Mk 20 SSR 태그",
-      "aliases": []
+      "curatedKo": "FN Mk 20 SSR 저격소총"
     },
     "food-themed brooch": {
       "curatedKo": "음식 테마 브로치",
@@ -18307,8 +18291,7 @@
       "aliases": []
     },
     "h&k mp5sd": {
-      "curatedKo": "H&K MP5SD 태그",
-      "aliases": []
+      "curatedKo": "H&K MP5SD 소음 기관단총"
     },
     "heishou pack-si branch (identity) (project moon)": {
       "curatedKo": "헤이소우 팩시 분파 (인격)",
@@ -18931,8 +18914,7 @@
       "aliases": []
     },
     "h&k vp9": {
-      "curatedKo": "H&K VP9 태그",
-      "aliases": []
+      "curatedKo": "H&K VP9 권총"
     },
     "hakos baelz (cosplay)": {
       "curatedKo": "하콧 바엘즈 코스프레",
@@ -19455,8 +19437,7 @@
       "aliases": []
     },
     "touchscreen": {
-      "curatedKo": "토우츳크린",
-      "aliases": []
+      "curatedKo": "터치스크린"
     },
     "umbrella on arm": {
       "curatedKo": "우산 위 팔",
@@ -19807,8 +19788,7 @@
       "aliases": []
     },
     "bb (fate/extra) (cosplay)": {
-      "curatedKo": "븝 코스프레 (파티크트라)",
-      "aliases": []
+      "curatedKo": "BB 코스프레 (페이트 엑스트라)"
     },
     "blue wetsuit": {
       "curatedKo": "파란 잠수복",
@@ -19935,8 +19915,7 @@
       "aliases": []
     },
     "kogetsu (world trigger)": {
-      "curatedKo": "코게츠 (세계 트리거)",
-      "aliases": []
+      "curatedKo": "코게츠 (월드 트리거)"
     },
     "lace-trimmed sash": {
       "curatedKo": "레이스 트리밍 띠",
@@ -21015,8 +20994,7 @@
       "aliases": []
     },
     "h&k p7": {
-      "curatedKo": "H&K P7 태그",
-      "aliases": []
+      "curatedKo": "H&K P7 권총"
     },
     "head up shirt": {
       "curatedKo": "머리 올린 셔츠",
@@ -21379,8 +21357,7 @@
       "aliases": []
     },
     "h&k hk433": {
-      "curatedKo": "H&K HK433 태그",
-      "aliases": []
+      "curatedKo": "H&K HK433 돌격소총"
     },
     "hair as food": {
       "curatedKo": "머리 앗 음식",
@@ -21595,8 +21572,7 @@
       "aliases": []
     },
     "scissor tattoo": {
-      "curatedKo": "스킷솔 문신",
-      "aliases": []
+      "curatedKo": "가위 문신"
     },
     "severed foot": {
       "curatedKo": "세베드 발",
@@ -22795,8 +22771,7 @@
       "aliases": []
     },
     "let's groove dance (meme)": {
-      "curatedKo": "레트 그루베 단케 (밈)",
-      "aliases": []
+      "curatedKo": "렛츠 그루브 댄스 (밈)"
     },
     "linothorax": {
       "curatedKo": "리노소라크스",
@@ -23775,8 +23750,7 @@
       "aliases": []
     },
     "monika (doki doki literature club) (cosplay)": {
-      "curatedKo": "모니카 코스프레 (도키 도키 리테라처 곤봉)",
-      "aliases": []
+      "curatedKo": "모니카 코스프레 (두근두근 문예부)"
     },
     "multiple hair buns": {
       "curatedKo": "다수의 머리 분스",
@@ -25787,8 +25761,7 @@
       "aliases": []
     },
     "heart-shaped tag": {
-      "curatedKo": "하트 모양 태그",
-      "aliases": []
+      "curatedKo": "하트 모양 꼬리표"
     },
     "heart arms failure": {
       "curatedKo": "하트 팔 실패",
@@ -25867,8 +25840,7 @@
       "aliases": []
     },
     "lap dance": {
-      "curatedKo": "무릎 위 단케",
-      "aliases": []
+      "curatedKo": "랩 댄스"
     },
     "latex mask": {
       "curatedKo": "라텍스 가면",
@@ -28003,8 +27975,10 @@
       "aliases": []
     },
     "sieve": {
-      "curatedKo": "시에베",
-      "aliases": []
+      "curatedKo": "체 (거름망)",
+      "aliases": [
+        "거름망"
+      ]
     },
     "silica (cosplay)": {
       "curatedKo": "시리카 코스프레",
@@ -28259,8 +28233,7 @@
       "aliases": []
     },
     "b.b. hood (cosplay)": {
-      "curatedKo": "븝 후드 코스프레",
-      "aliases": []
+      "curatedKo": "B.B. 후드 코스프레"
     },
     "bad teeth": {
       "curatedKo": "잘못된 치아",
@@ -29071,8 +29044,7 @@
       "aliases": []
     },
     "special thanks (love live!)": {
-      "curatedKo": "스페셜 산크스 (러브라이브)",
-      "aliases": []
+      "curatedKo": "스페셜 땡스 (러브라이브)"
     },
     "spectral": {
       "curatedKo": "스페크트랄",
@@ -29711,8 +29683,7 @@
       "aliases": []
     },
     "h&k g36k": {
-      "curatedKo": "H&K G36K 태그",
-      "aliases": []
+      "curatedKo": "H&K G36K 카빈 소총"
     },
     "hair growth": {
       "curatedKo": "머리 그롱스",
@@ -30451,8 +30422,7 @@
       "aliases": []
     },
     "accuracy judgement": {
-      "curatedKo": "아크쿠라키 주드게멘트",
-      "aliases": []
+      "curatedKo": "명중 판정"
     },
     "alternate class (fate)": {
       "curatedKo": "대체 크랏스 (페이트)",
@@ -31207,8 +31177,7 @@
       "aliases": []
     },
     "putting on another's footwear": {
-      "curatedKo": "상대 신발 위 푸트잉",
-      "aliases": []
+      "curatedKo": "상대에게 신발 신겨주기"
     },
     "python": {
       "curatedKo": "피손",
@@ -31223,8 +31192,7 @@
       "aliases": []
     },
     "rat dance (meme)": {
-      "curatedKo": "쥐 단케 (밈)",
-      "aliases": []
+      "curatedKo": "쥐 댄스 (밈)"
     },
     "reason!! (idolmaster)": {
       "curatedKo": "리손 (아이돌마스터)",
@@ -32103,8 +32071,7 @@
       "aliases": []
     },
     "h&k hk21": {
-      "curatedKo": "H&K HK21 태그",
-      "aliases": []
+      "curatedKo": "H&K HK21 기관총"
     },
     "hair chair": {
       "curatedKo": "머리 의자",
@@ -32275,8 +32242,10 @@
       "aliases": []
     },
     "kikkoman": {
-      "curatedKo": "키크코만",
-      "aliases": []
+      "curatedKo": "기코만 (간장)",
+      "aliases": [
+        "기코만"
+      ]
     },
     "killing game (hundred line)": {
       "curatedKo": "킬잉 게임 (훈드르드 줄)",
@@ -33743,8 +33712,7 @@
       "aliases": []
     },
     "flossing (dance)": {
-      "curatedKo": "프롯싱 (단케)",
-      "aliases": []
+      "curatedKo": "플로싱 댄스"
     },
     "flowing dress (dq)": {
       "curatedKo": "프로잉 드레스 (드크)",
@@ -34299,8 +34267,7 @@
       "aliases": []
     },
     "nyan-nyan dance": {
-      "curatedKo": "냥냥 단케",
-      "aliases": []
+      "curatedKo": "냥냥 댄스"
     },
     "oguri cap (umamusume) (cosplay)": {
       "curatedKo": "오구리 캡모자 코스프레 (우마무스메)",
@@ -34415,8 +34382,7 @@
       "aliases": []
     },
     "qingming festival": {
-      "curatedKo": "킹밍 축제",
-      "aliases": []
+      "curatedKo": "청명절"
     },
     "radar alert (umamusume) (meme)": {
       "curatedKo": "레이더 아렐트 (우마무스메)",
@@ -35451,8 +35417,7 @@
       "aliases": []
     },
     "fn fnx": {
-      "curatedKo": "FN FNX 태그",
-      "aliases": []
+      "curatedKo": "FN FNX 권총"
     },
     "foreign disciples (fate/grand order)": {
       "curatedKo": "포레익느 딧키프렛 (페그오)",
@@ -35483,8 +35448,7 @@
       "aliases": []
     },
     "fuujin (world trigger)": {
-      "curatedKo": "후진 (세계 트리거)",
-      "aliases": []
+      "curatedKo": "풍신 (월드 트리거)"
     },
     "fx-05 xiuhcoatl": {
       "curatedKo": "프크05 키우흐코아틀",
@@ -37619,8 +37583,7 @@
       "aliases": []
     },
     "judgement (toaru)": {
-      "curatedKo": "주드게멘트 (토아루)",
-      "aliases": []
+      "curatedKo": "저지먼트 (어떤 시리즈)"
     },
     "kai ken": {
       "curatedKo": "카이 켄",
@@ -38047,8 +38010,7 @@
       "aliases": []
     },
     "putting on eyewear": {
-      "curatedKo": "안경 위 푸트잉",
-      "aliases": []
+      "curatedKo": "안경 쓰기"
     },
     "rabbit hairstyle": {
       "curatedKo": "토끼 하일스티레",
@@ -38843,8 +38805,7 @@
       "aliases": []
     },
     "c-rank uniform (world trigger)": {
-      "curatedKo": "크 랭크 제복 (세계 트리거)",
-      "aliases": []
+      "curatedKo": "C급 대원복 (월드 트리거)"
     },
     "camera eyes": {
       "curatedKo": "카메라 눈",
@@ -40159,8 +40120,7 @@
       "aliases": []
     },
     "school (toaru)": {
-      "curatedKo": "학교 (토아루)",
-      "aliases": []
+      "curatedKo": "스쿨 (어떤 시리즈)"
     },
     "school circle (nikke)": {
       "curatedKo": "학교 원 (니케)",
@@ -41185,14 +41145,16 @@
       "aliases": [
         "들박",
         "에키벤",
-        "안아 올린 입위"
+        "안아 올린 입위",
+        "공중 입위"
       ]
     },
     "lactation": {
       "curatedKo": "모유 분비",
       "aliases": [
         "모유",
-        "유즙분비"
+        "유즙분비",
+        "수유"
       ]
     },
     "female rimming male": {
@@ -41587,7 +41549,11 @@
       "curatedKo": "방울토마토"
     },
     "precum drip": {
-      "curatedKo": "쿠퍼액"
+      "curatedKo": "흐르는 쿠퍼액",
+      "aliases": [
+        "쿠퍼액 방울",
+        "쿠퍼액 흐름"
+      ]
     },
     "cherry print": {
       "curatedKo": "체리 무늬"
@@ -41831,8 +41797,556 @@
     },
     "florence nightingale (trick or treatment) (fate) (cosplay)": {
       "curatedKo": "나이팅게일 할로윈 코스프레"
+    },
+    "peeing": {
+      "curatedKo": "소변 보기 (방뇨)",
+      "aliases": [
+        "오줌 싸기",
+        "방뇨",
+        "배뇨",
+        "쉬하기"
+      ]
+    },
+    "pose": {
+      "curatedKo": "포즈",
+      "aliases": [
+        "자세",
+        "몸의 자세"
+      ]
+    },
+    "vomit": {
+      "curatedKo": "구토물",
+      "aliases": [
+        "토사물",
+        "구토",
+        "오바이트"
+      ]
+    },
+    "vomiting": {
+      "curatedKo": "구토하기",
+      "aliases": [
+        "구토",
+        "토하기",
+        "오바이트"
+      ]
+    },
+    "bathing": {
+      "curatedKo": "목욕하기 (입욕)",
+      "aliases": [
+        "목욕 중",
+        "입욕"
+      ]
+    },
+    "dizzy": {
+      "curatedKo": "어지러움",
+      "aliases": [
+        "현기증",
+        "어질어질"
+      ]
+    },
+    "knot": {
+      "curatedKo": "매듭",
+      "aliases": [
+        "노트",
+        "끈 매듭"
+      ]
+    },
+    "double breast sucking": {
+      "curatedKo": "양쪽 가슴 빨기",
+      "aliases": [
+        "둘이서 가슴 빨기",
+        "더블 가슴 빨기"
+      ]
+    },
+    "self breast sucking": {
+      "curatedKo": "자기 가슴 빨기",
+      "aliases": [
+        "셀프 가슴 빨기",
+        "자가 수유"
+      ]
+    },
+    "fingering through panties": {
+      "curatedKo": "팬티 위로 핑거링",
+      "aliases": [
+        "팬티 위로 손가락",
+        "팬티 위 애무"
+      ]
+    },
+    "penis in panties": {
+      "curatedKo": "팬티 속 성기 (불룩함)",
+      "aliases": [
+        "팬티 안 성기",
+        "속옷 속 성기"
+      ]
+    },
+    "cum on legs": {
+      "curatedKo": "다리 사정",
+      "aliases": [
+        "다리에 정액",
+        "허벅지 정액"
+      ]
+    },
+    "cum on chest": {
+      "curatedKo": "가슴 위 정액",
+      "aliases": [
+        "흉부 사정",
+        "가슴 정액"
+      ]
+    },
+    "precum through clothes": {
+      "curatedKo": "옷에 스민 쿠퍼액",
+      "aliases": [
+        "옷 위 쿠퍼액",
+        "쿠퍼액 스밈"
+      ]
+    },
+    "female ejaculation through clothes": {
+      "curatedKo": "옷에 스민 분수 (여성 사정)",
+      "aliases": [
+        "옷 위 여성 사정",
+        "옷 위로 분수"
+      ]
+    },
+    "carried breast rest": {
+      "curatedKo": "가슴 받쳐 들기",
+      "aliases": [
+        "가슴 받치기",
+        "가슴 올리기"
+      ]
+    },
+    "spreading another's ass": {
+      "curatedKo": "상대 엉덩이 벌리기",
+      "aliases": [
+        "남의 엉덩이 벌리기"
+      ]
+    },
+    "perineum peek": {
+      "curatedKo": "회음부 살짝 보임",
+      "aliases": [
+        "회음부 노출",
+        "회음부"
+      ]
+    },
+    "pussy juice on face": {
+      "curatedKo": "얼굴에 묻은 애액",
+      "aliases": [
+        "얼굴 애액",
+        "안면 애액"
+      ]
+    },
+    "necrophilia": {
+      "curatedKo": "네크로필리아",
+      "aliases": [
+        "시간(시체)",
+        "시체애"
+      ]
+    },
+    "used artificial vagina": {
+      "curatedKo": "사용한 오나홀",
+      "aliases": [
+        "사용한 인공 질",
+        "중고 오나홀"
+      ]
+    },
+    "too many sex toys": {
+      "curatedKo": "가득한 성인용품",
+      "aliases": [
+        "너무 많은 섹스토이",
+        "성인용품 다수"
+      ]
+    },
+    "caress": {
+      "curatedKo": "쓰다듬기 (애무)",
+      "aliases": [
+        "애무",
+        "어루만지기"
+      ]
+    },
+    "tonguejob": {
+      "curatedKo": "혀로 애무 (텅잡)",
+      "aliases": [
+        "혀 애무",
+        "혀로 핥기"
+      ]
+    },
+    "star hair ornament": {
+      "curatedKo": "별 머리장식",
+      "aliases": [
+        "별 헤어핀",
+        "별 모양 머리핀"
+      ]
+    },
+    "intestine clothing": {
+      "curatedKo": "내장 모티프 의상",
+      "aliases": [
+        "장기 의상"
+      ]
+    },
+    "reflective clothes": {
+      "curatedKo": "빛 반사 의상",
+      "aliases": [
+        "반사 소재 옷",
+        "리플렉티브 의상"
+      ]
+    },
+    "!?": {
+      "curatedKo": "물음느낌표 (!?)",
+      "aliases": [
+        "느낌물음표"
+      ]
+    },
+    "humanoid robot": {
+      "curatedKo": "인간형 로봇",
+      "aliases": [
+        "휴머노이드"
+      ]
+    },
+    "album cover": {
+      "curatedKo": "앨범 커버",
+      "aliases": [
+        "음반 자켓"
+      ]
+    },
+    "sink": {
+      "curatedKo": "싱크대 (세면대)",
+      "aliases": [
+        "싱크대",
+        "세면대"
+      ]
+    },
+    "punk": {
+      "curatedKo": "펑크 스타일",
+      "aliases": [
+        "펑크"
+      ]
+    },
+    "hanging plant": {
+      "curatedKo": "행잉 플랜트 (걸이 화분)",
+      "aliases": [
+        "걸이 화분"
+      ]
+    },
+    "kirin (armor)": {
+      "curatedKo": "키린 갑옷 (몬헌)",
+      "aliases": [
+        "키린 아머"
+      ]
+    },
+    "gold anklet": {
+      "curatedKo": "금 발찌",
+      "aliases": [
+        "골드 발찌"
+      ]
+    },
+    "double exposure": {
+      "curatedKo": "다중 노출",
+      "aliases": [
+        "이중 노출"
+      ]
+    },
+    "white tulip": {
+      "curatedKo": "흰 튤립",
+      "aliases": [
+        "하얀 튤립"
+      ]
+    },
+    "trinity general school swimsuit": {
+      "curatedKo": "트리니티 학교 수영복",
+      "aliases": [
+        "트리니티 수영복"
+      ]
+    },
+    "see-through babydoll": {
+      "curatedKo": "시스루 베이비돌",
+      "aliases": [
+        "비치는 베이비돌"
+      ]
+    },
+    "hug from side": {
+      "curatedKo": "옆에서 안기",
+      "aliases": [
+        "측면 포옹"
+      ]
+    },
+    "heart-shaped bag": {
+      "curatedKo": "하트 모양 가방",
+      "aliases": [
+        "하트 가방"
+      ]
+    },
+    "orange lips": {
+      "curatedKo": "주황색 입술",
+      "aliases": [
+        "오렌지 립"
+      ]
+    },
+    "aviator goggles": {
+      "curatedKo": "비행사 고글",
+      "aliases": [
+        "파일럿 고글"
+      ]
+    },
+    "steam from mouth": {
+      "curatedKo": "입에서 나는 김",
+      "aliases": [
+        "입김"
+      ]
+    },
+    "iron fence": {
+      "curatedKo": "철제 울타리 (철책)",
+      "aliases": [
+        "철책",
+        "철제 펜스"
+      ]
+    },
+    "huadian": {
+      "curatedKo": "화전 (이마 문양)",
+      "aliases": [
+        "화전"
+      ]
+    },
+    "sitting between legs": {
+      "curatedKo": "다리 사이에 앉기",
+      "aliases": [
+        "가랑이 사이에 앉기"
+      ]
+    },
+    "butterfly on head": {
+      "curatedKo": "머리 위 나비"
+    },
+    "bread bun": {
+      "curatedKo": "둥근 빵 (번)",
+      "aliases": [
+        "빵 번"
+      ]
+    },
+    "chest holster": {
+      "curatedKo": "가슴 홀스터"
+    },
+    "two-tone bra": {
+      "curatedKo": "투톤 브래지어",
+      "aliases": [
+        "투톤 브라"
+      ]
+    },
+    "uneven footing": {
+      "curatedKo": "단차 서기 (양발 높이 다름)",
+      "aliases": [
+        "높낮이 다른 발"
+      ]
+    },
+    "death note (object)": {
+      "curatedKo": "데스노트 (노트)",
+      "aliases": [
+        "데스노트"
+      ]
+    },
+    "maid cafe": {
+      "curatedKo": "메이드 카페",
+      "aliases": [
+        "메이드 찻집"
+      ]
+    },
+    "banana slice": {
+      "curatedKo": "바나나 조각"
+    },
+    "lanchester smg": {
+      "curatedKo": "란체스터 기관단총"
+    },
+    "mac-10/11": {
+      "curatedKo": "MAC-10/11 기관단총"
+    },
+    "primordial jade winged-spear (genshin impact)": {
+      "curatedKo": "화박연 (원신)",
+      "aliases": [
+        "화박연"
+      ]
+    },
+    "goldfish scooping": {
+      "curatedKo": "금붕어 건지기",
+      "aliases": [
+        "킨교스쿠이"
+      ]
+    },
+    "snow shelter": {
+      "curatedKo": "눈집 (이글루·설동)",
+      "aliases": [
+        "이글루",
+        "설동"
+      ]
+    },
+    "stone mask (jojo)": {
+      "curatedKo": "돌가면 (죠죠)",
+      "aliases": [
+        "돌가면"
+      ]
+    },
+    "jack daniel's": {
+      "curatedKo": "잭 다니엘스 위스키",
+      "aliases": [
+        "잭 다니엘"
+      ]
+    },
+    "splat roller (splatoon)": {
+      "curatedKo": "스플랫 롤러 (스플래툰)"
+    },
+    "new mask of hope": {
+      "curatedKo": "희망의 가면"
+    },
+    "gokugetsu academy school uniform": {
+      "curatedKo": "고쿠게츠 학원 교복"
+    },
+    "gokugetsu academy uniform": {
+      "curatedKo": "고쿠게츠 학원 제복"
+    },
+    "pedestrian bridge": {
+      "curatedKo": "육교"
+    },
+    "multi-strapped bra": {
+      "curatedKo": "멀티 스트랩 브라"
+    },
+    "cloud focus": {
+      "curatedKo": "구름 강조 구도",
+      "aliases": [
+        "구름 중심"
+      ]
+    },
+    "take it home": {
+      "curatedKo": "가져갈래 (오모치카에리)",
+      "aliases": [
+        "오모치카에리"
+      ]
+    },
+    "finnish text": {
+      "curatedKo": "핀란드어 텍스트"
+    },
+    "subway station": {
+      "curatedKo": "지하철역"
+    },
+    "portuguese text": {
+      "curatedKo": "포르투갈어 텍스트"
+    },
+    "fn scar": {
+      "curatedKo": "FN SCAR 소총"
+    },
+    "japari bus": {
+      "curatedKo": "자파리 버스"
+    },
+    "eyebrows visible through hat": {
+      "curatedKo": "모자 위로 비치는 눈썹",
+      "aliases": [
+        "모자 투과 눈썹"
+      ]
+    },
+    "panty mask": {
+      "curatedKo": "팬티 복면 (얼굴에 쓴 팬티)",
+      "aliases": [
+        "팬티 마스크"
+      ]
+    },
+    "royal ease": {
+      "curatedKo": "반가부좌 (한쪽 무릎 세워 앉기)",
+      "aliases": [
+        "반가부좌"
+      ]
+    },
+    "chinese peony": {
+      "curatedKo": "작약 꽃",
+      "aliases": [
+        "작약"
+      ]
+    },
+    "uniform series (idolmaster)": {
+      "curatedKo": "유니폼 시리즈 (아이마스)"
+    },
+    "honnoji academy uniform": {
+      "curatedKo": "혼노지 학원 극제복",
+      "aliases": [
+        "혼노지 학원 제복"
+      ]
+    },
+    "hebijo academy uniform": {
+      "curatedKo": "헤비조 학원 교복"
+    },
+    "minoseki gakuin uniform": {
+      "curatedKo": "미노세키 학원 제복"
+    },
+    "aardwolf print": {
+      "curatedKo": "땅늑대 무늬"
+    },
+    "inkling (language)": {
+      "curatedKo": "잉클링어 텍스트"
+    },
+    "mouth pull": {
+      "curatedKo": "입가 당기기",
+      "aliases": [
+        "입 벌리기"
+      ]
+    },
+    "nail art": {
+      "curatedKo": "네일 아트 (장식)",
+      "aliases": [
+        "네일아트"
+      ]
+    },
+    "fg204": {
+      "curatedKo": "FG204 타임머신 (슈타인즈 게이트)"
+    },
+    "pp-2000": {
+      "curatedKo": "PP-2000 기관단총"
+    },
+    "b&t apc": {
+      "curatedKo": "B&T APC 기관단총"
+    },
+    "mlg": {
+      "curatedKo": "MLG 밈"
+    },
+    "su-27": {
+      "curatedKo": "Su-27 전투기"
+    },
+    "bcm mcmr": {
+      "curatedKo": "BCM MCMR 핸드가드"
+    },
+    "su-30": {
+      "curatedKo": "Su-30 전투기"
+    },
+    "bmw e46": {
+      "curatedKo": "BMW E46 승용차"
+    },
+    "btr-80": {
+      "curatedKo": "BTR-80 장갑차"
+    },
+    "uaz-452": {
+      "curatedKo": "UAZ-452 승합차"
+    },
+    "xm2010": {
+      "curatedKo": "XM2010 저격소총"
+    },
+    "c-47": {
+      "curatedKo": "C-47 수송기"
+    },
+    "m7": {
+      "curatedKo": "M7 돌격소총 (XM7)"
+    },
+    "3skm (nijisanji)": {
+      "curatedKo": "3SKM (니지산지)"
+    },
+    "t-80": {
+      "curatedKo": "T-80 전차"
+    },
+    "gsk (umamusume)": {
+      "curatedKo": "GSK (우마무스메)"
+    },
+    "a.c.p.u. (nikke)": {
+      "curatedKo": "A.C.P.U. (니케)"
+    },
+    "bmw m4": {
+      "curatedKo": "BMW M4 스포츠카"
+    },
+    "ch-53": {
+      "curatedKo": "CH-53 수송헬기"
     }
   },
-  "count": 9173,
+  "count": 9279,
   "updatedAt": "2026-12-26"
 }
