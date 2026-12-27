@@ -989,6 +989,7 @@
    if(onlyNai&&!r[10]&&r[1]!==9)continue;
    if(onlyReq&&(!Array.isArray(r[9])||!r[9].length))continue;
    const it=state.idx[i];
+   if(!it)continue;
    if(it.isJunk&&!(pos.length===1&&normKey(pos[0])===it.k))continue;
    for(const nt of neg){
     const nts=nt.replace(/_/g,' ');

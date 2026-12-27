@@ -1,8 +1,8 @@
 {
   "schemaVersion": "ko-override-v1",
-  "baseCodexSha256": "9705a07b65e073e90a2fb3f21090757163d2bc8a80c03d2c480876d31ab86977",
-  "tierCoverage": "100% full codex coverage (41,316/41,316 tags translated, 0 untranslated)",
-  "entryCount": 9751,
+  "baseCodexSha256": "d57305af0a9c13b2728c5d332ba73d9bf16a839854658f8e5f333b0663ffc92a",
+  "tierCoverage": "100% full codex coverage (42,237/42,237 tags translated, 0 untranslated)",
+  "entryCount": 9773,
   "entries": {
     "1girl": {
       "curatedKo": "여자 1명",
@@ -44655,8 +44655,156 @@
       "aliases": [
         "노출 과다"
       ]
+    },
+    "thong panties": {
+      "curatedKo": "티팬티",
+      "aliases": [
+        "통 팬티",
+        "T팬티",
+        "속옷"
+      ]
+    },
+    "white trim": {
+      "curatedKo": "흰색 옷단 테두리",
+      "aliases": [
+        "흰색 테두리",
+        "테두리"
+      ]
+    },
+    "arm behind back": {
+      "curatedKo": "한 팔 등 뒤로",
+      "aliases": [
+        "등 뒤로 팔",
+        "뒷짐"
+      ]
+    },
+    "pink ribbon": {
+      "curatedKo": "분홍 끈 리본",
+      "aliases": [
+        "분홍리본",
+        "핑크 리본"
+      ]
+    },
+    "hair scrunchie": {
+      "curatedKo": "머리 곱창밴드",
+      "aliases": [
+        "곱창밴드",
+        "스크런치"
+      ]
+    },
+    "pauldrons": {
+      "curatedKo": "폴드런 (어깨 갑옷)",
+      "aliases": [
+        "견갑",
+        "어깨 갑옷"
+      ]
+    },
+    "hat ribbon": {
+      "curatedKo": "모자 끈 리본",
+      "aliases": [
+        "모자리본"
+      ]
+    },
+    "leg lift": {
+      "curatedKo": "다리 들어올리기",
+      "aliases": [
+        "다리들기",
+        "다리 들기"
+      ]
+    },
+    "red cloak": {
+      "curatedKo": "붉은 로브 망토",
+      "aliases": [
+        "빨간 망토",
+        "망토"
+      ]
+    },
+    "boat": {
+      "curatedKo": "보트 (소형 배)",
+      "aliases": [
+        "선박",
+        "보트"
+      ]
+    },
+    "ship": {
+      "curatedKo": "대형 선박",
+      "aliases": [
+        "선박",
+        "배"
+      ]
+    },
+    "muted colors": {
+      "curatedKo": "뮤트 톤 (저채도)",
+      "aliases": [
+        "저채도 색상",
+        "탁한 색감",
+        "색감"
+      ]
+    },
+    "yellow theme": {
+      "curatedKo": "노란색 테마",
+      "aliases": [
+        "노란색 색감",
+        "색감"
+      ]
+    },
+    "pearl (gemstone)": {
+      "curatedKo": "진주 보석",
+      "aliases": [
+        "진주"
+      ]
+    },
+    "multiple hair clips": {
+      "curatedKo": "복수 머리핀",
+      "aliases": [
+        "여러 머리핀"
+      ]
+    },
+    "brown capelet": {
+      "curatedKo": "갈색 짧은 케이프",
+      "aliases": [
+        "갈색 케이플릿",
+        "갈색 케이프"
+      ]
+    },
+    "3d": {
+      "curatedKo": "3D (입체)",
+      "aliases": [
+        "3D",
+        "입체"
+      ]
+    },
+    "biting cheek": {
+      "curatedKo": "볼 깨물기",
+      "aliases": [
+        "볼 물기"
+      ]
+    },
+    "wiping blood": {
+      "curatedKo": "피 닦기",
+      "aliases": [
+        "피 닦아내기"
+      ]
+    },
+    "sweaty feet": {
+      "curatedKo": "땀에 젖은 발",
+      "aliases": [
+        "땀난 발"
+      ]
+    },
+    "lifting": {
+      "curatedKo": "들어올리기",
+      "aliases": [
+        "들기"
+      ]
+    },
+    "side ponytail with hair base": {
+      "curatedKo": "밑동 감싼 사이드 포니테일",
+      "aliases": [
+        "사이드 포니테일"
+      ]
     }
   },
-  "count": 9751,
+  "count": 9773,
   "updatedAt": "2026-12-27T08:42:15Z"
 }

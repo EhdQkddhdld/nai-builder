@@ -1,6 +1,6 @@
 {
   "schemaVersion": 5,
-  "sourceWebVersion": "5.21.22",
+  "sourceWebVersion": "5.21.23",
   "proSearch": {
     "fam": [
       [
@@ -349,7 +349,7 @@
       "hoodie": 9,
       "jacket": 9,
       "jumping": 7,
-      "kitchen": 6,
+      "kitchen": 7,
       "knee boots": 8,
       "kneehighs": 9,
       "kneeling": 9,
@@ -390,11 +390,11 @@
       "outstretched arms": 8,
       "pantyhose": 9,
       "park": 6,
-      "partially undressed": 6,
+      "partially undressed": 7,
       "pencil skirt": 8,
-      "perspective": 6,
+      "perspective": 7,
       "pillow": 9,
-      "plaid skirt": 8,
+      "plaid skirt": 9,
       "pleated skirt": 9,
       "pointing": 8,
       "ponytail": 9,
@@ -419,7 +419,7 @@
       "skirt": 9,
       "skirt lift": 8,
       "smile": 9,
-      "smirk": 7,
+      "smirk": 8,
       "sneakers": 8,
       "squatting": 9,
       "standing": 9,
@@ -455,7 +455,7 @@
       "wide-eyed": 8,
       "wind": 8,
       "window": 9,
-      "witch hat": 8
+      "witch hat": 9
     }
   },
   "counts": {
