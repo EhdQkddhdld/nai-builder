@@ -1011,7 +1011,33 @@
       if(cBot)return "bot";
       return "";
     });
-    const cc=p.chars.map((c,i)=>({char_caption:charStripModes[i]?stripOutfitTags(c.text,charStripModes[i]):c.text,centers:[useCoords?(resolvedCells[i]||{x:0.5,y:0.5}):{x:0.5,y:0.5}]}));
+    const cc=p.chars.map((c,i)=>{
+      let cap=charStripModes[i]?stripOutfitTags(c.text,charStripModes[i]):c.text;
+      if(isV5Medium&&o.v5mUcToNeg!==false&&c.userUc){
+        const normK=t=>String(t||"").trim().toLowerCase().replace(/_/g," ").replace(/\s+/g," ");
+        const seenC=new Set();
+        const cNeg=[];
+        if(typeof window.rdSceneEngine?.filterNaiAst==="function"){
+          window.rdSceneEngine.filterNaiAst(c.userUc,nd=>{
+            const ct=nd.prefix?nd.raw.trim():String(nd.core||nd.raw||"").trim();
+            const k=normK(ct);
+            if(k&&!seenC.has(k)){seenC.add(k);cNeg.push(ct);}
+            return true;
+          });
+        }else{
+          for(const ct of String(c.userUc).split(",").map(s=>s.trim()).filter(Boolean)){
+            const k=normK(ct);
+            if(k&&!seenC.has(k)){seenC.add(k);cNeg.push(ct);}
+          }
+        }
+        if(cNeg.length){
+          const inner=cNeg.join(", ");
+          const blk="-2::"+inner+(/\d$/.test(inner)?" ::":"::");
+          cap=cap?(cap+", "+blk):blk;
+        }
+      }
+      return {char_caption:cap,centers:[useCoords?(resolvedCells[i]||{x:0.5,y:0.5}):{x:0.5,y:0.5}]};
+    });
     const nc=p.chars.map((c,i)=>{
       let u=isV5Medium?"":String(c.uc||"");
       if(!isV5Medium&&charStripModes[i]==="full"&&!/\bclothes\b/i.test(u))u=u?(u+", clothes, dressed, outfit"):"clothes, dressed, outfit";
