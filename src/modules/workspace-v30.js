@@ -6616,6 +6616,11 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        const fullLbl=disp?disp.full:(api401?.getCastSlotLabel?.(sl,idx)||('캐릭'+(idx+1)));
        const shortLbl=disp?disp.short:(/^캐릭\d*$/.test(fullLbl)?String(idx+1):fullLbl);
        const txt=node('span',null,'mb5205-slot-lbl',shortLbl);
+       const theme=api401?.getCastSlotTheme?.(sl,idx);
+       if(theme?.tone){
+        btnEl.dataset.charTone=theme.tone;
+        if(btnEl.parentElement)btnEl.parentElement.dataset.charTone=theme.tone;
+       }
        btnEl.replaceChildren(mkCastSvg(['M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6'],[['12','8','4']],16),txt);
        btnEl.setAttribute('aria-label',fullLbl);
        btnEl.title=fullLbl;
@@ -6639,9 +6644,9 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        });
        sb.className='mb530-cast-slot mb5205-cast-slot-icon'+(i===activeIdx?' active':'');
        sb.setAttribute('aria-pressed',String(i===activeIdx));
+       sw.append(sb);
        paintSlotBtn(sb,sl,i);
        slotBtnMap.push({idx:i,btn:sb});
-       sw.append(sb);
        if(slots.length>1){
         const db=button('',()=>{
          if(batch()||busy())return;
@@ -6705,14 +6710,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         addP.append(mkCastSvg(['M2 20c0-3.3 3.1-6 7-6 1.2 0 2.3.2 3.3.7','M15 21l-1.5.5.5-1.5 5.2-5.2a1.4 1.4 0 0 1 2 2Z'],[['9','8','4']],18));
         castAddPin.append(addF,addP);
        }
-       const coordBtn=button('',()=>window.rdOpenCoordPadModal?.(coordBtn));
-       const customCoordCnt=Object.keys(window.rdNai?.getCustomCoords?.()||{}).length;
-       coordBtn.className='mb52025-coord-btn'+(customCoordCnt?' has-custom':'');
-       coordBtn.setAttribute('aria-label',customCoordCnt?('캐릭터 2D 좌표 패드 열기 (커스텀 '+customCoordCnt+'명)'):'캐릭터 2D 좌표 패드 열기');
-       coordBtn.title='캐릭터 2D 좌표 패드';
-       coordBtn.append(mkCoordIconSvg(14),node('span',null,'mb52025-coord-lbl',customCoordCnt?'좌표*':'좌표'));
-       castAddPin.append(coordBtn);
-       castBar.append(castAddPin);
+       if(castAddPin.childElementCount>0)castBar.append(castAddPin);
       }
       const kindHost=node('div',null,'mb563-kind-host');
       body.append(kindHost);

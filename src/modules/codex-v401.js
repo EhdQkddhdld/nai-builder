@@ -4128,8 +4128,11 @@
   }
 
   /* GENERIC_RECENT_KO, GENERIC_DISPLAY_KO, META_KW_NOISE, META_KW_SOFT moved to src/modules/codex-taxonomy.js */
+  const ROOT_TAG_KEEP=new Set(['pose','clothing','hat','dress','flower','building','armor','music','machine','plant','fruit','vehicle','language','meme','makeup','hug','pajamas','furniture','symbol','face','expression','gun','alcohol']);
   function cleanKoTokens(raw,tag){
-   const foldTag=mb560Query.fold(tag||'');
+   const rawTag=String(tag||'').trim();
+   const allowSoft=!ROOT_TAG_KEEP.has(rawTag.toLowerCase());
+   const foldTag=mb560Query.fold(rawTag);
    const seen=new Set(),out=[],soft=[];
    for(const part of String(raw||'').split(',')){
     const t=part.trim();
@@ -4137,7 +4140,7 @@
     const fk=mb560Query.fold(t);
     if(!fk||(foldTag&&fk===foldTag)||seen.has(fk))continue;
     seen.add(fk);
-    if(META_KW_SOFT.has(t))soft.push(t);
+    if(allowSoft&&META_KW_SOFT.has(t))soft.push(t);
     else out.push(t);
    }
    return out.length?out:soft;
@@ -5207,7 +5210,8 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       const sl=castSlots[slotNo-1];
       const lbl=typeof getCastSlotLabel==='function'?getCastSlotLabel(sl,slotNo-1):('캐릭 '+slotNo);
       const scope=slotNo===1?'c1':(slotNo===2?'c2':'c3');
-      return {key:'slot-'+slotNo,scope,title:lbl,order:10+slotNo};
+      const tone=getCastSlotTheme(sl,slotNo-1).tone;
+      return {key:'slot-'+slotNo,scope,tone,title:lbl,order:10+slotNo};
      }
      return {key:'common',scope:'common',title:'공용 (전체)',order:0};
     };
@@ -5236,6 +5240,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     for(const grp of trayGroups){
      const sec=node('div',null,'mb512-tray-grp');
      sec.dataset.scope=grp.scope;
+     if(grp.tone)sec.dataset.charTone=grp.tone;
      sec.dataset.scopeKey=grp.key==='common'?'common':(grp.key==='uc'?'uc':'slot-'+(parseInt(grp.key.slice(5),10)-1));
      sec.dataset.scopeLabel=grp.title;
      const head=node('div',null,'mb512-tray-grp-head');
@@ -5623,7 +5628,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       [item.weight.toFixed(2),'기본 가중치로 되돌리기',()=>applyWeight(1),'mb564-tray-wt-val'+(weighted?' is-weighted':'')],
       ['+','가중치 올리기',()=>applyWeight(stepWeight(item,0.05)),'mb564-tray-wt-btn']
      ];
-     controls.push(['×',chip?'프리셋 해제':'태그 삭제',()=>arr.splice(arr.indexOf(item),1),'mb564-tray-del']);
+     controls.push(['×',chip?'프리셋 해제':'태그 삭제',()=>{const di=arr.indexOf(item);if(di>=0)arr.splice(di,1);if(slotNo&&typeof syncPairedItemState==='function')syncPairedItemState(slotNo-1,id,item,{remove:true});},'mb564-tray-del']);
      for(const [txt,aria,fn,cls] of controls){
       const ctl=button(txt,act(fn));ctl.setAttribute('aria-label',aria);
       if(cls)ctl.className=cls;
@@ -6338,13 +6343,16 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       const disp=getCastSlotDisplay(item.slot,item.idx);
       const ariaLbl=disp.full+(cnt?' ('+cnt+')':'');
       const txt=node('span',null,'mb5206-tgt-lbl',disp.short);
+      const theme=getCastSlotTheme(item.slot,item.idx);
       item.btn.classList.add('mb5206-tgt-char');
+      item.btn.dataset.charTone=theme.tone;
       item.btn.replaceChildren(mkTargetCharSvg(15),txt);
       item.btn.setAttribute('aria-label',ariaLbl);
       item.btn.title=ariaLbl;
      }else{
       const allLbl=cnt?'전체 ('+cnt+')':'전체';
       item.btn.classList.remove('mb5206-tgt-char');
+      delete item.btn.dataset.charTone;
       item.btn.textContent=allLbl;
       item.btn.setAttribute('aria-label',allLbl);
       item.btn.title=allLbl;
@@ -6421,6 +6429,8 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       const w=actBtn.offsetWidth,x=actBtn.offsetLeft;
       if(w<=0){return;}
       if(!animate||!segReady){segPill.style.transition='none';}
+      if(actBtn.dataset.charTone)segPill.dataset.charTone=actBtn.dataset.charTone;
+      else delete segPill.dataset.charTone;
       segPill.style.width=w+'px';
       segPill.style.transform='translateX('+x+'px)';
       segPill.style.opacity='1';
@@ -6440,30 +6450,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     }else{
      bar.classList.add('is-mode-only');
     }
-    if(typeof window.rdOpenCoordPadModal==='function'&&tabId!=='env'&&tabId!=='light'){
-     const customCoordCnt=Object.keys(window.rdNai?.getCustomCoords?.()||{}).length;
-     const tbCoordBtn=button('',()=>window.rdOpenCoordPadModal?.(tbCoordBtn));
-     tbCoordBtn.className='mb52025-coord-btn mb52028-bar-coord-btn'+(customCoordCnt?' has-custom':'');
-     tbCoordBtn.setAttribute('aria-label',customCoordCnt?('캐릭터 2D 좌표 패드 열기 (커스텀 '+customCoordCnt+'명)'):'캐릭터 2D 좌표 패드 열기');
-     tbCoordBtn.title='캐릭터 2D 좌표 패드';
-     const NS='http://www.w3.org/2000/svg';
-     const cSvg=document.createElementNS(NS,'svg');
-     cSvg.setAttribute('viewBox','0 0 24 24');cSvg.setAttribute('width','14');cSvg.setAttribute('height','14');
-     cSvg.setAttribute('fill','none');cSvg.setAttribute('stroke','currentColor');cSvg.setAttribute('stroke-width','1.8');
-     cSvg.setAttribute('stroke-linecap','round');cSvg.setAttribute('stroke-linejoin','round');
-     cSvg.setAttribute('aria-hidden','true');cSvg.setAttribute('class','mb5217-coord-svg');
-     const cRect=document.createElementNS(NS,'rect');
-     cRect.setAttribute('x','3.5');cRect.setAttribute('y','4.5');cRect.setAttribute('width','17');cRect.setAttribute('height','15');cRect.setAttribute('rx','3');
-     const cLh=document.createElementNS(NS,'line');
-     cLh.setAttribute('x1','3.5');cLh.setAttribute('y1','12');cLh.setAttribute('x2','20.5');cLh.setAttribute('y2','12');cLh.setAttribute('stroke-opacity','0.35');cLh.setAttribute('stroke-dasharray','2 2.5');
-     const cLv=document.createElementNS(NS,'line');
-     cLv.setAttribute('x1','12');cLv.setAttribute('y1','4.5');cLv.setAttribute('x2','12');cLv.setAttribute('y2','19.5');cLv.setAttribute('stroke-opacity','0.35');cLv.setAttribute('stroke-dasharray','2 2.5');
-     const cDot=document.createElementNS(NS,'circle');
-     cDot.setAttribute('cx','15.5');cDot.setAttribute('cy','9.5');cDot.setAttribute('r','2.2');cDot.setAttribute('fill','currentColor');cDot.setAttribute('stroke','none');
-     cSvg.append(cRect,cLh,cLv,cDot);
-     tbCoordBtn.append(cSvg);
-     bar.append(tbCoordBtn);
-    }
+
     syncModeUi();
     targetBar=bar;
    }
@@ -6924,7 +6911,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       if((sl.targets?.[tabId]||[]).some(x=>normKey(x.tag)===nk)){
        const disp=getCastSlotDisplay(sl,idx);
        const lbl=disp.mode==='named'?disp.short:disp.full;
-       out.push({idx,lbl});
+       out.push({idx,lbl,tone:getCastSlotTheme(sl,idx).tone});
       }
      });
      return out;
@@ -6940,6 +6927,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       const wrapB=node('span',null,'mb513-slot-badges');
       for(const o of owners){
        const chip=node('span',null,'mb513-slot-pill mb513-slot-c'+(o.idx+1),o.lbl);
+       if(o.tone)chip.dataset.charTone=o.tone;
        wrapB.append(chip);
       }
       b.append(wrapB);
@@ -7245,12 +7233,18 @@ const customGroups=readTabCustomGroups(tabId);
     for(const k of scanKeys){
      const pArr=partner.targets[k];
      if(!Array.isArray(pArr))continue;
-     for(const pt of pArr){
+     for(let piIdx=pArr.length-1;piIdx>=0;piIdx--){
+      const pt=pArr[piIdx];
       if(!pt)continue;
       const pNk=normKey(String(pt.tag||'').replace(SLOT_ROLE_RE,''));
       if(pNk!==nk)continue;
       const partnerPaired=Boolean(pt.autoPaired===true||pt.rolePrefix||SLOT_ROLE_RE.test(String(pt.tag||'')));
       if(!partnerPaired)continue;
+      if(patch.remove){
+       pArr.splice(piIdx,1);
+       updated++;
+       continue;
+      }
       if(patch.hasDisabled){
        if(patch.disabled)pt.disabled=true;
        else delete pt.disabled;
@@ -7346,6 +7340,24 @@ const customGroups=readTabCustomGroups(tabId);
    return slotHasTag(slot,SPECIES_TAG)?'other':'male';
   }
   function isFemaleCastSlot(slot){return slot.role==='female'||inferPartnerKind(slot)==='female';}
+  function getCastSlotGender(slot){
+   if(!slot)return 'other';
+   if(isFemaleCastSlot(slot))return 'female';
+   if(isTentacleOnlySlot(slot)||inferPartnerKind(slot)==='other')return 'other';
+   return 'male';
+  }
+  function getCastSlotTheme(slot,idx){
+   const i=Number.isInteger(idx)&&idx>=0?idx:Math.max(0,castSlots.indexOf(slot));
+   const sl=slot||castSlots[i]||null;
+   const gender=getCastSlotGender(sl);
+   let rank=0;
+   for(let j=0;j<i&&j<castSlots.length;j++){
+    if(getCastSlotGender(castSlots[j])===gender)rank+=1;
+   }
+   const mod=gender==='other'?2:4;
+   const prefix=gender==='female'?'f':(gender==='male'?'m':'o');
+   return {gender,rank,order:i+1,tone:prefix+((rank%mod)+1)};
+  }
   function partnerDefaults(kind){
    return (kind==='male'?['boy','faceless male']:kind==='female'?['girl']:[]).map(tag=>({tag,weight:1}));
   }
@@ -7881,7 +7893,7 @@ const customGroups=readTabCustomGroups(tabId);
    const pro=makeProPanel(cart,qInp,()=>onChange(),()=>({slotLabel:getCastSlotLabel(slot,slotIdx),destLabel:getCastSlotLabel(slot,slotIdx)}));
 
    const quickSec=node('div',null,'mb510-quick-sec');
-   const quickGrid=node('div',null,'mb510-quick-grid');
+   const quickGrid=node('div',null,'mb510-quick-grid mb510-codex-grid');
    quickSec.append(node('span',null,'mb520-sec-lbl',isPartner?'빠른 종족 · 상대 태그':'빠른 캐릭터 특성 태그'),quickGrid);
 
    const codexSec=node('div',null,'mb510-codex-sec');
@@ -7937,9 +7949,11 @@ const customGroups=readTabCustomGroups(tabId);
     for(const [qt,ko] of quickList){
      const on=hasTag(qt);
      const b=button('',()=>{toggleCastSlotTag(slotIdx,qt,1);paintAll();onChange();});
-     b.className='mb510-qchip'+(on?' active':'');
+     b.className='mb510-codex-item'+(on?' active':'');
+     b.dataset.tag=qt;
      b.setAttribute('aria-pressed',String(on));
-     quickGrid.append(paintSearchPill(b,searchChipName(qt,ko),qt));
+     appendSearchTagLabel(b,qt,ko,{card:true});
+     quickGrid.append(b);
     }
    };
    const paintCodex=(reset=true)=>{
@@ -8994,6 +9008,8 @@ const customGroups=readTabCustomGroups(tabId);
   setActiveCastIdx:i=>{const next=Math.max(0,Math.min(castSlots.length-1,Number(i)||0));const changed=next!==activeCastIdx;activeCastIdx=next;return changed;},
   getCastSlotLabel,
   getCastSlotDisplay,
+  getCastSlotGender,
+  getCastSlotTheme,
   getCastSummary,
   addCastSlot,
   removeCastSlot,
