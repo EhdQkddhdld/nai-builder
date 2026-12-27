@@ -7309,10 +7309,8 @@ const customGroups=readTabCustomGroups(tabId);
     const roleRow=node('div',null,'mb52121-role-row');
     const optBtns=[];
     const partnerBtns=[];
-    let allBtn=null;
     const syncPopUi=()=>{
      optBtns.forEach(({rv,el})=>el.classList.toggle('active',rv===liveRole));
-     if(allBtn)allBtn.classList.toggle('active',Boolean(liveRole)&&others.length>0&&others.every(i=>liveTargets.has(i)));
      partnerBtns.forEach(({pi,el})=>el.classList.toggle('active',Boolean(liveRole)&&liveTargets.has(pi)));
     };
     SLOT_ROLE_VALUES.forEach((rv,ri)=>{
@@ -7333,16 +7331,13 @@ const customGroups=readTabCustomGroups(tabId);
     pop.append(roleRow);
     if(isMulti&&others.length){
      const pRow=node('div',null,'mb52121-partner-row');
-     pRow.append(node('span',null,'mb52121-partner-lbl','상대'));
-     allBtn=button('전체',()=>{
-      if(!liveRole)liveRole='source#';
-      liveTargets=new Set(others);
-      dirty=true;
-      applyRole(liveRole,[...liveTargets],true);
-      syncPopUi();
-     });
-     allBtn.className='mb52121-partner-chip';
-     pRow.append(allBtn);
+     const pHead=node('div',null,'mb52121-partner-head');
+     pHead.append(node('span',null,'mb52121-partner-lbl','상대'));
+     const doneBtn=button('완료',close);
+     doneBtn.className='mb52121-partner-done';
+     pHead.append(doneBtn);
+     pRow.append(pHead);
+     const pGrid=node('div',null,'mb52121-partner-grid');
      for(const pi of others){
       const sl=castSlots[pi];
       const pLbl=typeof getCastSlotLabel==='function'?getCastSlotLabel(sl,pi):('캐릭 '+(pi+1));
@@ -7363,11 +7358,9 @@ const customGroups=readTabCustomGroups(tabId);
       pb.className='mb52121-partner-chip';
       pb.dataset.scope=pi===0?'c1':(pi===1?'c2':'c3');
       partnerBtns.push({pi,el:pb});
-      pRow.append(pb);
+      pGrid.append(pb);
      }
-     const doneBtn=button('완료',close);
-     doneBtn.className='mb52121-partner-done';
-     pRow.append(doneBtn);
+     pRow.append(pGrid);
      pop.append(pRow);
      syncPopUi();
     }

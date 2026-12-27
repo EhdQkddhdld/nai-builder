@@ -4978,22 +4978,51 @@ body.rd-v30.mb513-tag-dragging .mb513-lp-target{
   display:flex!important;
   flex-direction:column!important;
   align-items:stretch!important;
-  gap:6px!important;
+  gap:8px!important;
+  width:min(calc(100vw - 24px), 336px)!important;
   max-width:calc(100vw - 16px)!important;
-  padding:8px!important;
+  box-sizing:border-box!important;
+  padding:10px!important;
 }
 .mb52121-role-row{
-  display:flex;
-  align-items:center;
-  gap:4px;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+  width:100%;
+}
+.mb518-role-pop.is-multi .mb518-role-opt{
+  width:100%;
+  min-width:0;
+  padding:0 6px;
+  text-align:center;
 }
 .mb52121-partner-row{
   display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:5px;
-  padding-top:6px;
+  flex-direction:column;
+  gap:6px;
+  padding-top:8px;
   border-top:1px solid rgba(255,255,255,.1);
+}
+.mb52121-partner-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.mb52121-partner-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(64px,1fr));
+  gap:6px;
+  width:100%;
+}
+.mb52121-partner-grid .mb52121-partner-chip{
+  width:100%;
+  min-width:0;
+  justify-content:center;
+  text-align:center;
+  padding:0 8px!important;
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
 .mb52121-partner-lbl{
   font-size:11.5px;
@@ -5049,6 +5078,222 @@ body.rd-v30.rd-theme-light .mb52121-partner-chip.active{
 body.rd-v30.rd-theme-light .mb52121-partner-done{
   border-color:rgba(15,23,42,.18)!important;
   color:#475569!important;
+}
+
+
+/* v5.21.22: Minimal neon-rail drop zone for long-press tray drag (Option B) */
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp{
+  border: 1px solid rgba(255,255,255,.06) !important;
+  border-left-width: 3px !important;
+  border-radius: 10px !important;
+  padding: 6px 8px 7px !important;
+  margin: 6px 0 !important;
+  background: rgba(15,18,29,.42) !important;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease !important;
+  transform: none !important;
+}
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp[data-scope=common]{ --dz-rgb: 99,138,255; --dz-hex: #7aa2ff; }
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp[data-scope=c1]{ --dz-rgb: 236,72,153; --dz-hex: #f472b6; }
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp[data-scope=c2]{ --dz-rgb: 56,189,248; --dz-hex: #38bdf8; }
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp[data-scope=c3]{ --dz-rgb: 168,85,247; --dz-hex: #c084fc; }
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp[data-scope=uc]{ --dz-rgb: 244,63,94; --dz-hex: #fb7185; }
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp.mb513-drop-over{
+  border-style: solid !important;
+  border-color: rgba(var(--dz-rgb,129,140,248),.42) !important;
+  border-left: 4px solid var(--dz-hex,#818cf8) !important;
+  background: rgba(var(--dz-rgb,129,140,248),.07) !important;
+  box-shadow: -3px 0 12px rgba(var(--dz-rgb,129,140,248),.28) !important;
+  transform: none !important;
+}
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp.mb513-drop-over .mb512-tray-grp-pill{
+  box-shadow: 0 0 0 1.5px var(--dz-hex,#818cf8) !important;
+  filter: brightness(1.15);
+}
+body.rd-v30.mb513-tag-dragging .mb512-tray-grp.mb513-drop-over .mb512-tray-grp-cnt{
+  color: var(--dz-hex,#a5b4fc) !important;
+  font-weight: 700 !important;
+}
+body.rd-v30.mb513-tag-dragging .mb52020-tray-empty{
+  border: 1px dashed rgba(255,255,255,.16) !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+  color: #94a3b8 !important;
+}
+body.rd-v30.rd-theme-light.mb513-tag-dragging .mb512-tray-grp{
+  border-color: rgba(15,23,42,.10) !important;
+  background: rgba(248,250,252,.85) !important;
+}
+body.rd-v30.rd-theme-light.mb513-tag-dragging .mb512-tray-grp.mb513-drop-over{
+  background: rgba(var(--dz-rgb,90,103,224),.10) !important;
+}
+body.rd-v30.rd-theme-light.mb513-tag-dragging .mb52020-tray-empty{
+  border-color: rgba(15,23,42,.20) !important;
+  color: #475569 !important;
+}
+
+
+/* === v5.21.22: Studio Thumbnail Pin Badge + Vault Grid & Folder Cards (Option B) === */
+body.rd-v30 .rd-nai-th{position:relative!important;border-radius:10px!important;border:1.5px solid rgba(255,255,255,.10)!important;transition:transform .14s ease,border-color .14s ease!important}
+body.rd-v30 .rd-nai-th.is-pin:not(.on){border-color:rgba(129,140,248,.78)!important;box-shadow:0 0 0 1px rgba(129,140,248,.22)!important}
+body.rd-v30 .rd-nai-th.on{border:2px solid #818cf8!important;box-shadow:0 0 0 2px rgba(129,140,248,.28)!important}
+body.rd-v30 .mb314-hist-pin{position:absolute!important;top:3px!important;right:3px!important;width:17px!important;height:17px!important;border-radius:6px!important;background:rgba(15,18,30,.82)!important;border:1px solid rgba(165,180,252,.55)!important;color:#a5b4fc!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;backdrop-filter:blur(4px)!important;box-shadow:0 2px 6px rgba(0,0,0,.45)!important;pointer-events:none!important}
+body.rd-v30 .mb314-hist-pin svg{width:10px!important;height:10px!important;display:block!important}
+
+/* Vault 3-Tab Segmented Bar & Grid Cycle Button */
+body.rd-v30 #rd-gal .mb315-gal-bar{gap:6px!important;padding:4px 10px 6px!important}
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;flex:1 1 auto!important;gap:5px!important;padding:0!important;min-width:0!important}
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button{min-height:40px!important;height:40px!important;padding:0 8px!important;border-radius:10px!important;font-size:13px!important;font-weight:700!important;white-space:nowrap!important}
+body.rd-v30 #rd-gal #rd-gal-col-cycle{min-height:40px!important;height:40px!important;min-width:64px!important;padding:0 11px!important;border-radius:10px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important}
+body.rd-v30 #rd-gal #rd-gal-col-cycle:disabled{opacity:.42!important;cursor:default!important}
+
+/* Vault Adaptive Grid & Card Polish (2 / 3 / 4 cols) */
+body.rd-v30 #rd-gal-grid{padding:8px 10px calc(20px + env(safe-area-inset-bottom))!important;gap:6px!important}
+body.rd-v30 #rd-gal-grid[data-cols="2"]{gap:10px!important}
+body.rd-v30 #rd-gal-grid[data-cols="3"]{gap:6px!important}
+body.rd-v30 #rd-gal-grid[data-cols="4"]{gap:4px!important;padding-left:8px!important;padding-right:8px!important}
+body.rd-v30 #rd-gal-grid .rd-gal-item{border:1px solid rgba(255,255,255,.08)!important;border-radius:12px!important;background:#14161f!important;box-shadow:0 2px 8px rgba(0,0,0,.22)!important}
+body.rd-v30 #rd-gal-grid[data-cols="3"] .rd-gal-item{border-radius:10px!important}
+body.rd-v30 #rd-gal-grid[data-cols="4"] .rd-gal-item{border-radius:8px!important}
+body.rd-v30 #rd-gal-grid .rd-gal-item.is-pinned{border-color:rgba(129,140,248,.48)!important}
+
+/* Vault Crisp SVG Pin Badge & Memo Pill */
+body.rd-v30 #rd-gal-grid .rd-pin-badge{position:absolute!important;top:6px!important;right:6px!important;width:24px!important;height:24px!important;border-radius:8px!important;background:rgba(15,18,30,.78)!important;border:1px solid rgba(165,180,252,.55)!important;color:#a5b4fc!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;backdrop-filter:blur(6px)!important;box-shadow:0 2px 8px rgba(0,0,0,.42)!important;font-size:0!important}
+body.rd-v30 #rd-gal-grid .rd-pin-badge svg{width:13px!important;height:13px!important;display:block!important}
+body.rd-v30 #rd-gal-grid[data-cols="3"] .rd-pin-badge{top:5px!important;right:5px!important;width:22px!important;height:22px!important;border-radius:7px!important}
+body.rd-v30 #rd-gal-grid[data-cols="3"] .rd-pin-badge svg{width:12px!important;height:12px!important}
+body.rd-v30 #rd-gal-grid[data-cols="4"] .rd-pin-badge{top:4px!important;right:4px!important;width:19px!important;height:19px!important;border-radius:6px!important}
+body.rd-v30 #rd-gal-grid[data-cols="4"] .rd-pin-badge svg{width:10.5px!important;height:10.5px!important}
+body.rd-v30 #rd-gal.selecting #rd-gal-grid .rd-pin-badge{right:auto!important;left:5px!important}
+body.rd-v30 #rd-gal-grid .mb316-note-dot{left:5px!important;bottom:5px!important;padding:2px 6px!important;border-radius:6px!important;background:rgba(15,18,30,.78)!important;border:1px solid rgba(255,255,255,.16)!important;color:#e2e8f0!important;font-size:10px!important;font-weight:700!important;backdrop-filter:blur(4px)!important}
+body.rd-v30 #rd-gal-grid[data-cols="4"] .mb316-note-dot{left:4px!important;bottom:4px!important;padding:1px 5px!important;font-size:9px!important}
+body.rd-v30 #rd-gal-grid .mb315-gal-date{grid-column:1/-1!important;display:flex!important;align-items:center!important;gap:8px!important;font-size:12px!important;font-weight:750!important;color:#a5b0cc!important;padding:6px 2px 2px!important;margin:0!important;letter-spacing:-.01em!important}
+body.rd-v30 #rd-gal-grid .mb315-gal-date::after{content:""!important;flex:1!important;height:1px!important;background:rgba(255,255,255,.08)!important}
+
+/* Vault Folder Album Cards (Option B + In-Grid '+ 새 폴더 만들기' Card) */
+body.rd-v30 #rd-gal-grid.mb52122-album-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;padding:10px 10px calc(20px + env(safe-area-inset-bottom))!important}
+@media (min-width:720px){
+  body.rd-v30 #rd-gal-grid.mb52122-album-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+.mb52122-album-card{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:#161925;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.26);transition:border-color .14s ease,transform .14s ease}
+.mb52122-album-card:active{transform:scale(.985)}
+.mb52122-album-cover{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:#10121c;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.mb52122-album-cover.is-single{grid-template-columns:1fr}
+.mb52122-album-cover.is-empty{display:flex;align-items:center;justify-content:center;color:rgba(165,180,252,.45);background:linear-gradient(145deg,rgba(110,123,242,.08),rgba(255,255,255,.02))}
+.mb52122-album-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.mb52122-album-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 10px}
+.mb52122-album-txt{min-width:0;flex:1}
+.mb52122-album-txt b{display:block;font-size:13.5px;font-weight:750;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb52122-album-txt span{display:block;font-size:11.5px;color:#94a3b8;margin-top:1px}
+.mb52122-album-kebab{width:32px;height:32px;min-width:32px;border-radius:8px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);color:#cbd5e1;font-size:15px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
+.mb52122-album-new{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:14px;border:1.5px dashed rgba(129,140,248,.55);background:rgba(110,123,242,.08);color:#c7d2fe;min-height:176px;padding:16px 10px;font-size:13.5px;font-weight:750;cursor:pointer;transition:background .14s ease,border-color .14s ease}
+.mb52122-album-new:active{background:rgba(110,123,242,.16)}
+.mb52122-album-new-ic{width:40px;height:40px;border-radius:12px;background:rgba(129,140,248,.22);border:1px solid rgba(129,140,248,.48);display:inline-flex;align-items:center;justify-content:center;font-size:22px;line-height:1;color:#e0e7ff}
+
+/* Vault Active Album Breadcrumb Bar & Action Popover */
+body.rd-v30 #rd-gal #mb518-gal-folders[hidden]{display:none!important}
+body.rd-v30 #rd-gal #mb518-gal-folders:not([hidden]){display:flex!important;align-items:center!important;gap:8px!important;padding:4px 10px 6px!important;overflow:visible!important}
+.mb52122-crumb-back{min-height:36px;height:36px;padding:0 11px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e2e8f0;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+.mb52122-crumb-title{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px}
+.mb52122-crumb-title b{font-size:14px;font-weight:750;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb52122-crumb-title span{font-size:12px;color:#94a3b8;flex:0 0 auto}
+.mb52122-crumb-more{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e2e8f0;font-size:16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
+.mb52122-album-pop{position:fixed;z-index:2650;min-width:136px;padding:5px;border-radius:12px;background:#181c2b;border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 30px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:3px}
+.mb52122-album-pop-btn{min-height:40px;padding:0 12px;border-radius:8px;border:0;background:transparent;color:#e2e8f0;font-size:13px;font-weight:700;text-align:left;cursor:pointer;white-space:nowrap}
+.mb52122-album-pop-btn:hover{background:rgba(255,255,255,.08)}
+.mb52122-album-pop-btn.danger{color:#fca5a5}
+.mb52122-album-pop-btn.danger:hover{background:rgba(248,113,113,.14)}
+
+/* Light Theme Overrides for v5.21.22 */
+body.rd-v30.rd-theme-light .rd-nai-th{border-color:rgba(15,23,42,.12)!important}
+body.rd-v30.rd-theme-light .rd-nai-th.is-pin:not(.on){border-color:#4f46e5!important}
+body.rd-v30.rd-theme-light .mb314-hist-pin,
+body.rd-v30.rd-theme-light #rd-gal-grid .rd-pin-badge{background:rgba(255,255,255,.92)!important;border-color:rgba(79,70,229,.42)!important;color:#4f46e5!important;box-shadow:0 2px 6px rgba(15,23,42,.16)!important}
+body.rd-v30.rd-theme-light #rd-gal-grid .rd-gal-item{border-color:rgba(15,23,42,.10)!important;background:#f8fafc!important;box-shadow:0 2px 6px rgba(15,23,42,.06)!important}
+body.rd-v30.rd-theme-light #rd-gal-grid .rd-gal-item.is-pinned{border-color:rgba(79,70,229,.50)!important}
+body.rd-v30.rd-theme-light #rd-gal-grid .mb315-gal-date{color:#475569!important}
+body.rd-v30.rd-theme-light #rd-gal-grid .mb315-gal-date::after{background:rgba(15,23,42,.10)!important}
+body.rd-v30.rd-theme-light .mb52122-album-card{background:#ffffff;border-color:rgba(15,23,42,.12);box-shadow:0 2px 10px rgba(15,23,42,.06)}
+body.rd-v30.rd-theme-light .mb52122-album-cover{background:#e2e8f0}
+body.rd-v30.rd-theme-light .mb52122-album-txt b,
+body.rd-v30.rd-theme-light .mb52122-crumb-title b{color:#0f172a}
+body.rd-v30.rd-theme-light .mb52122-album-txt span,
+body.rd-v30.rd-theme-light .mb52122-crumb-title span{color:#64748b}
+body.rd-v30.rd-theme-light .mb52122-album-kebab,
+body.rd-v30.rd-theme-light .mb52122-crumb-back,
+body.rd-v30.rd-theme-light .mb52122-crumb-more{background:#f1f5f9;border-color:rgba(15,23,42,.14);color:#1e293b}
+body.rd-v30.rd-theme-light .mb52122-album-new{background:rgba(79,70,229,.05);border-color:rgba(79,70,229,.42);color:#4338ca}
+body.rd-v30.rd-theme-light .mb52122-album-new-ic{background:rgba(79,70,229,.12);border-color:rgba(79,70,229,.35);color:#4338ca}
+body.rd-v30.rd-theme-light .mb52122-album-pop{background:#ffffff;border-color:rgba(15,23,42,.16);box-shadow:0 12px 28px rgba(15,23,42,.16)}
+body.rd-v30.rd-theme-light .mb52122-album-pop-btn{color:#1e293b}
+body.rd-v30.rd-theme-light .mb52122-album-pop-btn.danger{color:#dc2626}
+
+
+/* === v5.21.22: Unified Gallery Top Appbar (< 보관함 9장 · 1.5MB  [✓] [🗑] [⋯]) === */
+body.rd-v30:not([data-rd-workspace="gallery"]) #rd-gal-info,
+body.rd-v30:not([data-rd-workspace="gallery"]) #mb52122-gal-topacts{display:none!important}
+body.rd-v30[data-rd-workspace="gallery"] #rd-gal .rd-gal-head{display:none!important}
+body.rd-v30[data-rd-workspace="gallery"] #rd-v27-appbar #rd-v27-summary{flex:0 0 auto!important;margin-right:2px!important}
+body.rd-v30[data-rd-workspace="gallery"] #rd-v27-appbar #rd-gal-info{flex:1 1 auto!important;min-width:0!important;font-size:12px!important;font-weight:650!important;color:#94a3b8!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;padding-left:4px!important;font-variant-numeric:tabular-nums!important}
+body.rd-v30[data-rd-workspace="gallery"] #mb52122-gal-topacts{display:inline-flex!important;align-items:center!important;gap:6px!important;flex:0 0 auto!important;margin-right:2px!important}
+body.rd-v30[data-rd-workspace="gallery"] #mb52122-gal-topacts .mb5205-gal-icon:not([hidden]){width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;padding:0!important;border-radius:10px!important;border:1px solid rgba(255,255,255,.14)!important;background:rgba(255,255,255,.06)!important;color:#e2e8f0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+body.rd-v30[data-rd-workspace="gallery"] #mb52122-gal-topacts .mb5205-gal-icon.danger:not([hidden]){color:#fca5a5!important;border-color:rgba(248,113,113,.36)!important;background:rgba(248,113,113,.10)!important}
+body.rd-v30[data-rd-workspace="gallery"] #mb52122-gal-topacts .mb5205-gal-icon:disabled{opacity:.36!important;cursor:default!important}
+body.rd-v30[data-rd-workspace="gallery"] #mb52122-gal-topacts .mb5205-gal-icon[hidden]{display:none!important}
+body.rd-v30[data-rd-workspace="gallery"] #rd-gal .mb315-gal-bar{padding-top:8px!important}
+@media (max-width:380px){
+  body.rd-v30[data-rd-workspace="gallery"] #rd-v27-appbar #rd-gal-info{font-size:11px!important}
+  body.rd-v30[data-rd-workspace="gallery"] #mb52122-gal-topacts{gap:4px!important}
+  body.rd-v30[data-rd-workspace="gallery"] #mb52122-gal-topacts .mb5205-gal-icon:not([hidden]){width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important}
+}
+body.rd-v30.rd-theme-light[data-rd-workspace="gallery"] #rd-v27-appbar #rd-gal-info{color:#64748b!important}
+body.rd-v30.rd-theme-light[data-rd-workspace="gallery"] #mb52122-gal-topacts .mb5205-gal-icon:not([hidden]){background:#f1f5f9!important;border-color:rgba(15,23,42,.14)!important;color:#1e293b!important}
+body.rd-v30.rd-theme-light[data-rd-workspace="gallery"] #mb52122-gal-topacts .mb5205-gal-icon.danger:not([hidden]){background:#fef2f2!important;border-color:#fca5a5!important;color:#dc2626!important}
+
+
+/* === v5.21.22: Pill Identity Unification (Vault Tabs + Character Cast Slots) === */
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button{
+  border-radius:999px!important;
+  background:rgba(255,255,255,.05)!important;
+  border:1px solid rgba(255,255,255,.14)!important;
+  color:#cbd5e1!important;
+  transition:background .15s ease,border-color .15s ease,color .15s ease!important;
+}
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button[aria-pressed="true"]{
+  background:#5b68f0!important;
+  border-color:#818cf8!important;
+  color:#ffffff!important;
+  box-shadow:0 4px 14px rgba(91,104,240,.34)!important;
+}
+body.rd-v30 #rd-gal #rd-gal-col-cycle{
+  border-radius:999px!important;
+  padding:0 13px!important;
+}
+body.rd-v30.rd-theme-light #rd-gal .mb315-gal-bar .rd-lib-modes button{
+  background:#f1f5f9!important;
+  border-color:rgba(15,23,42,.14)!important;
+  color:#334155!important;
+}
+body.rd-v30.rd-theme-light #rd-gal .mb315-gal-bar .rd-lib-modes button[aria-pressed="true"]{
+  background:#4f46e5!important;
+  border-color:#4f46e5!important;
+  color:#ffffff!important;
+  box-shadow:0 4px 12px rgba(79,70,229,.26)!important;
+}
+
+/* Character Cast Slot Pills (여자1, 남자1, ...) */
+body.rd-v30 #mb332-quick-sheet .mb563-char-body > .mb530-cast-bar.mb5207-cast-shell .mb530-cast-slot-wrap,
+body.rd-v30 .mb530-cast-bar .mb530-cast-slot-wrap{
+  border-radius:999px!important;
+}
+body.rd-v30 #mb332-quick-sheet .mb563-char-body > .mb530-cast-bar.mb5207-cast-shell .mb530-cast-slot-wrap button.mb530-cast-slot,
+body.rd-v30 #mb332-quick-sheet .mb563-char-body > .mb530-cast-bar.mb5207-cast-shell .mb530-cast-slot-wrap button.mb530-cast-slot.active,
+body.rd-v30 #mb332-quick-sheet .mb563-char-body > .mb530-cast-bar.mb5207-cast-shell .mb530-cast-slot-wrap button.mb530-cast-slot[aria-pressed="true"]{
+  padding:0 12px!important;
+  border-radius:999px!important;
+}
+body.rd-v30 .mb530-cast-bar .mb5205-cast-slot-icon{
+  border-radius:999px!important;
+  padding:0 13px!important;
 }
 
 </style>
