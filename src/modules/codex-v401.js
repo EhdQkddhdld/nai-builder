@@ -5898,20 +5898,18 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
   }
   window.rdGetAiConnectionConfig=loadAiConfig;
   const AI_PRESETS=[
-   {id:'or-deepseek',label:'OpenRouter · DeepSeek V4.1 (추천)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
-   {id:'or-gemma31',label:'OpenRouter · Gemma 4 31B 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemma-4-31b-it:free',needsKey:true},
-   {id:'or-gemma',label:'OpenRouter · Gemma 4 26B 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemma-4-26b-a4b-it:free',needsKey:true},
-   {id:'or-nemotron',label:'OpenRouter · Nemotron 3.5 Super 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'nvidia/nemotron-3.5-super-vl:free',needsKey:true},
-   {id:'or-glm',label:'OpenRouter · GLM 5.3 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'z-ai/glm-5.3:free',needsKey:true},
-   {id:'or-free',label:'OpenRouter · 자동 무료 (free)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free',needsKey:true},
-   {id:'ollama',label:'로컬 Ollama (PC · 무료)',endpoint:'http://127.0.0.1:11434/v1/chat/completions',model:'gemma4:e4b',needsKey:false},
-   {id:'custom',label:'직접 입력 (고급)',endpoint:'',model:'',needsKey:false}
+   {id:'or-deepseek',label:'DeepSeek V4.1 Flash (추천)',short:'DeepSeek V4.1',desc:'빠름 · 최저가 ($0.02/$0.10)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
+   {id:'or-gemma31',label:'Gemma 4 31B',short:'Gemma 4 31B',desc:'자연스러운 묘사 ($0.06/$0.10)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemma-4-31b-it',needsKey:true},
+   {id:'or-qwen37',label:'Qwen 3.7 Flash',short:'Qwen 3.7 Flash',desc:'한글 이해 우수 ($0.03/$0.13)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'qwen/qwen3.7-flash',needsKey:true},
+   {id:'or-gemini25',label:'Gemini 2.5 Flash Lite',short:'Gemini 2.5 Lite',desc:'안정적 번역 ($0.10/$0.40)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemini-2.5-flash-lite',needsKey:true},
+   {id:'or-haiku55',label:'Claude Haiku 5.5',short:'Claude Haiku 5.5',desc:'고품질 문장 ($0.10/$0.50)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'anthropic/claude-haiku-5.5',needsKey:true},
+   {id:'custom',label:'직접 입력 (고급)',short:'직접 입력',desc:'엔드포인트 · 모델 ID 수동 입력',endpoint:'',model:'',needsKey:false}
   ];
   window.rdOpenAiSettings=function(anchorEl){
    const aiSet=document.querySelector('.mb560-ai-settings');
    const dlgFn=typeof mb313Dialog==='function'?mb313Dialog:window.mb313Dialog;
    if(aiSet&&typeof dlgFn==='function'){
-    const ui=dlgFn('AI 번역 · 검색 연결',anchorEl||document.body);
+    const ui=dlgFn('OpenRouter API 연결',anchorEl||document.body);
     if(ui){
      ui.d.classList.add('mb560-ai-dlg');
      const cb=ui.d.querySelector('.mb313-close');if(cb){cb.textContent='✕';cb.setAttribute('aria-label','닫기');}
@@ -5940,7 +5938,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    const api=[...settings.querySelectorAll('.r25-settings-group')].find(el=>el.querySelector('h3')?.textContent==='연결 · API')||settings;
    const box=node('details',null,'mb560-ai-settings');
    const sum=node('summary',null,'mb560-ai-sum');
-   const sumTitle=node('span',null,'mb560-ai-sum-t','AI 번역 · 검색 연결');
+   const sumTitle=node('span',null,'mb560-ai-sum-t','OpenRouter');
    const sumBadge=node('span',null,'mb560-ai-badge','미연결');
    sum.append(sumTitle,sumBadge);
    box.append(sum);
@@ -5948,16 +5946,53 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    const body=node('div',null,'mb560-ai-body');
    const fields={};
 
-   // 1. Model preset selector (clean native <select>)
-   const selWrap=node('label',null,'mb560-ai-field');
-   selWrap.append(node('span',null,'mb560-ai-lbl','서비스 · 모델'));
-   const presetSel=node('select',null,'mb560-ai-select');
+   // 1. Model preset selector (12-tab obsidian custom scroll picker, zero native grey popup)
+   const selWrap=node('div',null,'mb560-ai-field');
+   selWrap.append(node('span',null,'mb560-ai-lbl','OpenRouter 모델'));
+   const presetSel=node('select',null,'mb560-ai-select mb560-ai-select-native');
+   presetSel.hidden=true;
    for(const pr of AI_PRESETS){
     const opt=node('option',null,'',pr.label);
     opt.value=pr.id;
     presetSel.append(opt);
    }
-   selWrap.append(presetSel);
+   const pickerTrigger=button('',()=>{
+    pickerList.hidden=!pickerList.hidden;
+    pickerTrigger.classList.toggle('is-open',!pickerList.hidden);
+   });
+   pickerTrigger.className='mb560-ai-picker-btn';
+   const pickerLbl=node('span',null,'mb560-ai-picker-lbl','');
+   const pickerChev=node('span',null,'mb560-ai-picker-chev','▾');
+   pickerTrigger.append(pickerLbl,pickerChev);
+   const pickerList=node('div',null,'mb560-ai-picker-list');
+   pickerList.hidden=true;
+   const pickerBtns=[];
+   for(const pr of AI_PRESETS){
+    const itemBtn=button('',()=>{
+     presetSel.value=pr.id;
+     presetSel.dispatchEvent(new Event('change',{bubbles:true}));
+     pickerList.hidden=true;
+     pickerTrigger.classList.remove('is-open');
+    });
+    itemBtn.className='mb560-ai-picker-item';
+    itemBtn.dataset.presetId=pr.id;
+    itemBtn.append(
+     node('strong',null,'mb560-ai-picker-name',pr.label),
+     node('small',null,'mb560-ai-picker-desc',pr.desc||'')
+    );
+    pickerBtns.push(itemBtn);
+    pickerList.append(itemBtn);
+   }
+   const syncPickerUi=()=>{
+    const cur=AI_PRESETS.find(p=>p.id===presetSel.value)||AI_PRESETS[0];
+    pickerLbl.textContent=cur.label;
+    for(const b of pickerBtns){
+     const on=b.dataset.presetId===presetSel.value;
+     b.classList.toggle('is-active',on);
+     b.setAttribute('aria-pressed',String(on));
+    }
+   };
+   selWrap.append(presetSel,pickerTrigger,pickerList);
    body.append(selWrap);
 
    // 2. API Key input with inline key-issue link
@@ -5971,7 +6006,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    keyHead.append(keyLink);
    const keyInput=node('input',null,'mb401-input');
    keyInput.type='password';
-   keyInput.placeholder='sk-or-v1-... (로컬 Ollama는 비워도 됨)';
+   keyInput.placeholder='sk-or-v1-...';
    keyInput.autocomplete='off';
    keyInput.spellcheck=false;
    keyWrap.append(keyHead,keyInput);
@@ -5983,7 +6018,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    adv.append(node('summary',null,'mb560-ai-adv-sum','고급: 주소 · 모델명 직접 수정'));
    for(const [name,title,type,example] of [
     ['endpoint','엔드포인트 URL','url','https://openrouter.ai/api/v1/chat/completions'],
-    ['model','모델 ID','text','openrouter/free']
+    ['model','모델 ID','text','deepseek/deepseek-v4.1-flash-1214']
    ]){
     const label=node('label',null,'mb560-ai-field');
     label.append(node('span',null,'mb560-ai-lbl',title));
@@ -6008,8 +6043,9 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    const syncBadge=()=>{
     const cfg=loadAiConfig();
     if(cfg){
-     const tail=cfg.model.includes('/')?cfg.model.split('/').pop():cfg.model;
-     sumBadge.textContent='연결됨 · '+(tail.length>18?tail.slice(0,17)+'…':tail);
+     const hit=AI_PRESETS.find(p=>p.id!=='custom'&&p.model===cfg.model);
+     const tail=hit?.short||(cfg.model.includes('/')?cfg.model.split('/').pop():cfg.model);
+     sumBadge.textContent='연결됨 · '+(tail.length>16?tail.slice(0,15)+'…':tail);
      sumBadge.classList.add('is-on');
     }else{
      sumBadge.textContent='미연결';
@@ -6033,9 +6069,11 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      fields.key.value='';
      adv.open=false;
     }
+    syncPickerUi();
     syncBadge();
    };
    presetSel.addEventListener('change',()=>{
+    syncPickerUi();
     const pr=AI_PRESETS.find(p=>p.id===presetSel.value);
     if(!pr)return;
     if(pr.id==='custom'){
@@ -6454,6 +6492,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     if(current().some(x=>normKey(x.tag)===nk))return true;
     if(isUcMode?.())return false;
     if(isCastSlotCart())return false;
+    if(getInteractionExistingRoles(tag).size>0)return true;
     const dst=resolveCanonicalTabId('all',tag);
     return dst!=='all'&&getTabTags(dst).some(x=>normKey(x.tag)===nk);
    };
@@ -6492,6 +6531,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
         finish(1,true);
        }else if(mode==='roles'){
         syncButtonsAfterChange([tag]);
+        paint();
         finish(1,true);
        }
       });
@@ -6807,6 +6847,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     const k=normKey(tag);
     if(isUcModeActive())return getTargetUcArr(tabId).some(x=>normKey(x.tag)===k);
     if(getTabTags(tabId).some(x=>normKey(x.tag)===k))return true;
+    if(getInteractionExistingRoles(tag).size>0)return true;
     const dst=resolveCanonicalTabId(tabId,tag);
     return dst!==tabId?getTabTags(dst).some(x=>normKey(x.tag)===k):false;
    };
@@ -7428,6 +7469,8 @@ const customGroups=readTabCustomGroups(tabId);
     }
    };
    const paintAll=(reset=false)=>{paintLive();paintRecent();paintCodex(reset);};
+   const onInterSync=()=>{if(!wrap.isConnected){window.removeEventListener('rd-codex-interaction-change',onInterSync);return;}paintAll(false);onChange?.();};
+   window.addEventListener('rd-codex-interaction-change',onInterSync);
    let tabSearchCtrl=null;
    tabSearchCtrl=bindLiveTagSearch(qInp,()=>paintCodex(true),(_ep,q)=>{
     handleSearchEnter(resGrid,q,t=>smartByTag.get(mb560Query.fold(t))?.r);
@@ -7747,6 +7790,9 @@ const customGroups=readTabCustomGroups(tabId);
    saveCastSlots();
    saveTabTags();
    window.generate?.();
+   window.rdFlowSyncStudioBadges?.();
+   window.rdNai?.updateCost?.();
+   try{window.dispatchEvent(new CustomEvent('rd-codex-interaction-change',{detail:{tag:clean}}));}catch(_){}
    return activeIndices.length>0;
   }
   function openInteractionRoleDialog(tagStr,tabHint,triggerEl,onDone){

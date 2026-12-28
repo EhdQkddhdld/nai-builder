@@ -318,7 +318,7 @@
     const savedCoords=[...customCoords.entries()]
       .filter(([idx,pt])=>Number.isInteger(idx)&&idx>=0&&pt&&Number.isFinite(pt.x)&&Number.isFinite(pt.y))
       .map(([idx,pt])=>[idx,{x:clampCoord(pt.x),y:clampCoord(pt.y)}]);
-    return structuredClone({body:{...body,parameters},builderState,source,coordPad:{useCoords:usedCoords,customCoords:savedCoords}});
+    return structuredClone({body:{...body,parameters},builderState,source,coordPad:{useCoords:usedCoords,customCoords:savedCoords},proseState:window.MB_PROSE_V5?.getSnapshot?.()||null});
   }
   function sentPromptMeta(body){
     const p=body.parameters.v4_prompt,n=body.parameters.v4_negative_prompt;
@@ -2450,6 +2450,9 @@
     if(!meta||!meta.builderState||!validateSavedState(meta.builderState))return false;
     const error=cutSettings.restore(meta.builderState);
     if(error){toast(error,"warn");return null;}
+    if(meta&&typeof meta==="object"&&"proseState" in meta){
+      window.MB_PROSE_V5?.restoreSnapshot?.(meta.proseState);
+    }
     return true;
   }
   async function paintHist(){

@@ -5526,4 +5526,122 @@ body.rd-v30.rd-theme-light dialog.mb334-set-dialog .mb314-size-current{
   color:#334155!important;
   border-color:rgba(15,23,42,.18)!important;
 }
+
+/* v5.21.36: Android 앱 설정 디자인 통일 (슬림 화이트 썸 토글 · 12탭 옵시디언 버튼 · 스크롤 통일) */
+body.rd-v30 #rd-v301-native-settings{
+  border-radius:16px!important;
+  border:1px solid rgba(164,180,232,.14)!important;
+  background:#111422!important;
+  padding:14px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:10px!important;
+}
+body.rd-v30 #rd-v301-native-settings h2{
+  font-size:13px!important;
+  font-weight:800!important;
+  color:#a5b4fc!important;
+  margin:0!important;
+}
+body.rd-v30 #rd-v301-native-settings label.rd-v30-setting{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:12px!important;
+  min-height:44px!important;
+  margin:0!important;
+  font-size:14px!important;
+  font-weight:700!important;
+  color:#f1f5f9!important;
+}
+body.rd-v30 #rd-v301-native-settings input[type="checkbox"]{
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  width:46px!important;
+  min-width:46px!important;
+  height:26px!important;
+  border-radius:999px!important;
+  background:#282d42!important;
+  border:1px solid rgba(164,180,232,.24)!important;
+  position:relative!important;
+  cursor:pointer!important;
+  margin:0!important;
+  transition:background .18s,border-color .18s!important;
+}
+body.rd-v30 #rd-v301-native-settings input[type="checkbox"]::after{
+  content:''!important;
+  position:absolute!important;
+  top:2px!important;
+  left:2px!important;
+  width:20px!important;
+  height:20px!important;
+  border-radius:999px!important;
+  background:#ffffff!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.35)!important;
+  transition:transform .18s!important;
+}
+body.rd-v30 #rd-v301-native-settings input[type="checkbox"]:checked{
+  background:#6366f1!important;
+  border-color:#818cf8!important;
+}
+body.rd-v30 #rd-v301-native-settings input[type="checkbox"]:checked::after{
+  transform:translateX(20px)!important;
+}
+body.rd-v30 #rd-v301-native-settings button,
+body.rd-v30 #rd-v301-native-settings a{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-height:44px!important;
+  border-radius:12px!important;
+  border:1px solid rgba(164,180,232,.22)!important;
+  background:#141826!important;
+  color:#e2e8f0!important;
+  font-size:13.5px!important;
+  font-weight:700!important;
+  text-decoration:none!important;
+  box-sizing:border-box!important;
+}
+body.rd-v30 .mb52136-api-card details.mb560-ai-settings{
+  margin:4px 0!important;
+}
+body.rd-v30 .mb560-ai-badge.is-on{
+  border:1px solid rgba(52,211,153,.55)!important;
+  background:rgba(16,185,129,.14)!important;
+  color:#a7f3d0!important;
+}
+
+body.rd-v30 dialog.mb334-set-dialog .mb560-ai-picker-list button.mb560-ai-picker-item,
+body.rd-v30 dialog.mb560-ai-dlg .mb560-ai-picker-list button.mb560-ai-picker-item,
+body.rd-v30 .mb560-ai-picker-list button.mb560-ai-picker-item{
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:50px!important;
+  padding:9px 12px!important;
+  text-align:left!important;
+  white-space:normal!important;
+  overflow:visible!important;
+}
+body.rd-v30 dialog.mb334-set-dialog .mb560-ai-picker-list button.mb560-ai-picker-item strong,
+body.rd-v30 dialog.mb560-ai-dlg .mb560-ai-picker-list button.mb560-ai-picker-item strong,
+body.rd-v30 .mb560-ai-picker-list button.mb560-ai-picker-item strong{
+  display:block!important;
+  width:100%!important;
+  font-size:13px!important;
+  font-weight:700!important;
+  line-height:1.3!important;
+  white-space:normal!important;
+}
+body.rd-v30 dialog.mb334-set-dialog .mb560-ai-picker-list button.mb560-ai-picker-item small,
+body.rd-v30 dialog.mb560-ai-dlg .mb560-ai-picker-list button.mb560-ai-picker-item small,
+body.rd-v30 .mb560-ai-picker-list button.mb560-ai-picker-item small{
+  display:block!important;
+  width:100%!important;
+  margin-top:2px!important;
+  font-size:11.5px!important;
+  line-height:1.3!important;
+  color:#94a3b8!important;
+  white-space:normal!important;
+}
 </style>

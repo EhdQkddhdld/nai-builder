@@ -776,6 +776,36 @@
   ui.show();
  }
 
+ function getSnapshot(){
+  return {
+   enabled:Boolean(store.enabled),
+   koreanInput:String(store.koreanInput||''),
+   customText:String(store.customText||''),
+   koBackText:String(store.koBackText||''),
+   tone:store.tone==='detailed'?'detailed':'natural'
+  };
+ }
+ function restoreSnapshot(snap){
+  if(snap&&typeof snap==='object'){
+   store.enabled=Boolean(snap.enabled);
+   store.koreanInput=String(snap.koreanInput||'');
+   store.customText=String(snap.customText||'');
+   store.koBackText=String(snap.koBackText||'');
+   store.tone=snap.tone==='detailed'?'detailed':'natural';
+  }else{
+   store.enabled=false;
+   store.koreanInput='';
+   store.customText='';
+   store.koBackText='';
+   store.tone='natural';
+  }
+  saveStore();
+  syncBadge();
+  try{root.generate?.();}catch(_){}
+  try{root.dispatchEvent?.(new CustomEvent('mb-prose-history-synced'));}catch(_){}
+  return true;
+ }
+
  const api={
   SLOT_DEFS,
   parseKoreanText,
@@ -783,6 +813,8 @@
   synthesizeCurrent,
   translateWithAi,
   getActiveClause,
+  getSnapshot,
+  restoreSnapshot,
   isEnabled:()=>Boolean(store.enabled),
   openModal,
   syncBadge
