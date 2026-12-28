@@ -5360,6 +5360,40 @@
       return {applied,skipped,opts:next};
     },
     equipNamedRef,unequipNamedRef,hasNamedRef,encodePreciseRefBlob:encodeRefImageTo1MP,
+    setCoordCells:(entries)=>{
+      if(!Array.isArray(entries))return 0;
+      const chars=getActiveCharLabels();
+      const maxN=chars.length>0?chars.length:6;
+      let applied=0;
+      for(const e of entries){
+        if(!e||typeof e!=="object")continue;
+        const slotNum=Number.isInteger(e.slot)?e.slot:parseInt(e.slot,10);
+        const idx=Number.isInteger(slotNum)&&slotNum>=1?slotNum-1:(Number.isInteger(e.idx)?e.idx:-1);
+        if(idx<0||idx>=maxN)continue;
+        let x=null,y=null;
+        if(typeof e.cell==="string"){
+          const m=e.cell.trim().toUpperCase().match(/^([A-E])([1-5])$/);
+          if(m){x=COORD_GRID[COORD_COLS.indexOf(m[1])];y=COORD_GRID[parseInt(m[2],10)-1];}
+        }
+        if(x===null&&Number.isFinite(Number(e.x))&&Number.isFinite(Number(e.y))){
+          x=clampCoord(Number(e.x));y=clampCoord(Number(e.y));
+        }
+        if(x!==null&&y!==null){customCoords.set(idx,{x,y});applied++;}
+      }
+      if(applied){paintCoordPad();window.rdSyncCoordBadges?.();}
+      return applied;
+    },
+    getCoordCells:()=>{
+      const chars=getActiveCharLabels();
+      const out=[];
+      for(const [idx,pt] of customCoords.entries()){
+        if(idx<0||(chars.length&&idx>=chars.length))continue;
+        const c=cellOfPt(pt);
+        out.push({slot:idx+1,idx,cell:c.code,x:pt.x,y:pt.y});
+      }
+      return out.sort((a,b)=>a.slot-b.slot);
+    },
+    clearCoordCells:()=>{clearCustomCoords();return true;},
     getStudioSummaryLine:()=>{
       const o=getOpts();
       const ml=(MODELS.find(x=>x[0]===o.model)||[0,o.model])[1];
