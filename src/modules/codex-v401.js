@@ -6030,13 +6030,16 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    proPanels.add({panel,refresh});
    function pickChips(title,items,extraClass='',reason='',targetBox=suggestions){
     if(!items.length)return;
-    const sec=node('div',null,'mb560-recommend '+extraClass);
+    const cls=('mb560-recommend '+extraClass+(reason?' mb5101-zero-box':'')).trim();
+    const sec=node('div',null,cls);
     sec.append(node('strong',null,'',title));
     if(reason)sec.append(node('p',null,'mb5101-zero-reason',reason));
+    const chipHost=reason?node('div',null,'mb560-chip-row'):sec;
     const labeled=disambiguateChipLabels(items.map(tag=>({tag,ko:getKoForTag(tag)})));
     for(const it of labeled){
-     const b=cart.result(it.tag,cart.hasCurrent(it.tag));sec.append(paintSearchPill(b,it.label,it.tag));
+     const b=cart.result(it.tag,cart.hasCurrent(it.tag));chipHost.append(paintSearchPill(b,it.label,it.tag));
     }
+    if(reason)sec.append(chipHost);
     targetBox.append(sec);
    }
    const aiCartTag=x=>x.role&&!/^(?:source|target|mutual)#/i.test(x.tag)?x.role+'#'+x.tag:x.tag;
