@@ -1,18 +1,18 @@
 {
-  "web": "5.21.27",
+  "web": "5.21.28",
   "web_file": "docs/index.html",
   "web_updated": "2026-12-28",
   "apk": "1.5.8",
   "apk_version_code": 15,
   "app_url": "https://ehdqkddhdld.github.io/nai-builder/",
-  "note": "v5.21.27 / APK 1.5.8 — 검색 0건 '혹시 이 태그를 찾으셨나요?' 안내 문구 세로 찌그러짐 수정(안내 문구 동반 시 수직 카드 mb5101-zero-box + 줄바꿈 칩 행 mb560-chip-row 배치)",
-  "web_notes": "v5.21.27 / APK 1.5.8 — 검색 0건 '혹시 이 태그를 찾으셨나요?' 안내 문구 세로 찌그러짐 수정(안내 문구 동반 시 수직 카드 mb5101-zero-box + 줄바꿈 칩 행 mb560-chip-row 배치)",
-  "web_version": "5.21.27",
-  "version": "5.21.27",
-  "notes": "v5.21.27 / APK 1.5.8 — 검색 0건 '혹시 이 태그를 찾으셨나요?' 안내 문구 세로 찌그러짐 수정(안내 문구 동반 시 수직 카드 mb5101-zero-box + 줄바꿈 칩 행 mb560-chip-row 배치)",
+  "note": "v5.21.28 / APK 1.5.8 — 도감 분류 정확도 대규모 정비: 눈 색상·동공 248종 캐릭터(눈·얼굴) 탭 이동, 효과/의상/조명/탈의/표정/체위 오분류 80여 종 교정, 소분류 기타(etc) 유출 139종(pasties·yuri·rose·stuffed_toy·eating 등) 편입",
+  "web_notes": "v5.21.28 / APK 1.5.8 — 도감 분류 정확도 대규모 정비: 눈 색상·동공 248종 캐릭터(눈·얼굴) 탭 이동, 효과/의상/조명/탈의/표정/체위 오분류 80여 종 교정, 소분류 기타(etc) 유출 139종(pasties·yuri·rose·stuffed_toy·eating 등) 편입",
+  "web_version": "5.21.28",
+  "version": "5.21.28",
+  "notes": "v5.21.28 / APK 1.5.8 — 도감 분류 정확도 대규모 정비: 눈 색상·동공 248종 캐릭터(눈·얼굴) 탭 이동, 효과/의상/조명/탈의/표정/체위 오분류 80여 종 교정, 소분류 기타(etc) 유출 139종(pasties·yuri·rose·stuffed_toy·eating 등) 편입",
   "apk_version": "1.5.8",
-  "appVersion": "5.21.27",
-  "webVersion": "5.21.27",
-  "updatedAt": "2026-12-28T10:05:00+09:00",
-  "webNotes": "v5.21.27 / APK 1.5.8 — 검색 0건 '혹시 이 태그를 찾으셨나요?' 안내 문구 세로 찌그러짐 수정(안내 문구 동반 시 수직 카드 mb5101-zero-box + 줄바꿈 칩 행 mb560-chip-row 배치)"
+  "appVersion": "5.21.28",
+  "webVersion": "5.21.28",
+  "updatedAt": "2026-12-28T10:32:00+09:00",
+  "webNotes": "v5.21.28 / APK 1.5.8 — 도감 분류 정확도 대규모 정비: 눈 색상·동공 248종 캐릭터(눈·얼굴) 탭 이동, 효과/의상/조명/탈의/표정/체위 오분류 80여 종 교정, 소분류 기타(etc) 유출 139종(pasties·yuri·rose·stuffed_toy·eating 등) 편입"
 }
