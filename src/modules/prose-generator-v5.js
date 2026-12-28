@@ -126,7 +126,7 @@
     tone:raw?.tone==='detailed'?'detailed':'natural',
     sourceKind:['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:'',
     koInput:typeof raw?.koInput==='string'?raw.koInput:'',
-    customText:typeof raw?.customText==='string'?raw.customText:'',
+    customText:typeof raw?.customText==='string'?raw.customText:'',koBackText:'',
     selected:raw?.selected&&typeof raw.selected==='object'?raw.selected:{}
    };
   }catch(_){
@@ -357,19 +357,19 @@
   const ns='http://www.w3.org/2000/svg';
   const s=document.createElementNS(ns,'svg');
   s.setAttribute('viewBox','0 0 24 24');
-  s.setAttribute('width',String(sz||16));
-  s.setAttribute('height',String(sz||16));
+  s.setAttribute('width',String(sz||18));
+  s.setAttribute('height',String(sz||18));
   s.setAttribute('fill','none');
   s.setAttribute('stroke','currentColor');
-  s.setAttribute('stroke-width','1.9');
+  s.setAttribute('stroke-width','1.6');
   s.setAttribute('stroke-linecap','round');
   s.setAttribute('stroke-linejoin','round');
   s.setAttribute('aria-hidden','true');
   s.setAttribute('class','mb52129-prose-svg');
   const p1=document.createElementNS(ns,'path');
-  p1.setAttribute('d','M4 6h9M8.5 4v2M6 6c.4 3.2 2.4 5.8 5.2 7.2M10.8 6c-.7 2.8-2.6 5.2-5.4 6.6');
+  p1.setAttribute('d','M4 7h10M4 12h7M4 17h6');
   const p2=document.createElementNS(ns,'path');
-  p2.setAttribute('d','M13.5 19l3.2-8.5L20 19M14.7 16.3h4.1');
+  p2.setAttribute('d','M17.5 9.5l1.1 3.1 3.1 1.1-3.1 1.1-1.1 3.1-1.1-3.1-3.1-1.1 3.1-1.1 1.1-3.1z');
   s.append(p1,p2);
   return s;
  }
@@ -423,8 +423,14 @@
  function shortModelName(model){
   const m=String(model||'').trim();
   if(!m)return '';
+  if(/deepseek-v4\.1/i.test(m))return 'DeepSeek V4.1';
+  if(/gemma-4-31b/i.test(m))return 'Gemma 4 31B';
+  if(/gemma-4-26b/i.test(m))return 'Gemma 4 26B';
+  if(/nemotron-3\.5-super/i.test(m))return 'Nemotron 3.5';
+  if(/glm-5\.3/i.test(m))return 'GLM 5.3';
+  if(m==='openrouter/free')return '자동 무료';
   const tail=m.includes('/')?m.split('/').pop():m;
-  return tail.length>26?tail.slice(0,25)+'…':tail;
+  return tail.length>16?tail.slice(0,15)+'…':tail;
  }
 
  function getStudioContextTags(){
@@ -463,7 +469,7 @@
    'Do NOT output quality/meta tags (masterpiece, best quality, 1girl, etc.), hashtags, markdown, numbering, quotes, or explanations.',
    'Avoid repeating tags already present in the studio context unless needed to describe the action clearly.',
    'Faithfully convey mature or artistic creative nuance without lecturing or adding commentary.',
-   'Return ONLY the final English prose.'
+   'Return EXACTLY two lines in this format (no extra text, quotes, or markdown):\nEN: <final English prose>\nKO: <natural Korean back-translation of the exact English prose above>'
   ].join(' ');
   const userMsg=(text?('Korean scene request:\n'+text):'Synthesize a natural-language scene sentence from the studio tags below.')
    +(ctx?('\n\nCurrent studio tags (context, avoid redundant listing):\n'+ctx):'');
@@ -473,67 +479,97 @@
   const onAbort=()=>abort.abort();
   if(sig?.aborted)onAbort();else sig?.addEventListener('abort',onAbort,{once:true});
   let timedOut=false;
-  const timer=setTimeout(()=>{timedOut=true;abort.abort();},22000);
+  const timer=setTimeout(()=>{timedOut=true;abort.abort();},28000);
   try{
    const headers={'Content-Type':'application/json'};
    if(cfg.key)headers.Authorization='Bearer '+cfg.key;
-   let res;
-   try{
-    res=await fetch(cfg.endpoint,{
-     method:'POST',
-     headers,
-     signal:abort.signal,
-     credentials:'omit',
-     redirect:'error',
-     cache:'no-store',
-     referrerPolicy:'no-referrer',
-     body:JSON.stringify({
-      model:cfg.model,
-      stream:false,
-      temperature:detailed?0.45:0.3,
-      max_tokens:detailed?1000:800,
-      messages:[
-       {role:'system',content:sys},
-       {role:'user',content:userMsg}
-      ]
-     })
-    });
-   }catch(_){
-    if(timedOut)throw new Error('AI 응답 시간 초과 (22초). 다시 시도하거나 다른 모델을 선택해 주세요.');
-    if(sig?.aborted)throw new Error('번역을 취소했어요.');
-    throw new Error('AI 서버에 연결하지 못했어요. 네트워크 또는 엔드포인트 주소를 확인해 주세요.');
+   const isOR=/openrouter\.ai/i.test(cfg.endpoint);
+   const postOnce=async(extra)=>{
+    const bodyObj={
+     model:cfg.model,
+     stream:false,
+     temperature:detailed?0.45:0.3,
+     max_tokens:extra.max_tokens||(detailed?2048:1600),
+     messages:[
+      {role:'system',content:sys},
+      {role:'user',content:userMsg}
+     ]
+    };
+    if(extra.reasoning)bodyObj.reasoning=extra.reasoning;
+    try{
+     return await fetch(cfg.endpoint,{
+      method:'POST',
+      headers,
+      signal:abort.signal,
+      credentials:'omit',
+      redirect:'error',
+      cache:'no-store',
+      referrerPolicy:'no-referrer',
+      body:JSON.stringify(bodyObj)
+     });
+    }catch(_){
+     if(timedOut)throw new Error('AI 응답 시간 초과 (28초). 다시 시도하거나 다른 모델을 선택해 주세요.');
+     if(sig?.aborted)throw new Error('번역을 취소했어요.');
+     throw new Error('AI 서버에 연결하지 못했어요. 네트워크 또는 엔드포인트 주소를 확인해 주세요.');
+    }
+   };
+   const readErrDetail=async(r)=>{
+    let d='';
+    try{
+     const t=await r.text();
+     try{const j=JSON.parse(t);d=String(j?.error?.message||j?.message||'').trim();}
+     catch(_){d=t.trim();}
+    }catch(_){}
+    return d.length>140?d.slice(0,139)+'…':d;
+   };
+   let res=await postOnce(isOR?{max_tokens:2048,reasoning:{enabled:false}}:{max_tokens:detailed?1600:1200});
+   let detail='';
+   if(!res.ok){
+    detail=await readErrDetail(res);
+    if(isOR&&res.status===400&&/reasoning|mandatory|effort|unsupported/i.test(detail)){
+     res=await postOnce({max_tokens:4096,reasoning:{effort:'low'}});
+     detail=res.ok?'':await readErrDetail(res);
+    }
    }
    if(!res.ok){
-    let detail='';
-    try{
-     const errTxt=await res.text();
-     try{const ej=JSON.parse(errTxt);detail=String(ej?.error?.message||ej?.message||'').trim();}
-     catch(_){detail=errTxt.trim();}
-    }catch(_){}
-    if(detail.length>140)detail=detail.slice(0,139)+'…';
     if(res.status===401||res.status===403)throw new Error('API 키 인증 실패 ('+res.status+'). 설정에서 키를 확인해 주세요.');
     if(res.status===402)throw new Error('OpenRouter 크레딧 잔액이 부족해요 (402). 무료 모델로 바꾸거나 크레딧을 확인해 주세요.');
     if(res.status===429)throw new Error('무료 한도 초과 또는 요청이 몰렸어요 (429). 잠시 후 다시 시도하거나 다른 모델을 골라보세요.');
     throw new Error('AI 서버 오류 ('+res.status+')'+(detail?': '+detail:''));
    }
-   const data=await res.json();
-   const choice=data?.choices?.[0];
-   const rawContent=choice?.message?.content;
+   let data=await res.json();
+   let choice=data?.choices?.[0];
+   let rawContent=choice?.message?.content;
+   if((typeof rawContent!=='string'||!rawContent.trim())&&isOR&&Boolean(choice?.message?.reasoning||choice?.message?.reasoning_content)){
+    const retryRes=await postOnce({max_tokens:4096,reasoning:{effort:'low'}});
+    if(retryRes.ok){
+     data=await retryRes.json();
+     choice=data?.choices?.[0];
+     rawContent=choice?.message?.content;
+    }
+   }
    if(typeof rawContent!=='string'||!rawContent.trim()){
     const reason=choice?.finish_reason||choice?.native_finish_reason||'';
     const hasReasoning=Boolean(choice?.message?.reasoning||choice?.message?.reasoning_content);
     if(reason==='content_filter')throw new Error('선택한 모델의 안전 필터에 걸렸어요. DeepSeek 등 검열이 느슨한 모델로 바꿔보세요.');
-    if(hasReasoning)throw new Error('추론 모델이 생각만 하고 본문을 비웠어요. 다른 모델(Gemma 4·DeepSeek 등)을 선택해 보세요.');
+    if(hasReasoning)throw new Error('추론 모델이 생각만 하고 본문을 비웠어요. Gemma 4 31B 또는 DeepSeek 모델을 선택해 보세요.');
     throw new Error('AI가 빈 응답을 보냈어요'+(reason?' ('+reason+')':'')+'. 다른 모델로 시도해 보세요.');
    }
-   let out=rawContent
+   const cleaned=rawContent
     .replace(/<think>[\s\S]*?<\/think>/gi,'')
-    .replace(/^```(?:text|english|markdown)?\s*|\s*```$/gi,'')
-    .replace(/^["'“”]+|["'“”]+$/g,'')
-    .replace(/\s+/g,' ')
+    .replace(/^```(?:text|english|markdown|json)?\s*|\s*```$/gi,'')
     .trim();
-   if(!out)throw new Error('번역 문장을 추출하지 못했어요.');
-   return out;
+   let enOut='',koOut='';
+   const enM=cleaned.match(/(?:^|\n)\s*(?:EN|English)\s*:\s*([\s\S]*?)(?=\n\s*(?:KO|KR|Korean|한글|한국어)\s*:|$)/i);
+   const koM=cleaned.match(/(?:^|\n)\s*(?:KO|KR|Korean|한글|한국어)\s*:\s*([\s\S]*)$/i);
+   if(enM&&enM[1].trim()){
+    enOut=enM[1].replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
+    if(koM&&koM[1].trim())koOut=koM[1].replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
+   }else{
+    enOut=cleaned.replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
+   }
+   if(!enOut)throw new Error('번역 문장을 추출하지 못했어요.');
+   return {en:enOut,ko:koOut};
   }finally{
    clearTimeout(timer);
    sig?.removeEventListener('abort',onAbort);
@@ -546,23 +582,25 @@
    window.rdToast?.('자연어 번역을 불러오지 못했어요','warn');
    return;
   }
-  const ui=dlgFn('V5 자연어 번역',anchorEl||document.body);
+  const ui=dlgFn('자연어 번역',anchorEl||document.body);
   if(!ui)return;
   ui.d.classList.add('mb52129-prose-dlg');
+  const closeBtn=ui.d.querySelector('.mb313-close');
+  if(closeBtn){closeBtn.textContent='✕';closeBtn.setAttribute('aria-label','닫기');}
 
   let aiAbort=null;
   let aiBusy=false;
   let aiStatusMsg='';
   let aiStatusKind='muted';
 
-  // Top Bar: Main reflect ON/OFF + AI Connection Pill + Reset
+  // Single-row compact control bar (zero wrap even on 344px)
   const topBar=mkEl('div','mb52129-prose-top');
   const enBtn=mkBtn('', 'mb52129-prose-toggle', ()=>{
    store.enabled=!store.enabled;
    saveStore();
    syncAll();
    window.generate?.();
-   window.rdToast?.(store.enabled?'메인 프롬프트에 영문 자연어를 자동 반영해요':'메인 반영을 껐어요','ok');
+   window.rdToast?.(store.enabled?'메인 프롬프트에 자동 반영해요':'메인 반영을 껐어요','ok');
   });
   const topRight=mkEl('div','mb52129-prose-top-r');
   const aiConnBtn=mkBtn('','mb52129-prose-conn',()=>{
@@ -572,7 +610,7 @@
   });
   const resetBtn=mkBtn('초기화','mb52129-prose-chip is-ghost',()=>{
    aiAbort?.abort();
-   store.selected={};store.koInput='';store.customText='';store.sourceKind='';
+   store.selected={};store.koInput='';store.customText='';store.koBackText='';store.sourceKind='';
    koArea.value='';
    aiStatusMsg='';aiStatusKind='muted';
    saveStore();
@@ -582,15 +620,15 @@
   topRight.append(aiConnBtn,resetBtn);
   topBar.append(enBtn,topRight);
 
-  // Section 1: Korean Input + Actions
+  // Input card
   const koSec=mkEl('div','mb52129-prose-sec');
   const koHead=mkEl('div','mb52129-prose-sec-head');
-  koHead.append(mkEl('label','mb52129-prose-lbl-h','한국어 장면 · 분위기 입력'));
+  koHead.append(mkEl('label','mb52129-prose-lbl-h','한글 입력'));
   const toneSeg=mkEl('div','mb52129-prose-seg');
-  const toneNat=mkBtn('자연스럽게','mb52129-prose-seg-btn',()=>{
+  const toneNat=mkBtn('간결','mb52129-prose-seg-btn',()=>{
    store.tone='natural';saveStore();syncTone();
   });
-  const toneDet=mkBtn('상세 묘사','mb52129-prose-seg-btn',()=>{
+  const toneDet=mkBtn('상세','mb52129-prose-seg-btn',()=>{
    store.tone='detailed';saveStore();syncTone();
   });
   toneSeg.append(toneNat,toneDet);
@@ -598,22 +636,20 @@
 
   const koArea=mkEl('textarea','mb52129-prose-ta');
   koArea.rows=3;
-  koArea.placeholder='원하는 장면을 한국어로 편하게 적어보세요. (예: 비 오는 밤 편의점 앞에서 투명 우산을 쓰고 뒤돌아보며 살짝 웃는 장면)';
+  koArea.placeholder='장면이나 분위기를 한글로 입력하세요';
   koArea.value=store.koInput||'';
   koArea.addEventListener('input',()=>{
    store.koInput=koArea.value;
    saveStore();
   });
 
-  const actRow=mkEl('div','mb52129-prose-act-row');
-  const aiRunBtn=mkBtn('✦ AI 자연어 번역','mb52129-prose-primary',async()=>{
+  const aiRunBtn=mkBtn('AI 자연어 번역','mb52129-prose-primary',async()=>{
    if(aiBusy){aiAbort?.abort();return;}
    const cfg=getAiCfg();
    if(!cfg){
     aiStatusKind='warn';
-    aiStatusMsg='먼저 설정에서 OpenRouter API 키를 연결해 주세요 (무료 가능).';
+    aiStatusMsg='먼저 상단 모델 버튼을 눌러 OpenRouter API 키를 연결해 주세요.';
     syncAll();
-    window.rdToast?.('AI 연결 설정이 필요해요','warn');
     return;
    }
    aiAbort?.abort();
@@ -621,70 +657,54 @@
    aiAbort=ac;
    aiBusy=true;
    aiStatusKind='busy';
-   aiStatusMsg='AI 번역 중… ('+shortModelName(cfg.model)+')';
+   aiStatusMsg='번역 중… ('+shortModelName(cfg.model)+')';
    syncAll();
    try{
-    const result=await translateWithAi(koArea.value,{tone:store.tone||'natural',signal:ac.signal});
-    store.customText=result;
+    const resObj=await translateWithAi(koArea.value,{tone:store.tone||'natural',signal:ac.signal});
+    const enTxt=typeof resObj==='string'?resObj:String(resObj?.en||'');
+    const koTxt=typeof resObj==='object'&&resObj?String(resObj.ko||''):'';
+    store.customText=enTxt;
+    store.koBackText=koTxt;
     store.sourceKind='ai';
     if(!store.enabled)store.enabled=true;
     saveStore();
-    enArea.value=result;
+    enArea.value=enTxt;
     aiStatusKind='ok';
-    aiStatusMsg='AI 번역 완료 · 메인 프롬프트에 바로 반영됐어요';
+    aiStatusMsg='번역 완료 · 메인 프롬프트에 반영됐어요';
     window.generate?.();
-    window.rdToast?.('AI 자연어 번역을 반영했어요','ok');
    }catch(e){
     aiStatusKind='warn';
-    aiStatusMsg=e?.message||'AI 번역에 실패했어요';
+    aiStatusMsg=e?.message||'번역에 실패했어요';
    }finally{
     if(aiAbort===ac)aiAbort=null;
     aiBusy=false;
     syncAll();
    }
   });
-  const tagRunBtn=mkBtn('현재 태그로 조립','mb52129-prose-secondary',()=>{
-   const res=synthesizeCurrent();
-   if(!res.en){
-    aiStatusKind='warn';
-    aiStatusMsg='조립할 체위·조명 태그가 없어요. 태그를 담거나 한글을 적고 AI 번역을 눌러보세요.';
-    syncAll();
-    return;
-   }
-   store.customText=res.en;
-   store.sourceKind='offline';
-   saveStore();
-   enArea.value=res.en;
-   aiStatusKind='ok';
-   aiStatusMsg='오프라인 태그 조립 완료'+(res.liveItems.length?' ('+res.liveItems.length+'개 요소)':'');
-   syncAll();
-   if(store.enabled)window.generate?.();
-  });
-  actRow.append(aiRunBtn,tagRunBtn);
 
   const statusLine=mkEl('p','mb52129-prose-status');
   statusLine.setAttribute('role','status');
-  koSec.append(koHead,koArea,actRow,statusLine);
+  koSec.append(koHead,koArea,aiRunBtn,statusLine);
 
-  // Section 2: English Translation Output (Direct Edit)
+  // Output card
   const outSec=mkEl('div','mb52129-prose-out');
   const outHead=mkEl('div','mb52129-prose-out-head');
   const outTitleWrap=mkEl('div','mb52129-prose-out-l');
-  outTitleWrap.append(mkEl('span','mb52129-prose-lbl-h','V5 영문 자연어 결과'));
-  const srcBadge=mkEl('span','mb52129-prose-src-badge','');
-  outTitleWrap.append(srcBadge);
+  outTitleWrap.append(mkEl('span','mb52129-prose-lbl-h','영문 결과'));
+  const tokBadge=mkEl('span','mb52129-prose-src-badge','~0 tok');
+  outTitleWrap.append(tokBadge);
   const copyBtn=mkBtn('복사','mb52129-prose-mini',()=>{
    const v=String(enArea.value||'').trim();
    if(!v){window.rdToast?.('복사할 문장이 없어요','warn');return;}
    if(navigator.clipboard?.writeText){
-    navigator.clipboard.writeText(v).then(()=>window.rdToast?.('영문 자연어를 복사했어요','ok'),()=>{});
+    navigator.clipboard.writeText(v).then(()=>window.rdToast?.('영문 문장을 복사했어요','ok'),()=>{});
    }
   });
   outHead.append(outTitleWrap,copyBtn);
 
   const enArea=mkEl('textarea','mb52129-prose-en');
-  enArea.rows=4;
-  enArea.placeholder='AI 번역 또는 태그 조립 결과가 여기에 표시돼요. 직접 영문을 고쳐 쓸 수도 있어요.';
+  enArea.rows=3;
+  enArea.placeholder='번역된 영문 문장이 여기에 표시돼요';
   enArea.addEventListener('input',()=>{
    store.customText=enArea.value;
    store.sourceKind=enArea.value.trim()?'manual':'';
@@ -693,15 +713,10 @@
    syncBadge();
    if(store.enabled)window.generate?.();
   });
-
-  const metaLine=mkEl('p','mb52129-prose-sum');
-  outSec.append(outHead,enArea,metaLine);
-
-  // Compact collapsible Studio Live Tag context
-  const liveDet=mkEl('details','mb52129-prose-live-det');
-  const liveSum=mkEl('summary','mb52129-prose-live-sum','스튜디오 감지 태그 참고');
-  const livePills=mkEl('div','mb52129-prose-live-pills');
-  liveDet.append(liveSum,livePills);
+  const koBackHead=mkEl('div','mb52129-prose-sub-head');
+  koBackHead.append(mkEl('span','mb52129-prose-lbl-h','한글 번역'));
+  const koBackBox=mkEl('div','mb52129-prose-ko-back','');
+  outSec.append(outHead,enArea,koBackHead,koBackBox);
 
   function syncTone(){
    const det=(store.tone==='detailed');
@@ -713,27 +728,20 @@
 
   function syncMeta(){
    const val=String(enArea.value||'').trim();
-   const tok=estTokens(val);
-   const srcLabel=store.sourceKind==='ai'?'AI 번역':(store.sourceKind==='offline'?'태그 조립':(store.sourceKind==='manual'?'직접 수정':'대기 중'));
-   srcBadge.textContent=srcLabel;
-   srcBadge.dataset.kind=store.sourceKind||'idle';
-   const ctx=getStudioContextTags();
-   const ctxShort=ctx?(ctx.length>48?ctx.slice(0,47)+'…':ctx):'없음';
-   metaLine.textContent='예상 ~'+tok+' tok · 스튜디오 참고: '+ctxShort;
+   tokBadge.textContent='~'+estTokens(val)+' tok';
   }
 
   function syncAll(){
    const cfg=getAiCfg();
-   const res=synthesizeCurrent();
    enBtn.textContent=store.enabled?'메인 반영 ON':'메인 반영 OFF';
    enBtn.classList.toggle('is-on',store.enabled);
    enBtn.setAttribute('aria-pressed',String(store.enabled));
 
-   aiConnBtn.textContent=cfg?('✦ '+shortModelName(cfg.model)):'AI 연결 설정 ⚙';
+   aiConnBtn.textContent=cfg?shortModelName(cfg.model):'AI 연결';
    aiConnBtn.classList.toggle('is-connected',Boolean(cfg));
-   aiConnBtn.title=cfg?('연결된 모델: '+cfg.model+' (클릭해 설정 열기)'):'OpenRouter / 로컬 AI 연결 설정 열기';
+   aiConnBtn.title=cfg?('모델: '+cfg.model+' (클릭해 변경)'):'OpenRouter API 키 연결';
 
-   aiRunBtn.textContent=aiBusy?'번역 취소':'✦ AI 자연어 번역';
+   aiRunBtn.textContent=aiBusy?'번역 취소':'AI 자연어 번역';
    aiRunBtn.classList.toggle('is-busy',aiBusy);
 
    if(aiStatusMsg){
@@ -746,19 +754,11 @@
    }
 
    if(document.activeElement!==enArea){
-    enArea.value=store.customText?store.customText:(res.en||'');
+    enArea.value=store.customText||'';
    }
-
-   livePills.replaceChildren();
-   if(res.liveItems&&res.liveItems.length){
-    liveDet.hidden=false;
-    liveSum.textContent='스튜디오 감지 태그 ('+res.liveItems.length+'개)';
-    for(const item of res.liveItems.slice(0,10)){
-     livePills.append(mkEl('span','mb52129-live-pill',item));
-    }
-   }else{
-    liveDet.hidden=true;
-   }
+   const kb=String(store.koBackText||'').trim();
+   koBackBox.textContent=kb||'번역된 영문 문장의 한글 뜻이 여기에 표시돼요';
+   koBackBox.classList.toggle('is-empty',!kb);
    syncTone();
    syncMeta();
    syncBadge();
@@ -771,7 +771,7 @@
    window.removeEventListener('mb-ai-config-changed',onCfgChange);
   },{once:true});
 
-  ui.content.append(topBar,koSec,outSec,liveDet);
+  ui.content.append(topBar,koSec,outSec);
   syncAll();
   ui.show();
  }

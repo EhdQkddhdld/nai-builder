@@ -1,18 +1,18 @@
 {
-  "web": "5.21.34",
+  "web": "5.21.35",
   "web_file": "docs/index.html",
   "web_updated": "2026-12-28",
   "apk": "1.5.8",
   "apk_version_code": 15,
   "app_url": "https://ehdqkddhdld.github.io/nai-builder/",
-  "note": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정",
-  "web_notes": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정",
-  "web_version": "5.21.34",
-  "version": "5.21.34",
-  "notes": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정",
+  "note": "v5.21.35 / APK 1.5.8 — OpenRouter 추론 모델 빈 응답 근본 수정 (reasoning 비활성화·자동 재시도 + Gemma 4 31B 기본 추천)",
+  "web_notes": "v5.21.35 / APK 1.5.8 — OpenRouter 추론 모델 빈 응답 근본 수정 (reasoning 비활성화·자동 재시도 + Gemma 4 31B 기본 추천)",
+  "web_version": "5.21.35",
+  "version": "5.21.35",
+  "notes": "v5.21.35 / APK 1.5.8 — OpenRouter 추론 모델 빈 응답 근본 수정 (reasoning 비활성화·자동 재시도 + Gemma 4 31B 기본 추천)",
   "apk_version": "1.5.8",
-  "appVersion": "5.21.34",
-  "webVersion": "5.21.34",
-  "updatedAt": "2026-12-28T22:40:00+09:00",
-  "webNotes": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정"
+  "appVersion": "5.21.35",
+  "webVersion": "5.21.35",
+  "updatedAt": "2026-12-28T22:50:00+09:00",
+  "webNotes": "v5.21.35 / APK 1.5.8 — OpenRouter 추론 모델 빈 응답 근본 수정 (reasoning 비활성화·자동 재시도 + Gemma 4 31B 기본 추천)"
 }

@@ -1288,7 +1288,7 @@ function mb313Dialog(title,trigger){
  const scroller=pos();const savedScroll=scroller?scroller.scrollTop:0;
  const d=ep(node('dialog',null,'d3-picker mb313-picker'));d.setAttribute('aria-label',title);
  const header=node('div',null,'mb313-picker-head');
- const close=button('닫기',()=>d.close());close.className='mb313-close';close.autofocus=true;
+ const close=button('✕',()=>d.close());close.className='mb313-close';close.setAttribute('aria-label','닫기');close.autofocus=true;
  const content=node('div',null,'mb313-picker-body');
  header.append(node('h2',null,null,title),close);d.append(header,content);
  const moved=[],cleanups=[];
@@ -1705,40 +1705,15 @@ function mb313Menu(trigger, initialTab='basic'){
  const autoAdvCb=node('input','mb334-auto-advance');autoAdvCb.type='checkbox';autoAdvCb.checked=isAutoAdvanceOn();
  autoAdvCb.addEventListener('change',()=>{setAutoAdvanceOn(autoAdvCb.checked);const orig=$('mb315-auto-advance');if(orig)orig.checked=autoAdvCb.checked;window.rdToast?.(autoAdvCb.checked?'자동 단계 이동을 켰어요':'자동 단계 이동을 껐어요');});
  studioOptCard.append(makeOptRow('자동 단계 이동','화풍·캐릭터 선택 시 다음 탭으로 자동 이동',autoAdvCb));
- const origV5=$('mb324-pose-prose');
- if(origV5){
-  const v5Cb=node('input','mb334-v5-toggle');v5Cb.type='checkbox';v5Cb.checked=origV5.getAttribute('aria-pressed')==='true';
-  v5Cb.addEventListener('change',()=>{const curOn=origV5.getAttribute('aria-pressed')==='true';if(curOn!==v5Cb.checked)origV5.click();});
-  studioOptCard.append(makeOptRow('체위 자연어 보강','V5 모델에 체위 상황 문장을 자동 보강',v5Cb));
- }
- const proseOpenBtn=button('열기',()=>window.rdOpenV5ProseModal?.(proseOpenBtn));
- proseOpenBtn.className='mb52129-prose-chip';
- studioOptCard.append(makeOptRow('V5 자연어 생성기','한국어 입력·선택 태그로 V5 자연어 문장 생성',proseOpenBtn));
- const proxyToggles=[];
- const v45Details=node('details','mb52011-v45-sec','rd-st-sec mb52011-v45-sec');
- const v45Summary=node('summary',null,'mb52011-v45-sum');
- v45Summary.append(node('span',null,'mb52011-v45-title','고급 / V4.5 호환'),node('span',null,'rd-st-sum','인페인트 엔진 · Variety+ · Decrisp · Vibe Transfer'));
- const v45Body=node('div',null,'mb52011-v45-body');
- v45Details.append(v45Summary,v45Body);
- const initCurModel=String(window.rdNai?.getOpts?.()?.model||$('rd-nai-model')?.value||'');
- v45Details.open=!/^nai-diffusion-5/i.test(initCurModel);
- takeField('rd-nai-inpaint-v5',v45Body);
- for(const [origId,proxyId,title,desc] of [
-  ['rd-nai-stream','mb579-opt-stream','실시간 스트리밍 프리뷰','생성 중 완성 과정을 단계별로 미리보기'],
-  ['rd-nai-variety','mb579-opt-variety','Variety+','구도·얼굴 다양성 강화 (V5는 자동 적용)'],
-  ['rd-nai-decrisp','mb579-opt-decrisp','Decrisp','고CFG 색 번짐·과포화 완화 (V4/V4.5용)']
- ]){
-  const origCb=$(origId);
-  if(!origCb)continue;
-  const cb=node('input',proxyId);cb.type='checkbox';cb.checked=Boolean(origCb.checked);cb.disabled=Boolean(origCb.disabled);
-  cb.addEventListener('change',()=>{
-   if(origCb.checked!==cb.checked){origCb.checked=cb.checked;origCb.dispatchEvent(new Event('change',{bubbles:true}));}
+ /* v5.21.35: V5 전용 환경 정리 — 체위 자연어 보강 및 V4/V4.5·V5 자동적용 호환 섹션 제거 */
+ const origStreamCb=$('rd-nai-stream');
+ if(origStreamCb){
+  const streamCb=node('input','mb579-opt-stream');streamCb.type='checkbox';streamCb.checked=Boolean(origStreamCb.checked);streamCb.disabled=Boolean(origStreamCb.disabled);
+  streamCb.addEventListener('change',()=>{
+   if(origStreamCb.checked!==streamCb.checked){origStreamCb.checked=streamCb.checked;origStreamCb.dispatchEvent(new Event('change',{bubbles:true}));}
   });
-  proxyToggles.push([origCb,cb]);
-  const target=(origId==='rd-nai-stream')?studioOptCard:v45Body;
-  target.append(makeOptRow(title,desc,cb));
+  studioOptCard.append(makeOptRow('실시간 스트리밍 프리뷰','생성 중 완성 과정을 단계별로 미리보기',streamCb));
  }
- takeField('mb570-vibe-sec',v45Body);
  const nsfwCb=node('input','mb518-opt-nsfw-base');nsfwCb.type='checkbox';
  try{nsfwCb.checked=localStorage.getItem('mb_nsfw_base_v1')!=='0';}catch(_){nsfwCb.checked=true;}
  nsfwCb.addEventListener('change',()=>{
@@ -1751,43 +1726,25 @@ function mb313Menu(trigger, initialTab='basic'){
  try{transCb.checked=localStorage.getItem('rd_v5_transparent_v1')==='1';}catch(_){transCb.checked=false;}
  transCb.addEventListener('change',()=>{
   try{localStorage.setItem('rd_v5_transparent_v1',transCb.checked?'1':'0');}catch(_){}
-  const curModel=String(window.rdNai?.getOpts?.()?.model||'');
-  if(transCb.checked&&!/^nai-diffusion-5/i.test(curModel)){
-   window.rdToast?.('V5 모델에서 적용돼요','info');
-  }else{
-   window.rdToast?.(transCb.checked?'V5 투명 배경을 켰어요':'V5 투명 배경을 껐어요','ok');
-  }
+  window.rdToast?.(transCb.checked?'투명 배경을 켰어요':'투명 배경을 껐어요','ok');
   window.rdNai?.updateCost?.();
  });
- studioOptCard.append(makeOptRow('투명 배경 (V5 알파)','V5 모델 생성 시 투명 배경 자동 적용 · V4.5는 안내만',transCb));
- if(proxyToggles.length){
-  const syncProxyToggles=()=>{for(const [o,c] of proxyToggles){c.checked=Boolean(o.checked);c.disabled=Boolean(o.disabled);}};
-  const modelSel=$('rd-nai-model');
-  if(modelSel){
-   const onM=()=>queueMicrotask(()=>{syncProxyToggles();const mv=String(window.rdNai?.getOpts?.()?.model||modelSel.value||'');if(!/^nai-diffusion-5/i.test(mv))v45Details.open=true;});
-   modelSel.addEventListener('change',onM);
-   ui.onCleanup(()=>modelSel.removeEventListener('change',onM));
-  }
- }
+ studioOptCard.append(makeOptRow('투명 배경','배경을 투명 PNG로 생성해요',transCb));
  basicPane.append(studioOptCard);
- const v45Card=node('section',null,'mb334-set-card mb52011-v45-card');
- v45Card.append(v45Details);
- basicPane.append(v45Card);
  /* v5.20.25: V5 정밀 레퍼런스(설정 제거)·2D 좌표 패드(스튜디오 캐릭터 탭 상단으로 이동) */
  const onRefChange=()=>queueMicrotask(syncStudioSize);
  window.addEventListener('rd-nai-ref-change',onRefChange);
  ui.onCleanup(()=>window.removeEventListener('rd-nai-ref-change',onRefChange));
 
- const autoRow=node('div',null,'mb52110-auto-res-row');
  const autoToggle=button('자동 해상도',()=>{$('rd-nai-autosize')?.click();queueMicrotask(syncStudioSize);});
  autoToggle.className='mb314-auto-btn';
- const autoRowHint=node('span',null,'mb52110-auto-res-hint','구도에 맞춰 비율 자동 선택');
- autoRow.append(autoToggle,autoRowHint);
  const sizeBlock=node('div',null,'mb314-studio-size-block');
  const sizeHead=node('div',null,'mb314-studio-size-head');
+ const sizeHeadLeft=node('div',null,'mb314-size-head-l');
  const sizeTitle=node('span',null,'mb52110-size-lbl','해상도 · 비율');
  const sizeCurrent=node('span',null,'mb314-size-current');
- sizeHead.append(sizeTitle,sizeCurrent);
+ sizeHeadLeft.append(sizeTitle,sizeCurrent);
+ sizeHead.append(sizeHeadLeft,autoToggle);
  const autoReason=node('p',null,'mb314-auto-reason');
  const ratioRow=node('div',null,'mb314-ratio-row');
  const ratioBtns=[['세로','832×1216'],['가로','1216×832'],['정사각','1024×1024']].map(([lbl,dim])=>{
@@ -1831,7 +1788,7 @@ function mb313Menu(trigger, initialTab='basic'){
  ui.content.addEventListener('change',()=>queueMicrotask(syncStudioSize));
  ui.content.addEventListener('click',()=>queueMicrotask(syncStudioSize));
  sizeBlock.append(sizeHead,autoReason,ratioRow);
- basicPane.append(autoRow,sizeBlock);
+ basicPane.append(sizeBlock);
 
  /* v3.36.1: 연구소 퀄리티·UC 탭 및 가중치 안정화 폐기 · 선택 공통 추가 UC만 생성 설정에 유지 */
  const setUnifiedQU=patch=>{
@@ -1890,8 +1847,6 @@ function mb313Menu(trigger, initialTab='basic'){
  if(apiTestStatus){ui.take(apiTestStatus);apiCard.append(apiTestStatus);}
  const aiSet=document.querySelector('#rd-v30-settings .mb560-ai-settings');
  if(aiSet){ui.take(aiSet);apiCard.append(aiSet);}
- const prefReset=document.querySelector('#rd-v30-settings .mb560-reset-preference');
- if(prefReset){ui.take(prefReset);apiCard.append(prefReset);}
  appPane.append(apiCard);
 
  const behaviorCard=node('section',null,'mb334-set-card');
@@ -1940,6 +1895,8 @@ function mb313Menu(trigger, initialTab='basic'){
   button('앱 HTML 저장',()=>{ui.d.close();ui.d._mb313Cleanup?.();window.downloadSelfHTML?.();}),
   button('임시 저장 비우기',()=>{ui.d.addEventListener('close',()=>$('rd-v30-clear-draft')?.click(),{once:true});ui.d.close();})
  );
+ const prefReset=document.querySelector('#rd-v30-settings .mb560-reset-preference');
+ if(prefReset){ui.take(prefReset);prefReset.classList.add('mb335-full-btn');dataGrid.append(prefReset);}
  const cacheBtn=$('mb315-cache-reload');
  if(cacheBtn){ui.take(cacheBtn);cacheBtn.classList.add('mb335-full-btn');dataGrid.append(cacheBtn);}
  const zipBtn=button('휴대폰 ZIP 백업 · 복원',()=>{
@@ -2046,11 +2003,11 @@ function syncCoordBadges(){
    lbl.textContent=cc?'좌표*':'좌표';
   }
   cChip.classList.toggle('has-custom',cc>0);
-  cChip.setAttribute('aria-label',cc?('캐릭터 2D 좌표 패드 열기 (커스텀 '+cc+'명)'):'캐릭터 2D 좌표 패드 열기');
+  cChip.setAttribute('aria-label',cc?('캐릭터 좌표 열기 (커스텀 '+cc+'명)'):'캐릭터 좌표 열기');
  }
  for(const btn of document.querySelectorAll('.mb52025-coord-btn')){
   btn.classList.toggle('has-custom',cc>0);
-  btn.setAttribute('aria-label',cc?('캐릭터 2D 좌표 패드 열기 (커스텀 '+cc+'명)'):'캐릭터 2D 좌표 패드 열기');
+  btn.setAttribute('aria-label',cc?('캐릭터 좌표 열기 (커스텀 '+cc+'명)'):'캐릭터 좌표 열기');
   const lbl=btn.querySelector('.mb52025-coord-lbl');
   if(lbl)lbl.textContent=cc?'좌표*':'좌표';
  }
@@ -2059,9 +2016,10 @@ window.rdSyncCoordBadges=syncCoordBadges;
 window.rdOpenCoordPadModal=(anchorEl)=>{
  const el=$('mb338-coord-sec');
  if(!el){window.rdToast?.('좌표 패드를 불러오지 못했어요','error');return;}
- const dlg=mb313Dialog('캐릭터 2D 좌표 패드',anchorEl||document.body);
+ const dlg=mb313Dialog('캐릭터 좌표',anchorEl||document.body);
  if(!dlg)return;
  dlg.d.classList.add('mb52025-coord-dlg');
+ const cb=dlg.d.querySelector('.mb313-close');if(cb){cb.textContent='✕';cb.setAttribute('aria-label','닫기');}
  const prevOpen=el.open;
  el.open=true;
  el.classList.add('mb52025-coord-mounted');
@@ -7176,8 +7134,8 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        cChip=button('',()=>window.rdOpenCoordPadModal?.(cChip));
        cChip.id='mb52028-main-coord-chip';
        cChip.className='mb52028-main-coord-chip';
-       cChip.title='캐릭터 2D 좌표 패드';
-       cChip.setAttribute('aria-label','캐릭터 2D 좌표 패드 열기');
+       cChip.title='캐릭터 좌표';
+       cChip.setAttribute('aria-label','캐릭터 좌표 열기');
       }
       if(cChip.parentNode!==acts){
        if(chip.parentNode===acts)acts.insertBefore(cChip,chip);

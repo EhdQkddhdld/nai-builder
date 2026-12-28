@@ -5828,16 +5828,30 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    let timeout=false;
    const timer=setTimeout(()=>{timeout=true;abort.abort();},15000);
    try{
-    let res;
-    try{
+    const isOR=/openrouter\.ai/i.test(cfg.endpoint);
+    const doFetch=async(extra)=>{
      const headers={'Content-Type':'application/json'};
      if(cfg.key)headers.Authorization='Bearer '+cfg.key;
-     res=await fetch(cfg.endpoint,{method:'POST',headers,signal:abort.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
-      body:JSON.stringify({model:cfg.model,stream:false,messages:[
-       {role:'system',content:'Return only a JSON array of at most 8 short English illustration tags. Each element is either a tag string or an object {tag, slot, role}. Optional slot is 1–6 and optional role is source, target, or mutual. No explanations.'},
-       {role:'user',content:String(query).slice(0,500)}
-      ],temperature:0.2})});
+     const payload={model:cfg.model,stream:false,max_tokens:extra.max_tokens||1024,messages:[
+      {role:'system',content:'Return only a JSON array of at most 8 short English illustration tags. Each element is either a tag string or an object {tag, slot, role}. Optional slot is 1–6 and optional role is source, target, or mutual. No explanations.'},
+      {role:'user',content:String(query).slice(0,500)}
+     ],temperature:0.2};
+     if(extra.reasoning)payload.reasoning=extra.reasoning;
+     return fetch(cfg.endpoint,{method:'POST',headers,signal:abort.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',body:JSON.stringify(payload)});
+    };
+    let res;
+    try{
+     res=await doFetch(isOR?{max_tokens:1024,reasoning:{enabled:false}}:{max_tokens:1024});
+     if(isOR&&res.status===400){
+      const t=await res.text().catch(()=>'');
+      if(/reasoning|mandatory|effort|unsupported/i.test(t)){
+       res=await doFetch({max_tokens:2048,reasoning:{effort:'low'}});
+      }else{
+       throw new Error('AI 서버 응답 오류 (400)');
+      }
+     }
     }catch(e){
+     if(e&&/^AI 서버/.test(e.message))throw e;
      if(timeout)throw new Error('AI 응답 시간 초과 (15초)');
      if(signal?.aborted)throw new Error('요청 취소');
      throw new Error(cfg.loop?'로컬 서버 실행·CORS·HTTPS의 로컬 HTTP 접근 권한을 확인해 주세요':'AI 서버 연결 또는 CORS 설정을 확인해 주세요');
@@ -5884,11 +5898,12 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
   }
   window.rdGetAiConnectionConfig=loadAiConfig;
   const AI_PRESETS=[
-   {id:'or-free',label:'OpenRouter · 자동 무료 (추천)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free',needsKey:true},
-   {id:'or-deepseek',label:'OpenRouter · DeepSeek V4.1 (초저가·고품질)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
+   {id:'or-deepseek',label:'OpenRouter · DeepSeek V4.1 (추천)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
+   {id:'or-gemma31',label:'OpenRouter · Gemma 4 31B 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemma-4-31b-it:free',needsKey:true},
    {id:'or-gemma',label:'OpenRouter · Gemma 4 26B 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemma-4-26b-a4b-it:free',needsKey:true},
-   {id:'or-glm',label:'OpenRouter · GLM 5.3 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'z-ai/glm-5.3:free',needsKey:true},
    {id:'or-nemotron',label:'OpenRouter · Nemotron 3.5 Super 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'nvidia/nemotron-3.5-super-vl:free',needsKey:true},
+   {id:'or-glm',label:'OpenRouter · GLM 5.3 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'z-ai/glm-5.3:free',needsKey:true},
+   {id:'or-free',label:'OpenRouter · 자동 무료 (free)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free',needsKey:true},
    {id:'ollama',label:'로컬 Ollama (PC · 무료)',endpoint:'http://127.0.0.1:11434/v1/chat/completions',model:'gemma4:e4b',needsKey:false},
    {id:'custom',label:'직접 입력 (고급)',endpoint:'',model:'',needsKey:false}
   ];
@@ -5899,6 +5914,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     const ui=dlgFn('AI 번역 · 검색 연결',anchorEl||document.body);
     if(ui){
      ui.d.classList.add('mb560-ai-dlg');
+     const cb=ui.d.querySelector('.mb313-close');if(cb){cb.textContent='✕';cb.setAttribute('aria-label','닫기');}
      const wasOpen=aiSet.open;
      ui.take(aiSet);
      aiSet.open=true;
