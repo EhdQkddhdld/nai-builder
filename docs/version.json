@@ -1,18 +1,18 @@
 {
-  "web": "5.21.33",
+  "web": "5.21.34",
   "web_file": "docs/index.html",
   "web_updated": "2026-12-28",
   "apk": "1.5.8",
   "apk_version_code": 15,
   "app_url": "https://ehdqkddhdld.github.io/nai-builder/",
-  "note": "v5.21.33 / APK 1.5.8 — V5 하이브리드 자연어 번역기 (OpenRouter · 로컬 AI 연동 + 원클릭 프리셋 + 오프라인 태그 조립)",
-  "web_notes": "v5.21.33 / APK 1.5.8 — V5 하이브리드 자연어 번역기 (OpenRouter · 로컬 AI 연동 + 원클릭 프리셋 + 오프라인 태그 조립)",
-  "web_version": "5.21.33",
-  "version": "5.21.33",
-  "notes": "v5.21.33 / APK 1.5.8 — V5 하이브리드 자연어 번역기 (OpenRouter · 로컬 AI 연동 + 원클릭 프리셋 + 오프라인 태그 조립)",
+  "note": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정",
+  "web_notes": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정",
+  "web_version": "5.21.34",
+  "version": "5.21.34",
+  "notes": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정",
   "apk_version": "1.5.8",
-  "appVersion": "5.21.33",
-  "webVersion": "5.21.33",
-  "updatedAt": "2026-12-28T22:14:00+09:00",
-  "webNotes": "v5.21.33 / APK 1.5.8 — V5 하이브리드 자연어 번역기 (OpenRouter · 로컬 AI 연동 + 원클릭 프리셋 + 오프라인 태그 조립)"
+  "appVersion": "5.21.34",
+  "webVersion": "5.21.34",
+  "updatedAt": "2026-12-28T22:40:00+09:00",
+  "webNotes": "v5.21.34 / APK 1.5.8 — AI 번역·검색 설정 UI 네이티브 리디자인 + OpenRouter 오류·빈 응답 수정"
 }
