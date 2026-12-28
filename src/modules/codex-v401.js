@@ -8220,7 +8220,9 @@ const customGroups=readTabCustomGroups(tabId);
      const base=slot===first?original:null;
      const cell=useCoords?(pt?{x:pt.x,y:pt.y}:base?.cell||null):null;
      const joined=base?.text?merge(base.text,...getSlotCombinedTags(slot)):buildFemaleCharText(slot);
-     const text=actorSlots.length<2?stripSlotRoles(joined):joined;
+     let text=actorSlots.length<2?stripSlotRoles(joined):joined;
+     const charProse=window.MB_PROSE_V5?.getCharClauseForSlot?.({slotIdx:idx,total:actorSlots.length,isFemale:true,isMale:false,text})||'';
+     if(charProse&&text&&!text.includes(charProse))text+=', '+charProse;
      const hasMaleParts=/\b(?:futanari|penis|shemale|hermaphrodite)\b/i.test(text);
      const slotUc=Array.isArray(slot.ucTags)&&slot.ucTags.length?serializeWeightedTags(slot.ucTags):'';
      const uc=merge(base?.uc,'muscular male, beard, stubble, facial hair, bara',!hasMaleParts&&'penis',slotUc,bleedGuard);
@@ -8233,8 +8235,10 @@ const customGroups=readTabCustomGroups(tabId);
      const rawJoined=origMale?.text?merge(origMale.text,extra):extra;
      const fallbackSeed=actorSlots.length>=2?(isMale?'boy':(pKind==='female'?'girl':'character')):'';
      const joined=rawJoined||fallbackSeed;
-     const text=actorSlots.length<2?stripSlotRoles(joined):joined;
+     let text=actorSlots.length<2?stripSlotRoles(joined):joined;
      if(!text)continue;
+     const charProse=window.MB_PROSE_V5?.getCharClauseForSlot?.({slotIdx:idx,total:actorSlots.length,isFemale:pKind==='female',isMale,text})||'';
+     if(charProse&&!text.includes(charProse))text+=', '+charProse;
      const cell=useCoords?(pt?{x:pt.x,y:pt.y}:origMale?.cell||null):null;
      const slotUc=Array.isArray(slot.ucTags)&&slot.ucTags.length?serializeWeightedTags(slot.ucTags):'';
      const uc=isMale?merge(origMale?.uc,'feminine face, lipstick, eyelashes, skirt, dress',slotUc,bleedGuard):merge(origMale?.uc,slotUc,bleedGuard);
@@ -9544,7 +9548,7 @@ const customGroups=readTabCustomGroups(tabId);
   clearTabTags,
   saveTabTagsAsChip,
   renderUnifiedTabSearch,
-  searchCodexSmart,getRelatedTagsFor,mountGlobalSearch,
+  loadCodex,searchCodexSmart,getRelatedTagsFor,mountGlobalSearch,
   getCastSlots:()=>castSlots,
   getActiveCastIdx:()=>activeCastIdx,
   getCastDetailCount:idx=>{

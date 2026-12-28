@@ -6929,11 +6929,14 @@ dialog.mb52129-inter-dlg .mb313-picker-body,dialog.mb52129-prose-dlg .mb313-pick
 .mb52129-inter-ok:disabled{opacity:.45;cursor:not-allowed;}
 .mb52129-prose-top{display:flex;flex-wrap:wrap;gap:6px;}
 .mb52129-prose-toggle,.mb52129-prose-chip{min-height:44px;padding:6px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:#171A2A;color:#E2E8F0;font-size:13px;font-weight:700;cursor:pointer;}
-.mb52129-prose-toggle.is-on{border-color:rgba(52,211,153,.88);background:rgba(16,185,129,.26);color:#ECFDF5;}
+.mb52129-prose-toggle.is-on,.mb52129-prose-chip.is-on{border-color:rgba(52,211,153,.88);background:rgba(16,185,129,.26);color:#ECFDF5;}
 .mb52129-prose-chip.is-ghost{background:rgba(255,255,255,.04);color:#CBD5E1;}
+.mb52129-prose-chip[hidden],.mb52129-prose-sum[hidden]{display:none!important;}
 .mb52129-prose-sec,.mb52129-prose-out{display:flex;flex-direction:column;gap:6px;}
 .mb52129-prose-lbl-h{font-size:13px;font-weight:700;color:#A5B4FC;}
-.mb52129-prose-ta,.mb52129-prose-en{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#0E101A;color:#F8FAFC;font-size:13.5px;line-height:1.45;resize:vertical;font-family:inherit;}
+.mb52129-prose-ta,.mb52129-prose-en,.mb52129-prose-filter{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#0E101A;color:#F8FAFC;font-size:13.5px;line-height:1.45;font-family:inherit;}
+.mb52129-prose-ta,.mb52129-prose-en{resize:vertical;}
+.mb52129-prose-filter{min-height:44px;}
 .mb52129-prose-en{border-color:rgba(110,123,242,.45);background:#121526;}
 .mb52129-prose-out-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
 .mb52129-prose-out-acts{display:flex;flex-wrap:wrap;gap:6px;}
@@ -6949,4 +6952,5 @@ dialog.mb52129-inter-dlg .mb313-picker-body,dialog.mb52129-prose-dlg .mb313-pick
 .mb52129-prose-grid{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px;}
 .mb52129-prose-item{min-height:44px;padding:6px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#171A2A;color:#CBD5E1;font-size:13px;font-weight:600;cursor:pointer;}
 .mb52129-prose-item.active{border-color:rgba(123,136,255,.9);background:rgba(110,123,242,.32);color:#FFFFFF;}
+.mb52129-prose-item.is-more{border-style:dashed;border-color:rgba(165,180,252,.45);background:rgba(110,123,242,.1);color:#C7D2FE;}
 </style>
