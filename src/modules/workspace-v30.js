@@ -7188,9 +7188,8 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        pChip=button('',()=>window.rdOpenV5ProseModal?.(pChip));
        pChip.id='mb52129-main-prose-chip';
        pChip.className='mb52028-main-coord-chip mb52129-main-prose-chip';
-       pChip.title='V5 자연어 생성기';
-       pChip.setAttribute('aria-label','V5 자연어 생성기 열기');
-       pChip.append(node('span',null,'mb52129-prose-lbl','자연어'));
+       pChip.title='V5 자연어 번역';
+       pChip.setAttribute('aria-label','V5 자연어 번역 열기');
       }
       if(pChip.parentNode!==acts){
        if(cChip.parentNode===acts)acts.insertBefore(pChip,cChip);

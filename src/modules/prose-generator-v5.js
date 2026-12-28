@@ -313,16 +313,35 @@
  }
 
  function synthesizeCurrent(){
-  const manualSet=getSelectedSet();
+  const liveSet=detectFromLiveState();
   const parsed=parseKoreanText(store.koInput);
-  const merged=new Set(manualSet);
-  for(const id of parsed.picked)merged.add(id);
-  if(!merged.size&&!parsed.extraEn.length){
-   const liveSet=detectFromLiveState();
-   for(const id of liveSet)merged.add(id);
+  // Mode A: Always start with current Studio live tags, then layer Korean free-text on top
+  // (single-select slots explicitly typed in Korean override live tags for that slot)
+  const singleSlotMap=new Map();
+  for(const g of SLOT_DEFS){
+   if(!g.multi){
+    for(const it of g.items)singleSlotMap.set(it.id,g.id);
+   }
   }
-  const built=buildSentenceFromIds(merged,{density:store.density,extraEn:parsed.extraEn});
-  return {...built,unmatched:parsed.unmatched,activeIds:merged,extraTags:parsed.extraTags};
+  const koOverrideSlots=new Set();
+  for(const id of parsed.picked){
+   const s=singleSlotMap.get(id);
+   if(s)koOverrideSlots.add(s);
+  }
+  const merged=new Set();
+  for(const id of liveSet){
+   const s=singleSlotMap.get(id);
+   if(!s||!koOverrideSlots.has(s))merged.add(id);
+  }
+  for(const id of parsed.picked)merged.add(id);
+  const built=buildSentenceFromIds(merged,{density:store.density||'rich',extraEn:parsed.extraEn});
+  const liveItems=[];
+  for(const g of SLOT_DEFS){
+   for(const it of g.items){
+    if(liveSet.has(it.id))liveItems.push(it.ko);
+   }
+  }
+  return {...built,unmatched:parsed.unmatched,activeIds:merged,liveIds:liveSet,liveItems,extraTags:parsed.extraTags};
  }
 
  function getActiveClause(){
@@ -332,15 +351,42 @@
   return synthesizeCurrent().en||'';
  }
 
+ function mkProseIconSvg(sz){
+  const ns='http://www.w3.org/2000/svg';
+  const s=document.createElementNS(ns,'svg');
+  s.setAttribute('viewBox','0 0 24 24');
+  s.setAttribute('width',String(sz||16));
+  s.setAttribute('height',String(sz||16));
+  s.setAttribute('fill','none');
+  s.setAttribute('stroke','currentColor');
+  s.setAttribute('stroke-width','1.9');
+  s.setAttribute('stroke-linecap','round');
+  s.setAttribute('stroke-linejoin','round');
+  s.setAttribute('aria-hidden','true');
+  s.setAttribute('class','mb52129-prose-svg');
+  const p1=document.createElementNS(ns,'path');
+  p1.setAttribute('d','M4 6h9M8.5 4v2M6 6c.4 3.2 2.4 5.8 5.2 7.2M10.8 6c-.7 2.8-2.6 5.2-5.4 6.6');
+  const p2=document.createElementNS(ns,'path');
+  p2.setAttribute('d','M13.5 19l3.2-8.5L20 19M14.7 16.3h4.1');
+  s.append(p1,p2);
+  return s;
+ }
+
  function syncBadge(){
   const btn=document.getElementById('mb52129-main-prose-chip');
   if(!btn)return;
   const active=Boolean(store.enabled&&getActiveClause());
   btn.classList.toggle('is-active',active);
   btn.setAttribute('aria-pressed',String(active));
-  const lbl=btn.querySelector('.mb52129-prose-lbl');
-  if(lbl)lbl.textContent=active?'자연어*':'자연어';
-  btn.setAttribute('aria-label',active?'V5 자연어 생성기 열기 (적용 중)':'V5 자연어 생성기 열기');
+  if(!btn.querySelector('.mb52129-prose-svg')){
+   const dot=document.createElement('span');
+   dot.className='mb52129-prose-dot';
+   dot.setAttribute('aria-hidden','true');
+   btn.replaceChildren(mkProseIconSvg(16),dot);
+  }
+  const tip=active?'V5 자연어 번역 (메인 반영 중)':'V5 자연어 번역 열기';
+  btn.title=tip;
+  btn.setAttribute('aria-label',tip);
  }
 
  function mkEl(tag,cls,txt){
@@ -359,38 +405,21 @@
  function openModal(anchorEl){
   const dlgFn=typeof mb313Dialog==='function'?mb313Dialog:window.mb313Dialog;
   if(typeof dlgFn!=='function'){
-   window.rdToast?.('자연어 생성기를 불러오지 못했어요','warn');
+   window.rdToast?.('자연어 번역을 불러오지 못했어요','warn');
    return;
   }
-  const ui=dlgFn('V5 자연어 생성기',anchorEl||document.body);
+  const ui=dlgFn('V5 자연어 번역',anchorEl||document.body);
   if(!ui)return;
   ui.d.classList.add('mb52129-prose-dlg');
 
-  // Top mode bar: Auto-inject toggle + Density toggle + Sync from live tags
+  // Top bar: Main reflect ON/OFF toggle + Reset
   const topBar=mkEl('div','mb52129-prose-top');
   const enBtn=mkBtn('', 'mb52129-prose-toggle', ()=>{
    store.enabled=!store.enabled;
    saveStore();
    syncAll();
    window.generate?.();
-   window.rdToast?.(store.enabled?'메인 프롬프트에 V5 자연어를 자동 보강해요':'V5 자연어 자동 보강을 껐어요','ok');
-  });
-  const denBtn=mkBtn('', 'mb52129-prose-chip', ()=>{
-   store.density=store.density==='rich'?'concise':'rich';
-   store.customText='';
-   saveStore();
-   syncAll();
-   if(store.enabled)window.generate?.();
-  });
-  const syncLiveBtn=mkBtn('현재 태그 자동 불러오기','mb52129-prose-chip',()=>{
-   const live=detectFromLiveState();
-   store.selected={};
-   for(const id of live)store.selected[id]=true;
-   store.customText='';
-   saveStore();
-   syncAll();
-   if(store.enabled)window.generate?.();
-   window.rdToast?.(live.size?('현재 선택에서 '+live.size+'개 요소를 불러왔어요'):'감지된 체위·조명 태그가 없어 빈 상태예요','ok');
+   window.rdToast?.(store.enabled?'메인 프롬프트에 영문 자연어를 자동 반영해요':'메인 반영을 껐어요','ok');
   });
   const resetBtn=mkBtn('초기화','mb52129-prose-chip is-ghost',()=>{
    store.selected={};store.koInput='';store.customText='';
@@ -399,14 +428,20 @@
    syncAll();
    if(store.enabled)window.generate?.();
   });
-  topBar.append(enBtn,denBtn,syncLiveBtn,resetBtn);
+  topBar.append(enBtn,resetBtn);
 
-  // Section 1: Offline Korean Free-Text Input
+  // Always-on Studio Live Tag Summary Bar (Mode A)
+  const liveBar=mkEl('div','mb52129-prose-live');
+  const liveHead=mkEl('span','mb52129-prose-live-h','현재 스튜디오 태그 자동 합산');
+  const livePills=mkEl('div','mb52129-prose-live-pills');
+  liveBar.append(liveHead,livePills);
+
+  // Section 1: Korean Input
   const koSec=mkEl('div','mb52129-prose-sec');
-  koSec.append(mkEl('label','mb52129-prose-lbl-h','한국어 직접 입력 (100% 오프라인 · 무검열)'));
+  koSec.append(mkEl('label','mb52129-prose-lbl-h','한글 상황·추가 묘사 입력 (오프라인 · 무검열)'));
   const koArea=mkEl('textarea','mb52129-prose-ta');
-  koArea.rows=2;
-  koArea.placeholder='예: 침대 위에서 뒤돌아보며 시트 꽉 잡은 후배위, 눈물 살짝, 창밖 노을 역광';
+  koArea.rows=3;
+  koArea.placeholder='비워두면 현재 태그만으로 자동 번역돼요. 추가 상황(예: 창밖 노을 역광, 시트 꽉 잡음)을 적으면 함께 합산돼요.';
   koArea.value=store.koInput||'';
   const unmBox=mkEl('div','mb52129-prose-unmatched');
   koArea.addEventListener('input',()=>{
@@ -418,43 +453,12 @@
   });
   koSec.append(koArea,unmBox);
 
-  // Section 2: Output English Preview + Korean Summary + Direct Edit
+  // Section 2: English Translation Output (Direct Edit supported)
   const outSec=mkEl('div','mb52129-prose-out');
-  const outHead=mkEl('div','mb52129-prose-out-head');
-  outHead.append(mkEl('span','mb52129-prose-lbl-h','생성된 V5 영문 자연어'));
-  const outActs=mkEl('div','mb52129-prose-out-acts');
-  const copyBtn=mkBtn('자연어 복사','mb52129-prose-act',async()=>{
-   const txt=enArea.value.trim();
-   if(!txt){window.rdToast?.('복사할 자연어 문장이 아직 없어요','warn');return;}
-   try{
-    if(window.AndroidBridge?.copyText)window.AndroidBridge.copyText(txt);
-    else if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(txt);
-    window.rdToast?.('V5 자연어 문장을 복사했어요','ok');
-   }catch(_){window.rdToast?.('복사에 실패했어요','warn');}
-  });
-  const addTagsBtn=mkBtn('추천 태그도 담기','mb52129-prose-act',()=>{
-   const res=synthesizeCurrent();
-   const api=window.rdMb401Codex;
-   if(!res.tags.length||!api?.toggleTabTag){window.rdToast?.('담을 추천 태그가 없어요','warn');return;}
-   let added=0;
-   for(const t of res.tags){
-    const dst=api.resolveCanonicalTabId?api.resolveCanonicalTabId('all',t):'action';
-    if(dst&&dst!=='all'&&dst!=='uc'){
-     const cur=api.getTabTags?api.getTabTags(dst):[];
-     if(!cur.some(x=>String(x.tag||'').toLowerCase().replace(/_/g,' ')===t.toLowerCase())){
-      if(api.toggleTabTag(dst,t,1,false,true))added++;
-     }
-    }
-   }
-   if(added){api.saveTabTags?.();window.generate?.();window.rdToast?.('추천 태그 '+added+'개를 탭에 함께 담았어요','ok');}
-   else window.rdToast?.('이미 모든 추천 태그가 담겨 있어요','ok');
-  });
-  outActs.append(addTagsBtn,copyBtn);
-  outHead.append(outActs);
-
+  outSec.append(mkEl('span','mb52129-prose-lbl-h','V5 영문 자연어 번역 (직접 수정 가능)'));
   const enArea=mkEl('textarea','mb52129-prose-en');
-  enArea.rows=3;
-  enArea.placeholder='위 한국어 칸에 적거나 아래 칩을 고르면 영문 자연어가 자동 조립돼요.';
+  enArea.rows=4;
+  enArea.placeholder='현재 태그 또는 위 한글 입력이 영문 자연어로 자동 번역돼요.';
   enArea.addEventListener('input',()=>{
    store.customText=enArea.value;
    saveStore();
@@ -462,46 +466,30 @@
    if(store.enabled)window.generate?.();
   });
   const koSummary=mkEl('p','mb52129-prose-sum');
-  outSec.append(outHead,enArea,koSummary);
-
-  // Section 3: Interactive Slot Refiner Chips
-  const slotWrap=mkEl('div','mb52129-prose-slots');
-  const chipRefs=new Map();
-  for(const g of SLOT_DEFS){
-   const det=mkEl('details','mb52129-prose-grp');
-   if(g.id==='pose'||g.id==='hands'||g.id==='expr')det.open=true;
-   const sum=mkEl('summary','mb52129-prose-grp-h',g.label+(g.multi?' (복수)':' (택1)'));
-   const grid=mkEl('div','mb52129-prose-grid');
-   for(const it of g.items){
-    const cb=mkBtn(it.ko,'mb52129-prose-item',()=>{
-     const wasOn=Boolean(store.selected[it.id]);
-     if(!g.multi){
-      for(const sib of g.items)delete store.selected[sib.id];
-     }
-     if(!wasOn)store.selected[it.id]=true;
-     else delete store.selected[it.id];
-     store.customText='';
-     saveStore();
-     syncAll();
-     if(store.enabled)window.generate?.();
-    });
-    chipRefs.set(it.id,cb);
-    grid.append(cb);
-   }
-   det.append(sum,grid);
-   slotWrap.append(det);
-  }
+  outSec.append(enArea,koSummary);
 
   function syncAll(){
    const res=synthesizeCurrent();
-   enBtn.textContent=store.enabled?'메인 자동 보강: ON':'메인 자동 보강: OFF';
+   enBtn.textContent=store.enabled?'메인 반영: ON':'메인 반영: OFF';
    enBtn.classList.toggle('is-on',store.enabled);
    enBtn.setAttribute('aria-pressed',String(store.enabled));
-   denBtn.textContent=store.density==='rich'?'분량: 풍부 2문장':'분량: 간결 1문장';
+
+   livePills.replaceChildren();
+   if(res.liveItems&&res.liveItems.length){
+    for(const item of res.liveItems.slice(0,12)){
+     livePills.append(mkEl('span','mb52129-live-pill',item));
+    }
+    if(res.liveItems.length>12){
+     livePills.append(mkEl('span','mb52129-live-pill is-more','+'+(res.liveItems.length-12)));
+    }
+   }else{
+    livePills.append(mkEl('span','mb52129-live-empty','현재 감지된 체위·조명 태그 없음 · 한글 입력만으로 바로 번역돼요'));
+   }
+
    if(document.activeElement!==enArea){
     enArea.value=store.customText?store.customText:res.en;
    }
-   koSummary.textContent=res.ko?('해석: '+res.ko):'한국어로 입력하거나 아래 슬롯 칩을 눌러보세요.';
+   koSummary.textContent=res.ko?('합산 요소: '+res.ko):'스튜디오에서 태그를 담거나 위 한글칸에 상황을 적어보세요.';
    unmBox.replaceChildren();
    if(res.unmatched.length){
     unmBox.hidden=false;
@@ -512,15 +500,10 @@
    }else{
     unmBox.hidden=true;
    }
-   for(const [id,el] of chipRefs){
-    const on=res.activeIds.has(id);
-    el.classList.toggle('active',on);
-    el.setAttribute('aria-pressed',String(on));
-   }
    syncBadge();
   }
 
-  ui.content.append(topBar,koSec,outSec,slotWrap);
+  ui.content.append(topBar,liveBar,koSec,outSec);
   syncAll();
   ui.show();
  }
