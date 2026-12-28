@@ -1,18 +1,18 @@
 {
-  "web": "5.21.36",
+  "web": "5.21.37",
   "web_file": "docs/index.html",
   "web_updated": "2026-12-29",
   "apk": "1.5.8",
   "apk_version_code": 15,
   "app_url": "https://ehdqkddhdld.github.io/nai-builder/",
-  "note": "v5.21.36 / APK 1.5.8 — NovelAI·OpenRouter 통합 상태칩, 유료 모델 12탭 피커, 상호작용 실시간 동기화, 히스토리 자연어 번역 동기화, Android 설정 디자인 통일",
-  "web_notes": "v5.21.36 / APK 1.5.8 — NovelAI·OpenRouter 통합 상태칩, 유료 모델 12탭 피커, 상호작용 실시간 동기화, 히스토리 자연어 번역 동기화, Android 설정 디자인 통일",
-  "web_version": "5.21.36",
-  "version": "5.21.36",
-  "notes": "v5.21.36 / APK 1.5.8 — NovelAI·OpenRouter 통합 상태칩, 유료 모델 12탭 피커, 상호작용 실시간 동기화, 히스토리 자연어 번역 동기화, Android 설정 디자인 통일",
+  "note": "v5.21.37 / APK 1.5.8 — OpenRouter DeepSeek 전용 모델 피커($10 기준 6종) · 남은/사용 크레딧 실시간 조회 · 자연어 히스토리/역번역 복원·복사 Android 폴백·키 미입력 차단 핫픽스",
+  "web_notes": "v5.21.37 / APK 1.5.8 — OpenRouter DeepSeek 전용 모델 피커($10 기준 6종) · 남은/사용 크레딧 실시간 조회 · 자연어 히스토리/역번역 복원·복사 Android 폴백·키 미입력 차단 핫픽스",
+  "web_version": "5.21.37",
+  "version": "5.21.37",
+  "notes": "v5.21.37 / APK 1.5.8 — OpenRouter DeepSeek 전용 모델 피커($10 기준 6종) · 남은/사용 크레딧 실시간 조회 · 자연어 히스토리/역번역 복원·복사 Android 폴백·키 미입력 차단 핫픽스",
   "apk_version": "1.5.8",
-  "appVersion": "5.21.36",
-  "webVersion": "5.21.36",
-  "updatedAt": "2026-12-29T00:45:00+09:00",
-  "webNotes": "v5.21.36 / APK 1.5.8 — NovelAI·OpenRouter 통합 상태칩, 유료 모델 12탭 피커, 상호작용 실시간 동기화, 히스토리 자연어 번역 동기화, Android 설정 디자인 통일"
+  "appVersion": "5.21.37",
+  "webVersion": "5.21.37",
+  "updatedAt": "2026-12-29T06:00:00+09:00",
+  "webNotes": "v5.21.37 / APK 1.5.8 — OpenRouter DeepSeek 전용 모델 피커($10 기준 6종) · 남은/사용 크레딧 실시간 조회 · 자연어 히스토리/역번역 복원·복사 Android 폴백·키 미입력 차단 핫픽스"
 }

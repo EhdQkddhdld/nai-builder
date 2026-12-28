@@ -1,5 +1,5 @@
-/* NAI Builder V5 Natural-Language Studio (Integrated Auto-Synthesis + Offline Korean-to-Prose Parser + Slot Refiner)
- * 100% offline, zero external requests, zero innerHTML, zero Math.random, zero core generate() mutation.
+/* NAI Builder V5 Natural-Language Studio (OpenRouter DeepSeek Translation + Live Tag Synthesis)
+ * Zero innerHTML, zero Math.random, zero core generate() mutation.
  */
 (function initMbProseV5(root){
  'use strict';
@@ -117,22 +117,23 @@
  const KO_STOPWORDS=new Set(['그녀','여자','남자','캐릭터','서로','조금','살짝','약간','아주','매우','너무','정말','진짜','완전','느낌','분위기','장면','구도','상태','모습','하는','있는','되는','하고','하며','채로','위로','위에서','아래로','속에서','처럼','같이','있게','해줘','그려줘','보이게','그리고','또는']);
  const KO_PARTICLE_RE=/(?:에서|으로|로써|까지|부터|처럼|같이|하면서|하며|하고|이고|에는|에도|에게|한테|을|를|은|는|이|가|의|에|와|과|도|로|채)$/;
 
- function loadStore(){
-  try{
-   const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
-   return {
-    enabled:raw?.enabled===true,
-    density:raw?.density==='rich'?'rich':'concise',
-    tone:raw?.tone==='detailed'?'detailed':'natural',
-    sourceKind:['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:'',
-    koInput:typeof raw?.koInput==='string'?raw.koInput:'',
-    customText:typeof raw?.customText==='string'?raw.customText:'',koBackText:'',
-    selected:raw?.selected&&typeof raw.selected==='object'?raw.selected:{}
-   };
-  }catch(_){
-   return {enabled:false,density:'concise',tone:'natural',sourceKind:'',koInput:'',customText:'',selected:{}};
+  function loadStore(){
+   try{
+    const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
+    return {
+     enabled:raw?.enabled===true,
+     density:raw?.density==='rich'?'rich':'concise',
+     tone:raw?.tone==='detailed'?'detailed':'natural',
+     sourceKind:['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:'',
+     koInput:typeof raw?.koInput==='string'?raw.koInput:'',
+     customText:typeof raw?.customText==='string'?raw.customText:'',
+     koBackText:typeof raw?.koBackText==='string'?raw.koBackText:'',
+     selected:raw?.selected&&typeof raw.selected==='object'?raw.selected:{}
+    };
+   }catch(_){
+    return {enabled:false,density:'concise',tone:'natural',sourceKind:'',koInput:'',customText:'',koBackText:'',selected:{}};
+   }
   }
- }
  let store=loadStore();
  function saveStore(){
   try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(_){}
@@ -423,12 +424,14 @@
  function shortModelName(model){
   const m=String(model||'').trim();
   if(!m)return '';
-  if(/deepseek-v4\.1/i.test(m))return 'DeepSeek V4.1';
-  if(/gemma-4-31b/i.test(m))return 'Gemma 4 31B';
-  if(/gemma-4-26b/i.test(m))return 'Gemma 4 26B';
-  if(/nemotron-3\.5-super/i.test(m))return 'Nemotron 3.5';
-  if(/glm-5\.3/i.test(m))return 'GLM 5.3';
-  if(m==='openrouter/free')return '자동 무료';
+  if(/deepseek-v4\.1-flash-1214/i.test(m))return 'DeepSeek V4.1';
+  if(/deepseek-v4\.1-flash/i.test(m))return 'DeepSeek V4.1';
+  if(/deepseek-v4-flash/i.test(m))return 'DeepSeek V4';
+  if(/deepseek-v3\.2/i.test(m))return 'DeepSeek V3.2';
+  if(/deepseek-v4-pro-0813/i.test(m))return 'DeepSeek Pro·0813';
+  if(/deepseek-v4-pro/i.test(m))return 'DeepSeek Pro';
+  if(/deepseek-r1/i.test(m))return 'DeepSeek R1';
+  if(/deepseek-chat/i.test(m))return 'DeepSeek V3';
   const tail=m.includes('/')?m.split('/').pop():m;
   return tail.length>16?tail.slice(0,15)+'…':tail;
  }
@@ -531,30 +534,30 @@
      detail=res.ok?'':await readErrDetail(res);
     }
    }
-   if(!res.ok){
-    if(res.status===401||res.status===403)throw new Error('API 키 인증 실패 ('+res.status+'). 설정에서 키를 확인해 주세요.');
-    if(res.status===402)throw new Error('OpenRouter 크레딧 잔액이 부족해요 (402). 무료 모델로 바꾸거나 크레딧을 확인해 주세요.');
-    if(res.status===429)throw new Error('무료 한도 초과 또는 요청이 몰렸어요 (429). 잠시 후 다시 시도하거나 다른 모델을 골라보세요.');
-    throw new Error('AI 서버 오류 ('+res.status+')'+(detail?': '+detail:''));
-   }
-   let data=await res.json();
-   let choice=data?.choices?.[0];
-   let rawContent=choice?.message?.content;
-   if((typeof rawContent!=='string'||!rawContent.trim())&&isOR&&Boolean(choice?.message?.reasoning||choice?.message?.reasoning_content)){
-    const retryRes=await postOnce({max_tokens:4096,reasoning:{effort:'low'}});
-    if(retryRes.ok){
-     data=await retryRes.json();
-     choice=data?.choices?.[0];
-     rawContent=choice?.message?.content;
+    if(!res.ok){
+     if(res.status===401||res.status===403)throw new Error('API 키 인증 실패 ('+res.status+'). 설정에서 OpenRouter 키를 확인해 주세요.');
+     if(res.status===402)throw new Error('OpenRouter 크레딧 잔액이 부족해요 (402). OpenRouter에서 크레딧을 충전하거나 잔액을 확인해 주세요.');
+     if(res.status===429)throw new Error('요청 한도를 초과했거나 트래픽이 몰렸어요 (429). 잠시 후 다시 시도하거나 다른 DeepSeek 모델로 바꿔보세요.');
+     throw new Error('AI 서버 오류 ('+res.status+')'+(detail?': '+detail:''));
     }
-   }
-   if(typeof rawContent!=='string'||!rawContent.trim()){
-    const reason=choice?.finish_reason||choice?.native_finish_reason||'';
-    const hasReasoning=Boolean(choice?.message?.reasoning||choice?.message?.reasoning_content);
-    if(reason==='content_filter')throw new Error('선택한 모델의 안전 필터에 걸렸어요. DeepSeek 등 검열이 느슨한 모델로 바꿔보세요.');
-    if(hasReasoning)throw new Error('추론 모델이 생각만 하고 본문을 비웠어요. Gemma 4 31B 또는 DeepSeek 모델을 선택해 보세요.');
-    throw new Error('AI가 빈 응답을 보냈어요'+(reason?' ('+reason+')':'')+'. 다른 모델로 시도해 보세요.');
-   }
+    let data=await res.json();
+    let choice=data?.choices?.[0];
+    let rawContent=choice?.message?.content;
+    if((typeof rawContent!=='string'||!rawContent.trim())&&isOR&&Boolean(choice?.message?.reasoning||choice?.message?.reasoning_content)){
+     const retryRes=await postOnce({max_tokens:4096,reasoning:{effort:'low'}});
+     if(retryRes.ok){
+      data=await retryRes.json();
+      choice=data?.choices?.[0];
+      rawContent=choice?.message?.content;
+     }
+    }
+    if(typeof rawContent!=='string'||!rawContent.trim()){
+     const reason=choice?.finish_reason||choice?.native_finish_reason||'';
+     const hasReasoning=Boolean(choice?.message?.reasoning||choice?.message?.reasoning_content);
+     if(reason==='content_filter')throw new Error('선택한 모델의 안전 필터에 걸렸어요. 다른 DeepSeek 모델로 바꿔보세요.');
+     if(hasReasoning)throw new Error('추론 모델이 생각만 하고 본문을 비웠어요. DeepSeek V4.1 Flash 모델을 선택해 보세요.');
+     throw new Error('AI가 빈 응답을 보냈어요'+(reason?' ('+reason+')':'')+'. 다른 모델로 시도해 보세요.');
+    }
    const cleaned=rawContent
     .replace(/<think>[\s\S]*?<\/think>/gi,'')
     .replace(/^```(?:text|english|markdown|json)?\s*|\s*```$/gi,'')
@@ -620,6 +623,16 @@
   topRight.append(aiConnBtn,resetBtn);
   topBar.append(enBtn,topRight);
 
+  // Compact OpenRouter credit strip (shown when OpenRouter key is connected & credits fetched)
+  const creditBar=mkBtn('','mb52129-prose-credit',()=>{
+   window.rdRefreshOpenRouterCredits?.(true);
+  });
+  creditBar.hidden=true;
+  creditBar.title='탭하여 OpenRouter 크레딧 잔액 새로고침';
+  const creditTxt=mkEl('span','mb52129-prose-credit-txt','');
+  const creditRef=mkEl('span','mb52129-prose-credit-ref','↻');
+  creditBar.append(creditTxt,creditRef);
+
   // Input card
   const koSec=mkEl('div','mb52129-prose-sec');
   const koHead=mkEl('div','mb52129-prose-sec-head');
@@ -672,6 +685,7 @@
     aiStatusKind='ok';
     aiStatusMsg='번역 완료 · 메인 프롬프트에 반영됐어요';
     window.generate?.();
+    if(/openrouter\.ai/i.test(cfg.endpoint))window.rdRefreshOpenRouterCredits?.(true);
    }catch(e){
     aiStatusKind='warn';
     aiStatusMsg=e?.message||'번역에 실패했어요';
@@ -693,11 +707,23 @@
   outTitleWrap.append(mkEl('span','mb52129-prose-lbl-h','영문 결과'));
   const tokBadge=mkEl('span','mb52129-prose-src-badge','~0 tok');
   outTitleWrap.append(tokBadge);
-  const copyBtn=mkBtn('복사','mb52129-prose-mini',()=>{
+  const copyBtn=mkBtn('복사','mb52129-prose-mini',async()=>{
    const v=String(enArea.value||'').trim();
    if(!v){window.rdToast?.('복사할 문장이 없어요','warn');return;}
-   if(navigator.clipboard?.writeText){
-    navigator.clipboard.writeText(v).then(()=>window.rdToast?.('영문 문장을 복사했어요','ok'),()=>{});
+   try{
+    if(window.AndroidBridge?.copyText){
+     window.AndroidBridge.copyText(v);
+     window.rdToast?.('영문 문장을 복사했어요','ok');
+     return;
+    }
+    if(navigator.clipboard?.writeText){
+     await navigator.clipboard.writeText(v);
+     window.rdToast?.('영문 문장을 복사했어요','ok');
+     return;
+    }
+    window.rdToast?.('복사를 지원하지 않는 환경이에요','warn');
+   }catch(_){
+    window.rdToast?.('복사에 실패했어요','warn');
    }
   });
   outHead.append(outTitleWrap,copyBtn);
@@ -731,6 +757,33 @@
    tokBadge.textContent='~'+estTokens(val)+' tok';
   }
 
+  function syncCredits(){
+   const cfg=getAiCfg();
+   const isOr=Boolean(cfg&&/openrouter\.ai/i.test(cfg.endpoint)&&cfg.key);
+   const st=isOr?window.rdGetOpenRouterCredits?.():null;
+   if(!isOr||!st){creditBar.hidden=true;delete creditBar.dataset.low;return;}
+   const ci=st.info,fmt=st.fmtUsd||(v=>'$'+Number(v).toFixed(2));
+   if(ci){
+    creditBar.hidden=false;
+    if(ci.scope==='account'){
+     creditTxt.textContent='남은 크레딧 '+fmt(ci.remaining)+' · 사용 '+fmt(ci.used);
+    }else if(ci.scope==='key_limit'){
+     creditTxt.textContent='키 잔여 '+fmt(ci.remaining)+(ci.used!==null?' · 사용 '+fmt(ci.used):'');
+    }else{
+     creditTxt.textContent='사용 크레딧 '+fmt(ci.used)+(ci.daily!==null?' · 오늘 '+fmt(ci.daily):'');
+    }
+    if(ci.remaining!==null&&ci.remaining<=0.5)creditBar.dataset.low='true';
+    else delete creditBar.dataset.low;
+   }else if(st.loading){
+    creditBar.hidden=false;
+    creditTxt.textContent='OpenRouter 크레딧 확인 중…';
+    delete creditBar.dataset.low;
+   }else{
+    creditBar.hidden=true;
+    delete creditBar.dataset.low;
+   }
+  }
+
   function syncAll(){
    const cfg=getAiCfg();
    enBtn.textContent=store.enabled?'메인 반영 ON':'메인 반영 OFF';
@@ -753,6 +806,9 @@
     statusLine.textContent='';
    }
 
+   if(document.activeElement!==koArea){
+    koArea.value=store.koInput||'';
+   }
    if(document.activeElement!==enArea){
     enArea.value=store.customText||'';
    }
@@ -761,25 +817,35 @@
    koBackBox.classList.toggle('is-empty',!kb);
    syncTone();
    syncMeta();
+   syncCredits();
    syncBadge();
   }
 
   const onCfgChange=()=>syncAll();
+  const onHistorySync=()=>{koArea.value=store.koInput||'';syncAll();};
   window.addEventListener('mb-ai-config-changed',onCfgChange);
+  window.addEventListener('mb-ai-credits-changed',onCfgChange);
+  window.addEventListener('mb-prose-history-synced',onHistorySync);
   ui.d.addEventListener('close',()=>{
    aiAbort?.abort();
    window.removeEventListener('mb-ai-config-changed',onCfgChange);
+   window.removeEventListener('mb-ai-credits-changed',onCfgChange);
+   window.removeEventListener('mb-prose-history-synced',onHistorySync);
   },{once:true});
 
-  ui.content.append(topBar,koSec,outSec);
+  ui.content.append(topBar,creditBar,koSec,outSec);
   syncAll();
   ui.show();
+  const cfgNow=getAiCfg();
+  if(cfgNow&&/openrouter\.ai/i.test(cfgNow.endpoint)&&cfgNow.key){
+   window.rdRefreshOpenRouterCredits?.(false);
+  }
  }
 
  function getSnapshot(){
   return {
    enabled:Boolean(store.enabled),
-   koreanInput:String(store.koreanInput||''),
+   koInput:String(store.koInput||''),
    customText:String(store.customText||''),
    koBackText:String(store.koBackText||''),
    tone:store.tone==='detailed'?'detailed':'natural'
@@ -788,13 +854,13 @@
  function restoreSnapshot(snap){
   if(snap&&typeof snap==='object'){
    store.enabled=Boolean(snap.enabled);
-   store.koreanInput=String(snap.koreanInput||'');
+   store.koInput=String(snap.koInput??snap.koreanInput??'');
    store.customText=String(snap.customText||'');
    store.koBackText=String(snap.koBackText||'');
    store.tone=snap.tone==='detailed'?'detailed':'natural';
   }else{
    store.enabled=false;
-   store.koreanInput='';
+   store.koInput='';
    store.customText='';
    store.koBackText='';
    store.tone='natural';

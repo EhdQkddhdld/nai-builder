@@ -5816,6 +5816,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    if(u.username||u.password||u.search||u.hash||!(u.protocol==='https:'||loop&&u.protocol==='http:'))throw new Error('외부 서버에는 HTTPS 주소만 사용할 수 있어요');
    const key=typeof raw.key==='string'?raw.key.trim():'';
    if(key.length>2048||/[\r\n]/.test(key))throw new Error('키 형식을 확인해 주세요');
+   if(/openrouter\.ai$/i.test(u.hostname)&&!key)throw new Error('OpenRouter API 키를 입력해 주세요');
    return {endpoint:u.href,model:raw.model.trim(),key,loop};
   }
   function loadAiConfig(){
@@ -5898,13 +5899,88 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
   }
   window.rdGetAiConnectionConfig=loadAiConfig;
   const AI_PRESETS=[
-   {id:'or-deepseek',label:'DeepSeek V4.1 Flash (추천)',short:'DeepSeek V4.1',desc:'빠름 · 최저가 ($0.02/$0.10)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
-   {id:'or-gemma31',label:'Gemma 4 31B',short:'Gemma 4 31B',desc:'자연스러운 묘사 ($0.06/$0.10)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemma-4-31b-it',needsKey:true},
-   {id:'or-qwen37',label:'Qwen 3.7 Flash',short:'Qwen 3.7 Flash',desc:'한글 이해 우수 ($0.03/$0.13)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'qwen/qwen3.7-flash',needsKey:true},
-   {id:'or-gemini25',label:'Gemini 2.5 Flash Lite',short:'Gemini 2.5 Lite',desc:'안정적 번역 ($0.10/$0.40)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemini-2.5-flash-lite',needsKey:true},
-   {id:'or-haiku55',label:'Claude Haiku 5.5',short:'Claude Haiku 5.5',desc:'고품질 문장 ($0.10/$0.50)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'anthropic/claude-haiku-5.5',needsKey:true},
+   {id:'or-ds-v41-1214',label:'DeepSeek V4.1 Flash 1214 (추천)',short:'DeepSeek V4.1',desc:'최저가 · 빠름 ($0.02/$0.10 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
+   {id:'or-ds-v41',label:'DeepSeek V4.1 Flash (기본)',short:'DeepSeek V4.1',desc:'최신 안정 라우팅 ($0.05/$0.24 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash',needsKey:true},
+   {id:'or-ds-v4-flash',label:'DeepSeek V4 Flash',short:'DeepSeek V4',desc:'경량 · 안정 ($0.09/$0.18 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4-flash',needsKey:true},
+   {id:'or-ds-v32',label:'DeepSeek V3.2',short:'DeepSeek V3.2',desc:'검증된 균형 표현 ($0.26/$0.38)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v3.2',needsKey:true},
+   {id:'or-ds-v4-pro',label:'DeepSeek V4 Pro (0423)',short:'DeepSeek Pro',desc:'고품질 상세 묘사 ($0.86/$1.52 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4-pro',needsKey:true},
+   {id:'or-ds-v4-pro-0813',label:'DeepSeek V4 Pro (0813)',short:'DeepSeek Pro',desc:'최상위 플래그십 ($1.32/$3.96 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4-pro-0813',needsKey:true},
    {id:'custom',label:'직접 입력 (고급)',short:'직접 입력',desc:'엔드포인트 · 모델 ID 수동 입력',endpoint:'',model:'',needsKey:false}
   ];
+  const fmtOrUsd=v=>{
+   const n=Number(v);
+   if(!Number.isFinite(n))return '';
+   const sign=n<0?'-':'';
+   const a=Math.abs(n);
+   if(a===0)return '$0.00';
+   if(a<0.01)return sign+'$'+a.toFixed(4);
+   if(a<1)return sign+'$'+a.toFixed(3);
+   return sign+'$'+a.toFixed(2);
+  };
+  let orCreditInfo=null,orCreditKey='',orCreditFetchedAt=0,orCreditLoading=false,orCreditErr='',orCreditCtrl=null;
+  const emitOrCredits=()=>{
+   try{window.dispatchEvent(new CustomEvent('mb-ai-credits-changed',{detail:orCreditInfo}));}catch(_){}
+  };
+  const resetOrCredits=()=>{
+   orCreditCtrl?.abort();orCreditCtrl=null;
+   orCreditInfo=null;orCreditKey='';orCreditFetchedAt=0;orCreditLoading=false;orCreditErr='';
+   emitOrCredits();
+  };
+  async function fetchOpenRouterCredits(force=false){
+   const cfg=loadAiConfig();
+   if(!cfg||!/openrouter\.ai/i.test(cfg.endpoint)||!cfg.key){resetOrCredits();return null;}
+   if(orCreditKey!==cfg.key){resetOrCredits();orCreditKey=cfg.key;}
+   const now=Date.now();
+   if(!force&&(orCreditLoading||(orCreditInfo&&now-orCreditFetchedAt<30000)))return orCreditInfo;
+   orCreditCtrl?.abort();
+   const ac=new AbortController();orCreditCtrl=ac;
+   const key=cfg.key;
+   orCreditLoading=true;orCreditErr='';emitOrCredits();
+   const tm=setTimeout(()=>ac.abort(),8000);
+   const getJson=async url=>{
+    const r=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+key},credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:ac.signal});
+    if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
+    return r.json();
+   };
+   try{
+    const [credRes,keyRes]=await Promise.allSettled([
+     getJson('https://openrouter.ai/api/v1/credits'),
+     getJson('https://openrouter.ai/api/v1/key')
+    ]);
+    if(orCreditCtrl!==ac||ac.signal.aborted||loadAiConfig()?.key!==key)return null;
+    const cData=credRes.status==='fulfilled'?credRes.value?.data:null;
+    const kData=keyRes.status==='fulfilled'?keyRes.value?.data:null;
+    const totalCred=cData&&Number.isFinite(Number(cData.total_credits))?Number(cData.total_credits):null;
+    const totalUse=cData&&Number.isFinite(Number(cData.total_usage))?Number(cData.total_usage):null;
+    const keyUse=kData&&Number.isFinite(Number(kData.usage))?Number(kData.usage):null;
+    const keyDaily=kData&&Number.isFinite(Number(kData.usage_daily))?Number(kData.usage_daily):null;
+    const keyLim=kData&&kData.limit!==null&&Number.isFinite(Number(kData.limit))?Number(kData.limit):null;
+    const keyRem=kData&&kData.limit_remaining!==null&&Number.isFinite(Number(kData.limit_remaining))?Number(kData.limit_remaining):null;
+    let info=null;
+    if(totalCred!==null&&totalUse!==null){
+     info={scope:'account',total:totalCred,used:totalUse,remaining:totalCred-totalUse,daily:keyDaily,fetchedAt:Date.now()};
+    }else if(keyRem!==null){
+     info={scope:'key_limit',total:keyLim,used:keyUse,remaining:keyRem,daily:keyDaily,fetchedAt:Date.now()};
+    }else if(keyUse!==null){
+     info={scope:'key_usage',total:null,used:keyUse,remaining:null,daily:keyDaily,fetchedAt:Date.now()};
+    }
+    if(info){
+     orCreditInfo=info;orCreditFetchedAt=info.fetchedAt;orCreditErr='';
+     return info;
+    }
+    const st=(credRes.status==='rejected'?credRes.reason?.status:0)||(keyRes.status==='rejected'?keyRes.reason?.status:0);
+    orCreditErr=st===401||st===403?'API 키 인증 실패 ('+st+')':'크레딧 조회 실패';
+    return null;
+   }catch(_){
+    if(orCreditCtrl===ac&&!ac.signal.aborted)orCreditErr='크레딧 조회 실패';
+    return null;
+   }finally{
+    clearTimeout(tm);
+    if(orCreditCtrl===ac){orCreditCtrl=null;orCreditLoading=false;emitOrCredits();}
+   }
+  }
+  window.rdRefreshOpenRouterCredits=fetchOpenRouterCredits;
+  window.rdGetOpenRouterCredits=()=>({info:orCreditInfo,loading:orCreditLoading,error:orCreditErr,fmtUsd:fmtOrUsd});
   window.rdOpenAiSettings=function(anchorEl){
    const aiSet=document.querySelector('.mb560-ai-settings');
    const dlgFn=typeof mb313Dialog==='function'?mb313Dialog:window.mb313Dialog;
@@ -5919,6 +5995,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      ui.content.append(aiSet);
      ui.d.addEventListener('close',()=>{aiSet.open=wasOpen;},{once:true});
      ui.show();
+     fetchOpenRouterCredits(false);
      const keyIn=aiSet.querySelector('input[type="password"]');
      if(keyIn&&!keyIn.value){try{keyIn.focus();}catch(_){}}
      return;
@@ -5929,6 +6006,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     const box=document.querySelector('.mb560-ai-settings');
     if(!box)return;
     box.open=true;
+    fetchOpenRouterCredits(false);
     try{box.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
    },60);
   };
@@ -5946,9 +6024,23 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    const body=node('div',null,'mb560-ai-body');
    const fields={};
 
-   // 1. Model preset selector (12-tab obsidian custom scroll picker, zero native grey popup)
+   // 0. OpenRouter Credit Balance Card (visible when OpenRouter key is connected)
+   const creditBox=node('div',null,'mb560-ai-credits');
+   creditBox.hidden=true;
+   const creditInfoWrap=node('div',null,'mb560-ai-credits-info');
+   const creditMain=node('div',null,'mb560-ai-credits-main','크레딧 조회 대기');
+   const creditSub=node('div',null,'mb560-ai-credits-sub','');
+   creditInfoWrap.append(creditMain,creditSub);
+   const creditRefreshBtn=button('↻',()=>{fetchOpenRouterCredits(true);});
+   creditRefreshBtn.className='mb560-ai-credits-ref';
+   creditRefreshBtn.title='OpenRouter 크레딧 새로고침';
+   creditRefreshBtn.setAttribute('aria-label','OpenRouter 크레딧 새로고침');
+   creditBox.append(creditInfoWrap,creditRefreshBtn);
+   body.append(creditBox);
+
+   // 1. Model preset selector (DeepSeek-only OpenRouter lineup, 12-tab obsidian custom picker)
    const selWrap=node('div',null,'mb560-ai-field');
-   selWrap.append(node('span',null,'mb560-ai-lbl','OpenRouter 모델'));
+   selWrap.append(node('span',null,'mb560-ai-lbl','DeepSeek 모델 (OpenRouter)'));
    const presetSel=node('select',null,'mb560-ai-select mb560-ai-select-native');
    presetSel.hidden=true;
    for(const pr of AI_PRESETS){
@@ -6040,18 +6132,59 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     const hit=AI_PRESETS.find(p=>p.id!=='custom'&&p.endpoint===ep&&p.model===md);
     return hit?hit.id:'custom';
    };
+   const syncCreditsUi=()=>{
+    const cfg=loadAiConfig();
+    const isOr=Boolean(cfg&&/openrouter\.ai/i.test(cfg.endpoint)&&cfg.key);
+    creditBox.hidden=!isOr;
+    if(!isOr){delete creditBox.dataset.low;return;}
+    creditRefreshBtn.disabled=orCreditLoading;
+    if(orCreditLoading&&!orCreditInfo){
+     creditMain.textContent='크레딧 잔액 확인 중…';
+     creditSub.textContent='OpenRouter 사용량을 불러오고 있어요';
+     delete creditBox.dataset.low;
+     return;
+    }
+    if(orCreditInfo){
+     const ci=orCreditInfo;
+     if(ci.scope==='account'){
+      creditMain.textContent='남은 크레딧 '+fmtOrUsd(ci.remaining)+' · 사용 '+fmtOrUsd(ci.used);
+      creditSub.textContent='충전 '+fmtOrUsd(ci.total)+(ci.daily!==null?' · 오늘 '+fmtOrUsd(ci.daily):'');
+     }else if(ci.scope==='key_limit'){
+      creditMain.textContent='키 잔여 '+fmtOrUsd(ci.remaining)+(ci.used!==null?' · 사용 '+fmtOrUsd(ci.used):'');
+      creditSub.textContent=(ci.total!==null?'키 한도 '+fmtOrUsd(ci.total):'키 한도')+(ci.daily!==null?' · 오늘 '+fmtOrUsd(ci.daily):'');
+     }else{
+      creditMain.textContent='사용 크레딧 '+fmtOrUsd(ci.used);
+      creditSub.textContent=(ci.daily!==null?'오늘 '+fmtOrUsd(ci.daily)+' · ':'')+'키 한도 미설정 (계정 잔액 기준)';
+     }
+     if(ci.remaining!==null&&ci.remaining<=0.5)creditBox.dataset.low='true';
+     else delete creditBox.dataset.low;
+    }else if(orCreditErr){
+     creditMain.textContent=orCreditErr;
+     creditSub.textContent='오른쪽 새로고침 버튼으로 다시 조회할 수 있어요';
+     delete creditBox.dataset.low;
+    }else{
+     creditMain.textContent='크레딧 잔액 조회';
+     creditSub.textContent='오른쪽 새로고침을 눌러 잔여 크레딧을 확인해요';
+     delete creditBox.dataset.low;
+    }
+   };
    const syncBadge=()=>{
     const cfg=loadAiConfig();
     if(cfg){
      const hit=AI_PRESETS.find(p=>p.id!=='custom'&&p.model===cfg.model);
      const tail=hit?.short||(cfg.model.includes('/')?cfg.model.split('/').pop():cfg.model);
-     sumBadge.textContent='연결됨 · '+(tail.length>16?tail.slice(0,15)+'…':tail);
+     const base='연결됨 · '+(tail.length>14?tail.slice(0,13)+'…':tail);
+     const bal=orCreditInfo&&orCreditInfo.remaining!==null?(' · '+fmtOrUsd(orCreditInfo.remaining)):'';
+     sumBadge.textContent=base+bal;
      sumBadge.classList.add('is-on');
     }else{
      sumBadge.textContent='미연결';
      sumBadge.classList.remove('is-on');
     }
+    syncCreditsUi();
    };
+   window.addEventListener('mb-ai-credits-changed',syncBadge);
+   box.addEventListener('toggle',()=>{if(box.open)fetchOpenRouterCredits(false);});
    const fill=()=>{
     const cfg=loadAiConfig();
     if(cfg){
@@ -6083,8 +6216,9 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     }
     fields.endpoint.value=pr.endpoint;
     fields.model.value=pr.model;
-    adv.open=(pr.id==='ollama');
-    setStatus(pr.needsKey?'API 키를 입력하고 저장을 눌러주세요':'로컬 서버 주소 확인 후 저장을 눌러주세요','muted');
+    adv.open=false;
+    const hasKey=Boolean(fields.key.value.trim());
+    setStatus(hasKey?'유료 크레딧 과금 모델이에요 · 저장을 눌러 변경을 적용해 주세요':'유료 크레딧 과금 모델이에요 · API 키 입력 후 저장해 주세요','muted');
    });
 
    const draft=()=>Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
@@ -6098,6 +6232,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      aiConfigGeneration++;refreshProPanels();syncBadge();
      try{window.dispatchEvent(new CustomEvent('mb-ai-config-changed'));}catch(_){}
      setStatus('저장했어요 (키는 이 브라우저에만 보관돼요)','ok');
+     if(/openrouter\.ai/i.test(cfg.endpoint))fetchOpenRouterCredits(true);
     }catch(e){setStatus(e.message,'warn');}
    });
    save.className='mb560-ai-btn-primary';
@@ -6106,8 +6241,12 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     const req=new AbortController();testController=req;
     setStatus('연결 확인 중…','muted');test.disabled=true;
     try{
-     await aiQuery(validAiConfig(draft()),'blue sky',req.signal);
-     if(!req.signal.aborted)setStatus('연결 정상 — 바로 쓸 수 있어요','ok');
+     const cfg=validAiConfig(draft());
+     await aiQuery(cfg,'blue sky',req.signal);
+     if(!req.signal.aborted){
+      setStatus('연결 정상 — 바로 쓸 수 있어요','ok');
+      if(/openrouter\.ai/i.test(cfg.endpoint)&&loadAiConfig()?.key===cfg.key)fetchOpenRouterCredits(true);
+     }
     }catch(e){if(!req.signal.aborted)setStatus(e.message,'warn');}
     finally{if(testController===req){testController=null;test.disabled=false;}}
    });
@@ -6115,7 +6254,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    function resetConnection(){
     try{localStorage.removeItem(AI_SEARCH_CFG_KEY);}
     catch(_){setStatus('브라우저에서 연결을 지우지 못했어요','warn');return;}
-    testController?.abort();aiConfigGeneration++;fill();refreshProPanels();
+    testController?.abort();aiConfigGeneration++;resetOrCredits();fill();refreshProPanels();
     try{window.dispatchEvent(new CustomEvent('mb-ai-config-changed'));}catch(_){}
     setStatus('AI 연결을 해제했어요','muted');
    }
