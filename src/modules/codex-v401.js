@@ -3119,7 +3119,7 @@
       renderCodexOfflineBox(resBox,()=>renderResults());
       resBox.append(finp,loadBtn);
      }else{
-      stat.textContent='태그 도감(41,165건) 불러오는 중…';
+      stat.textContent='태그 도감(4.2만건) 불러오는 중…';
       if(!waiting){
        waiting=true;
        loadCodex().then(()=>{waiting=false;if(ui.d.open&&resBox.isConnected)renderResults();});
@@ -3128,9 +3128,16 @@
      return;
     }
     let matches;
-    if(query.trim()&&cat==='all'&&!onlyNai&&!onlyReq&&sortMode==='relevance'&&searchIndex){
+    if(query.trim()&&searchIndex){
      const sr=searchCodexSmart(query,{tabId:'all'});
-     matches=sr.rows.concat(sr.fallbackRows).slice(0,600);
+     matches=sr.rows.concat(sr.fallbackRows).filter(r=>{
+      if(cat!=='all'&&(cat==='nai_v5'?r[1]!==9:r[2]!==cat))return false;
+      if(onlyNai&&!r[10]&&r[1]!==9)return false;
+      if(onlyReq&&(!Array.isArray(r[9])||!r[9].length))return false;
+      return true;
+     });
+     if(sortMode==='popular')matches.sort((a,b)=>(b[4]||0)-(a[4]||0));
+     matches=matches.slice(0,600);
     }else{
      matches=searchCodex(query,cat,query.trim()?600:1200,{sort:sortMode,onlyNai,onlyReq});
     }
@@ -3803,6 +3810,11 @@
   const proSyn={__proto__:null,...UNIFIED_KO_SYN,'누빔':['quilted jacket','quilted coat','padded coat'],'서서':['standing','standing doggystyle'],'서':['standing','standing doggystyle'],
    'ㅅㅅ':['standing','standing doggystyle',...(choTargets.get('ㅅㅅ')||[])],
    'ㄷㄱ':['doggystyle','standing doggystyle',...(choTargets.get('ㄷㄱ')||[])],
+   'ㄱㅇㄱ':['cat ears','cat girl',...(choTargets.get('ㄱㅇㄱ')||[])],
+   'ㄱㅇㅇㄱ':['cat ears','cat girl',...(choTargets.get('ㄱㅇㅇㄱ')||[])],
+   '싸이하이':['thighhighs','black thighhighs','white thighhighs'],
+   '니삭스':['kneehighs','thighhighs'],
+   '오버니삭스':['over-kneehighs','thighhighs'],
    '도기':['doggystyle','sex from behind','standing doggystyle'],'도기자세':['doggystyle']};
   const KNOWN_TYPO={__proto__:null,dogistyle:'doggystyle',mishenary:'missionary'};
   function proVariants(word){
@@ -3918,30 +3930,39 @@
      for(const i of mb560Query.posting(k,searchIndex,toCompatJamo))ids.add(i);
     }
     const norm=mb560Query.compact(word);
+    const revRaw=/^[a-z]+$/i.test(word)?mb560Query.keyboard(word):'';
+    const revKo=revRaw&&/[가-힣]/.test(revRaw)?revRaw:'';
+    const revNorm=revKo?mb560Query.compact(revKo):'';
     const verified=VERIFIED_SEARCH_ALIASES[word]||VERIFIED_SEARCH_ALIASES[norm]||null;
-    const preferred=verified||proSyn[word]||proSyn[norm]||choTargets.get(word)||proSyn[mb560Query.keyboard(word)]||[];
+    const preferred=verified||proSyn[word]||proSyn[norm]||choTargets.get(word)||(revKo&&(proSyn[revKo]||proSyn[revNorm]))||[];
     const strongest=preferred.find(key=>smartByTag.has(key));
     const verifiedTop=verified?verified.find(key=>smartByTag.has(key)):null;
-    return {targets,ids,exact,strongest,verifiedTop,norm,word,jamo:toCompatJamo(norm)};
+    return {targets,ids,exact,strongest,verifiedTop,norm,word,revKo,revNorm,jamo:toCompatJamo(norm)};
    }
    // Returns {tier: 1..4, intent: number} or null
    function scoreTerm(r,t){
-    if(r.tag===t.word||r.nai===t.word)return {tier:1,intent:140};
-    if(t.verifiedTop&&(r.tag===t.verifiedTop||r.nai===t.verifiedTop))return {tier:1,intent:135};
+    if(r.tag===t.word||r.nai===t.word)return {tier:1,intent:150};
     const isKo=/[가-힣]/.test(t.word);
     const isCho=IS_CHO_ONLY_RE.test(t.word);
-    if((isKo||isCho)&&t.strongest&&(r.tag===t.strongest||r.nai===t.strongest))return {tier:1,intent:115};
-    if(isKo&&r.kwsNS.includes(t.norm))return {tier:1,intent:90};
+    if(isKo&&r.kwsNS[0]===t.norm)return {tier:1,intent:142};
+    if(t.verifiedTop&&(r.tag===t.verifiedTop||r.nai===t.verifiedTop))return {tier:1,intent:135};
+    if(t.revNorm&&r.kwsNS[0]===t.revNorm)return {tier:1,intent:132};
+    if((isKo||isCho||t.revNorm)&&t.strongest&&(r.tag===t.strongest||r.nai===t.strongest))return {tier:1,intent:118};
+    if(t.revNorm&&r.kwsNS.includes(t.revNorm))return {tier:1,intent:96};
+    if(isKo&&r.kwsNS.includes(t.norm))return {tier:1,intent:86};
     if(t.exact.has(r))return {tier:2,intent:80};
     if(isCho){
-     if(r.kwsCho.some(k=>k===t.norm))return {tier:2,intent:70};
+     if(r.kwsCho[0]===t.norm)return {tier:2,intent:78};
+     if(r.kwsCho.some(k=>k===t.norm))return {tier:2,intent:68};
      if(r.kwsCho.some(k=>k.startsWith(t.norm)))return {tier:3,intent:40};
      if(r.kwsCho.some(k=>k.includes(t.norm)))return {tier:4,intent:15};
      return null;
     }
+    if(t.revNorm&&r.kwsNS.some(k=>k.startsWith(t.revNorm)))return {tier:2,intent:72};
     if(r.tagWords.includes(t.word)||r.aliases.includes(t.word))return {tier:2,intent:65};
     if(r.tagNS.startsWith(t.norm)||r.nai.startsWith(t.word)||r.kwsNS.some(k=>k.startsWith(t.norm)))return {tier:3,intent:50};
     if(isKo&&r.kwsNS.some(k=>k.includes(t.norm)))return {tier:4,intent:35};
+    if(t.revNorm&&r.kwsNS.some(k=>k.includes(t.revNorm)))return {tier:4,intent:32};
     if(r.tagNS.includes(t.norm)||r.nai.includes(t.word)||r.kwsJamo.some(k=>k.includes(t.jamo))||r.aliases.some(x=>x.includes(t.word)))return {tier:4,intent:20};
     if(t.word.length>=3&&r.descNS.includes(t.norm))return {tier:4,intent:8};
     return null;
@@ -4021,11 +4042,58 @@
      }
     }
    }
+   const weakMultiAscii=terms.length>=2&&terms.every(t=>/^[a-z0-9-]+$/i.test(t.word))&&(!matches.length||(matches[0].tier===4&&matches[0].score<60));
+   if(weakMultiAscii&&!p.uc.length){
+    const repairWord=w=>{
+     const wn=mb560Query.compact(w);
+     if(wn.length<3)return [w];
+     if(smartByTag.has(w))return [w];
+     const seenW=new Set(),candW=[];
+     const lim=wn.length>=6?2:1;
+     for(let i=0;i<wn.length-1;i++){
+      const rows=mb560Query.posting(wn.slice(i,i+2),searchIndex,toCompatJamo);
+      let checked=0;
+      for(const j of rows){
+       if(++checked>1200)break;
+       const rec=idx[j];
+       for(const tw of rec.tagWords){
+        if(!tw||seenW.has(tw)||Math.abs(tw.length-wn.length)>lim)continue;
+        if(editDistLe2(wn,tw)<=lim){seenW.add(tw);candW.push([tw,rec.cnt||0]);}
+       }
+      }
+     }
+     candW.sort((a,b)=>b[1]-a[1]);
+     return candW.length?candW.slice(0,3).map(x=>x[0]):[w];
+    };
+    const perTok=terms.slice(0,3).map(t=>repairWord(t.word));
+    const comboHit=[];
+    const tryPhrase=ph=>{const rec=smartByTag.get(ph);if(rec&&allow(rec)&&!comboHit.includes(rec))comboHit.push(rec);};
+    if(perTok.length===2){
+     for(const a of perTok[0])for(const b of perTok[1])tryPhrase(a+' '+b);
+    }else if(perTok.length===3){
+     for(const a of perTok[0])for(const b of perTok[1])for(const c of perTok[2])tryPhrase(a+' '+b+' '+c);
+    }
+    if(comboHit.length){
+     result.fuzzy=true;
+     result.corrections=comboHit.slice(0,3).map(r=>r.nai||r.tag);
+     const cSet=new Set(comboHit);
+     matches=[...comboHit.map((r,i)=>rank(r,2,130-i*5)),...matches.filter(h=>!cSet.has(h.rec))];
+    }
+   }
    if(!matches.length&&!result.synth&&terms.length>=2){
-    result.extracted=[...new Set(terms.slice(0,6).map(t=>{
+    const extRecs=[];
+    const extSeen=new Set();
+    for(const t of terms.slice(0,6)){
      const h=match([t])[0];
-     return (h&&h.tier<=2)?h.rec:null;
-    }).filter(Boolean).map(r=>r.nai||r.tag))];
+     if(h&&h.tier<=2&&!extSeen.has(h.rec)){extSeen.add(h.rec);extRecs.push(h.rec);}
+    }
+    result.extracted=extRecs.map(r=>r.nai||r.tag);
+    if(extRecs.length>=2){
+     result.synth=result.extracted;
+     matches=extRecs.map((r,i)=>rank(r,2,115-i*5));
+    }else if(extRecs.length===1){
+     matches=[rank(extRecs[0],3,80)];
+    }
    }
    if(matches.length<3&&terms.length===1&&!p.uc.length){
     const t=terms[0],s=t.norm,isKo=/[가-힣]/.test(s);
@@ -4036,22 +4104,41 @@
      if(known)candidates.add(known);
      if(!known){
       if(isKo){
+       const jLists=[];
        for(let i=0;i<probe.length-1;i++){
         const rows=searchIndex.jamo2?.get(probe.slice(i,i+2))||[];
-        if(rows.length>2500)continue;
-        for(const j of rows)if(candidates.size<1200)candidates.add(idx[j]);
+        if(rows.length&&rows.length<=8000)jLists.push(rows);
+       }
+       jLists.sort((a,b)=>a.length-b.length);
+       for(const rows of jLists){
+        for(const j of rows){
+         candidates.add(idx[j]);
+         if(candidates.size>=2400)break;
+        }
+        if(candidates.size>=2400)break;
        }
       }else{
        for(let i=0;i<s.length-1;i++){
         const rows=mb560Query.posting(s.slice(i,i+2),searchIndex,toCompatJamo);
-        if(rows.size>2500)continue;
-        for(const j of rows)if(candidates.size<1200)candidates.add(idx[j]);
+        if(rows.size>4000)continue;
+        for(const j of rows)if(candidates.size<1800)candidates.add(idx[j]);
        }
       }
      }
      const fuzzy=[];
+     if(isKo){
+      for(const [,synJamo,synVals] of proSynEntries){
+       if(!synJamo||Math.abs(synJamo.length-probe.length)>limit)continue;
+       if(editDistLe2(probe,synJamo)<=limit){
+        for(const sv of synVals){
+         const rec=smartByTag.get(sv);
+         if(rec&&allow(rec)&&!matches.some(h=>h.rec===rec)&&!fuzzy.some(h=>h.rec===rec))fuzzy.push(rank(rec,4,45));
+        }
+       }
+      }
+     }
      for(const r of candidates){
-      if(!allow(r)||matches.some(h=>h.rec===r))continue;
+      if(!allow(r)||matches.some(h=>h.rec===r)||fuzzy.some(h=>h.rec===r))continue;
       const near=(isKo?r.kwsJamo:[r.tagNS,...r.tagWords]).some(v=>v&&Math.abs(v.length-probe.length)<=limit&&editDistLe2(probe,v)<=limit);
       if(r===known||near)fuzzy.push(rank(r,4,r===known?75:0));
      }
@@ -4059,6 +4146,20 @@
      if(!matches.length)result.corrections=fuzzy.slice(0,3).map(x=>x.rec.nai||x.rec.tag);
      matches.push(...fuzzy.slice(0,10));
     }
+   }
+   if(matches.length<6&&terms.length>=1&&!p.uc.length&&terms.every(t=>t.norm.length>=2&&/[가-힣]/.test(t.word))){
+    const existing=new Set(matches.map(h=>h.rec));
+    const descHits=[];
+    const scanMax=Math.min(idx.length,8000);
+    for(let i=0;i<scanMax;i++){
+     const r=idx[i];
+     if(existing.has(r)||!allow(r)||!r.descNS)continue;
+     if(terms.every(t=>r.descNS.includes(t.norm))){
+      descHits.push(rank(r,4,12));
+      if(descHits.length>=12)break;
+     }
+    }
+    if(descHits.length)matches.push(...descHits.sort(order));
    }
    const inTab=matches.filter(h=>local(h.rec));
    const outside=matches.filter(h=>!local(h.rec));
@@ -9208,7 +9309,6 @@ const customGroups=readTabCustomGroups(tabId);
   clearTabTags,
   saveTabTagsAsChip,
   renderUnifiedTabSearch,
-  searchCodexSmart,
   searchCodexSmart,getRelatedTagsFor,mountGlobalSearch,
   getCastSlots:()=>castSlots,
   getActiveCastIdx:()=>activeCastIdx,
