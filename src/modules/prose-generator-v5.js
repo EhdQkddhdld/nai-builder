@@ -1,137 +1,362 @@
-/* NAI Builder V5 Natural-Language Studio (Integrated Auto-Synthesis + Offline Korean-to-Prose Parser + Slot Refiner)
+/* NAI Builder V5 Natural-Language Studio — Engine v2
+ * (13-Slot Corpus + {X} 42k-Codex Dynamic Grammar Frames + Korean Modifiers + Per-Character Slot Prose + Offline .jsonl Loader)
  * 100% offline, zero external requests, zero innerHTML, zero Math.random, zero core generate() mutation.
  */
 (function initMbProseV5(root){
  'use strict';
  const STORE_KEY='rd_v5_prose_studio_v1';
+ const USER_JSONL_KEY='rd_v5_prose_user_jsonl_v1';
 
- const SLOT_DEFS=[
-  {id:'pov',label:'시점·구도',multi:false,items:[
-   {id:'pov_first',ko:'1인칭 POV',en:'first-person view',tags:['pov'],re:/1인칭|일인칭|\bpov\b|내\s*시점/i},
-   {id:'pov_high',ko:'하이앵글',en:'viewed from a high angle',tags:['from above','high angle'],re:/하이\s*앵글|부감|위에서\s*내려다/i},
-   {id:'pov_low',ko:'로우앵글',en:'viewed from a low angle',tags:['from below','low angle'],re:/로우\s*앵글|아래에서\s*올려다/i},
-   {id:'pov_top',ko:'탑다운 수직',en:'overhead top-down view',tags:['from directly above','top-down'],re:/탑다운|오버헤드|수직\s*부감|정수리\s*위/i},
-   {id:'pov_close',ko:'클로즈업',en:'intimate close-up framing',tags:['close-up'],re:/클로즈업|초근접|가까이/i},
-   {id:'pov_behind',ko:'뒷모습·후방',en:'viewed from behind',tags:['from behind'],re:/뒷모습|뒤에서\s*본|후방\s*시점/i},
-   {id:'pov_side',ko:'옆모습·측면',en:'side-profile view',tags:['from side','profile'],re:/옆모습|측면\s*시점|옆에서/i},
-   {id:'pov_mirror',ko:'거울 반사',en:'with her reflection clearly visible in a mirror',tags:['mirror','reflection'],re:/거울\s*반사|거울\s*앞|거울에\s*비친|거울/i},
-   {id:'pov_dof',ko:'아웃포커싱·보케',en:'captured with shallow depth of field and creamy bokeh',tags:['depth of field','bokeh'],re:/아웃포커싱|보케|심도|흐린\s*배경/i}
-  ]},
-  {id:'pose',label:'체위·자세',multi:false,items:[
-   {id:'pose_missionary',ko:'정상위',en:'lying on her back with her legs parted beneath him',tags:['missionary','on back'],re:/정상위|미셔너리/i},
-   {id:'pose_press',ko:'교배 프레스',en:'lying supine with her knees folded tightly against her chest as he presses down closely over her',tags:['mating press','folded legs'],re:/교배\s*프레스|메이팅\s*프레스|프레스/i},
-   {id:'pose_doggy',ko:'후배위(도기)',en:'kneeling on all fours with her back deeply arched and hips raised high',tags:['doggystyle','all fours','arched back'],re:/후배위|도기스타일|도기|뒤치기|뒷치기|네\s*발/i},
-   {id:'pose_prone',ko:'엎드린 프론 본',en:'lying flat on her stomach beneath his weight with her hips pressed into the surface',tags:['prone bone','on stomach'],re:/프론\s*본|프론|완전히\s*엎드|엎드려|엎드린/i},
-   {id:'pose_cowgirl',ko:'기승위',en:'straddling him from above with her hands braced on his chest',tags:['cowgirl position'],re:/(?<!역)기승위|(?<!역)카우걸/i},
-   {id:'pose_revcow',ko:'역기승위',en:'straddling him facing away toward his feet with a graceful arch in her back',tags:['reverse cowgirl position'],re:/역기승위|역카우걸/i},
-   {id:'pose_femdom',ko:'펨돔 우위',en:'straddling him dominantly while pinning his wrists down and gazing down with a confident smirk',tags:['femdom','girl on top'],re:/펨돔|여왕님|우위|올라타서\s*제압/i},
-   {id:'pose_standing',ko:'입위(서서)',en:'standing closely braced forward while he holds her waist firmly from behind',tags:['standing sex','standing'],re:/입위|서서\s*뒤|서서\s*하는|서서/i},
-   {id:'pose_wall',ko:'벽치기 입위',en:'pressed against the wall with one leg lifted high as he supports her hips closely',tags:['wall sex','against wall'],re:/벽치기|벽에\s*기대|벽에\s*밀착/i},
-   {id:'pose_carry',ko:'들박(에키벤)',en:'lifted completely off the floor with her legs wrapped tightly around his waist and arms around his shoulders',tags:['suspended congress','standing carry'],re:/들박|에키벤|안아\s*올린|공중/i},
-   {id:'pose_lotus',ko:'대면 좌위(연꽃)',en:'seated face to face in his lap with her legs wrapped around his waist in a tight embrace',tags:['lotus position','sitting sex'],re:/대면\s*좌위|연꽃|좌위|무릎\s*위|앉아서/i},
-   {id:'pose_spoon',ko:'측위(스푸닝)',en:'lying closely on their sides with him holding her waist intimately from behind',tags:['spooning','on side'],re:/측위|스푸닝|옆으로\s*누워|나란히\s*누워/i},
-   {id:'pose_oral',ko:'오럴(펠라)',en:'kneeling attentively in front of him with her hands resting on his thighs',tags:['fellatio','kneeling fellatio'],re:/펠라치오|펠라|오럴|구강|립서비스/i},
-   {id:'pose_deep',ko:'딥스로트',en:'kneeling forward taking him deeply with her cheeks hollowed and eyes glistening',tags:['deepthroat'],re:/딥스로트|딥쓰롯|목구멍/i},
-   {id:'pose_cunni',ko:'커닐링구스',en:'reclining back with her thighs parted wide as he kneels closely between her legs',tags:['cunnilingus','spread legs'],re:/커닐링구스|커닐|쿤닐/i},
-   {id:'pose_face',ko:'안면기승',en:'straddling over his face while bracing her hands above and looking down with flushed cheeks',tags:['sitting on face','facesitting'],re:/안면\s*기승|얼굴에?\s*앉기/i},
-   {id:'pose_69',ko:'69 구도',en:'lying head-to-toe in a mutual oral position with clear limb alignment',tags:['69'],re:/69|식스티나인/i},
-   {id:'pose_paizuri',ko:'파이즈리',en:'kneeling and pressing her breasts closely together with both hands while gazing upward',tags:['paizuri'],re:/파이즈리|가슴치기|가슴\s*사이/i},
-   {id:'pose_handjob',ko:'수음(핸드잡)',en:'sitting closely beside him guiding him gently with attentive hand placement',tags:['handjob'],re:/수음|핸드잡|손장난/i},
-   {id:'pose_footjob',ko:'풋잡',en:'reclining back with her legs extended forward, pressing her bare soles gently together',tags:['footjob'],re:/풋잡|발로/i},
-   {id:'pose_anal',ko:'애널',en:'kneeling forward with her hips raised high and back tensely arched',tags:['anal'],re:/애널|항문/i},
-   {id:'pose_spitroast',ko:'양면 삽입(스핏로스트)',en:'on hands and knees centered cleanly between two men positioned at her front and back',tags:['spitroast','mmf threesome'],re:/스핏로스트|양면\s*삽입|양쪽\s*동시/i},
-   {id:'pose_group',ko:'다인·쓰리섬',en:'positioned cleanly among multiple partners with balanced spacing and clear facial visibility',tags:['group sex','threesome'],re:/쓰리섬|포섬|다인|난교|갱뱅|1:2|1:3/i},
-   {id:'pose_yuri',ko:'백합 밀착',en:'two women lying entwined closely together with their legs interlocked and faces inches apart',tags:['yuri','tribadism'],re:/백합|트리바디즘|여자끼리/i},
-   {id:'pose_solo',ko:'단독·자위',en:'reclining alone with one knee raised, resting one hand gently over her chest in intimate solitude',tags:['female masturbation','solo'],re:/자위|단독|혼자\s*위로/i},
-   {id:'pose_bondage',ko:'결박·시바리',en:'neatly bound across her torso and wrists with intricate rope knots creating soft skindentation',tags:['shibari','bondage','bound'],re:/시바리|결박|본디지|로프|묶인|속박|구속/i},
-   {id:'pose_tentacle',ko:'촉수 속박',en:'entwined closely by glossy flexible tentacles coiling smoothly around her wrists, waist, and thighs',tags:['tentacles','tentacle sex'],re:/촉수/i},
-   {id:'pose_after',ko:'사후 여운',en:'lying tangled in rumpled sheets catching their breath in warm quiet afterglow',tags:['after sex','afterglow'],re:/사후|여운|끝난\s*뒤/i},
-   {id:'pose_pullout',ko:'체외(풀아웃)',en:'pulling back right at climax with trembling thighs and warm flushed skin',tags:['pull out'],re:/체외\s*사정|질외\s*사정|풀아웃|풀링아웃|빼고\s*싸/i}
-  ]},
-  {id:'hands',label:'손·접촉',multi:true,items:[
-   {id:'h_sheets',ko:'시트 꽉 잡기',en:'gripping the tangled bedsheets tightly with both hands',tags:['sheet grab'],re:/시트\s*(?:꽉\s*)?잡|이불\s*(?:꽉\s*)?잡|침대\s*시트\s*움켜/i},
-   {id:'h_hairpull',ko:'머리채 잡기',en:'her head tilted slightly back by a firm grip on her hair',tags:['hair pull'],re:/머리채|머리카락\s*잡|머리\s*당기/i},
-   {id:'h_wrists',ko:'손목 제압',en:'both wrists pinned firmly above her head',tags:['wrists pinned','arms up'],re:/손목\s*제압|손목\s*잡|양팔\s*제압/i},
-   {id:'h_interlock',ko:'손가락 깍지',en:'fingers tightly interlaced together',tags:['interlocked fingers','holding hands'],re:/깍지|손\s*잡고|손잡기/i},
-   {id:'h_neck',ko:'목 감싸 안기',en:'arms clinging tightly around his neck and shoulders',tags:['arms around neck'],re:/목\s*감싸|목에\s*팔|어깨\s*감싸/i},
-   {id:'h_leglock',ko:'허리 다리 감싸기',en:'legs wrapped tightly around his waist with heels hooked behind',tags:['leg lock','legs wrapped around waist'],re:/레그락|다리\s*감싸|허리\s*감싸/i},
-   {id:'h_backarm',ko:'양팔 등 뒤로',en:'both arms pulled back behind her waist',tags:['arms behind back'],re:/등\s*뒤로|뒷짐/i},
-   {id:'h_kiss',ko:'깊은 키스',en:'sharing a passionate deep kiss with faces pressed closely together',tags:['french kiss','kiss'],re:/딥키스|키스|입맞춤/i},
-   {id:'h_hug',ko:'밀착 포옹',en:'held tightly in a warm close embrace',tags:['close embrace','hug'],re:/백허그|포옹|꼭\s*껴안|안고\s*있/i},
-   {id:'h_grope',ko:'가슴 애무',en:'hands gently cupping and squeezing her breasts',tags:["grabbing another's breast",'groping'],re:/가슴\s*만지|가슴\s*애무|가슴\s*주무|애무/i},
-   {id:'h_mouth',ko:'입 가리며 참기',en:'pressing one hand lightly against her lips to stifle her voice',tags:['covering own mouth'],re:/입\s*가리|입\s*막|소리\s*참/i},
-   {id:'h_arch',ko:'활처럼 휜 등·발끝',en:'back gracefully arched with her toes curling tightly',tags:['arched back','curled toes'],re:/활처럼|허리\s*아치|등\s*휘|발끝\s*오므/i}
-  ]},
-  {id:'expr',label:'표정·시선',multi:true,items:[
-   {id:'e_lookback',ko:'뒤돌아보기',en:'glancing back over her shoulder',tags:['looking back'],re:/뒤돌아보|뒤를\s*돌아|어깨\s*너머/i},
-   {id:'e_lookup',ko:'치켜뜬 올려다보기',en:'gazing upward through long eyelashes with direct eye contact',tags:['looking up','upturned eyes'],re:/올려다보|치켜뜬|눈을\s*치켜/i},
-   {id:'e_viewer',ko:'정면 시선',en:'looking straight into the viewer eyes',tags:['looking at viewer'],re:/정면\s*시선|카메라\s*보|정면\s*응시|눈\s*마주/i},
-   {id:'e_shy',ko:'부끄러운 시선 회피',en:'averting her gaze shyly with a deep blush',tags:['averting eyes','embarrassed','blush'],re:/시선\s*회피|눈\s*피하|부끄러|수줍|당황/i},
-   {id:'e_half',ko:'반쯤 감은 나른한 눈',en:'gazing through half-closed languid eyes',tags:['half-closed eyes','bedroom eyes'],re:/반쯤\s*감은|반감은\s*눈|나른한\s*눈|몽롱/i},
-   {id:'e_tears',ko:'촉촉한 눈물',en:'with glossy tears welling at the corners of her eyes',tags:['tears','tearing up'],re:/눈물|울먹|촉촉한\s*눈|글썽/i},
-   {id:'e_blush',ko:'짙은 홍조',en:'her cheeks and ears flushed with a deep rosy blush',tags:['blush','flushed cheeks'],re:/홍조|발그레|붉어진|달아오른/i},
-   {id:'e_bitelip',ko:'입술 깨물기',en:'biting her lower lip tightly while holding back',tags:['biting own lip'],re:/입술\s*깨물|아랫입술/i},
-   {id:'e_pant',ko:'거친 숨·벌린 입',en:'lips slightly parted in soft breathy gasps',tags:['open mouth','heavy breathing'],re:/벌린\s*입|입\s*벌리|거친\s*숨|헐떡|숨\s*몰아/i},
-   {id:'e_ecstasy',ko:'초점 풀린 절정',en:'eyes slightly unfocused and glazed in overwhelming bliss',tags:['ahegao','torogao','glazed eyes'],re:/아헤가오|토로가오|초점\s*풀린|넋이\s*나간|떡실신|절정/i},
-   {id:'e_smug',ko:'도발적 미소',en:'wearing a confident teasing smirk',tags:['smug','teasing smile'],re:/도발|여유로운\s*미소|스머그|씨익|장난스런\s*미소/i},
-   {id:'e_soft',ko:'부드러운 미소',en:'wearing a gentle affectionate smile',tags:['soft smile','smile'],re:/부드러운\s*미소|따뜻한\s*미소|미소|웃음/i}
-  ]},
-  {id:'body',label:'피부·의상',multi:true,items:[
-   {id:'b_sweat',ko:'땀방울·윤기 피부',en:'fine beads of sweat glistening along her collarbone and flushed skin',tags:['sweat','glossy skin','wet skin'],re:/땀방울|땀|윤기\s*피부|젖은\s*피부|반짝이는\s*피부/i},
-   {id:'b_hairwet',ko:'젖은 머리카락 밀착',en:'strands of damp hair clinging softly to her neck and cheeks',tags:['wet hair'],re:/젖은\s*머리|머리카락\s*달라붙/i},
-   {id:'b_steam',ko:'피어오르는 열기·김',en:'soft warm steam rising gently around her skin',tags:['steam','steaming body'],re:/열기|김\s*모락|수증기|증기/i},
-   {id:'b_nude',ko:'전라·나체',en:'completely bare skin glowing warmly',tags:['nude','completely nude'],re:/전라|알몸|나체|누드/i},
-   {id:'b_half',ko:'반탈의·흐트러진 옷',en:'wearing a disheveled half-undressed outfit with straps slipping off her shoulders',tags:['partially undressed','disheveled','strap slip'],re:/반탈의|반쯤\s*벗|흐트러진\s*옷|어깨\s*흘러내/i},
-   {id:'b_skirt',ko:'치마 들추기·팬티 젖힘',en:'with her pleated skirt lifted and underwear pushed neatly aside',tags:['skirt lift','panties aside'],re:/치마\s*들추|치마\s*올|팬티\s*젖힘|팬티\s*내림/i},
-   {id:'b_sheer',ko:'젖은 시스루 밀착',en:'damp sheer fabric clinging transparently to her body contours',tags:['see-through','wet clothes','clinging fabric'],re:/시스루|비치는\s*옷|젖은\s*옷|밀착/i},
-   {id:'b_uniform',ko:'흐트러진 교복',en:'in a disheveled school uniform with an unbuttoned collar and loose ribbon',tags:['school uniform','unbuttoned'],re:/교복|세라복/i},
-   {id:'b_lingerie',ko:'란제리·스타킹',en:'dressed in delicate lace lingerie and thigh-high stockings',tags:['lingerie','thighhighs'],re:/란제리|속옷|스타킹|사이하이|가터/i},
-   {id:'b_fluid',ko:'체액·광택 흔적',en:'glistening fluids trailing softly across her warm flushed skin',tags:['cum','pussy juice'],re:/정액|애액|체액|질싸|얼싸/i}
-  ]},
-  {id:'setting',label:'장소·배경',multi:false,items:[
-   {id:'s_bed',ko:'흐트러진 침대·침실',en:'on messy rumpled bedsheets in an intimate bedroom',tags:['on bed','bedroom','messy bedsheets'],re:/침대|침실|매트리스|이불\s*위/i},
-   {id:'s_sofa',ko:'소파·쿠션',en:'against plush cushions on a soft living room sofa',tags:['on couch','couch'],re:/소파|쿠션/i},
-   {id:'s_bath',ko:'김 서린 욕실·욕조',en:'inside a steamy tiled bathroom with glistening water droplets',tags:['bathroom','bathtub','steam'],re:/욕실|욕조|샤워|화장실/i},
-   {id:'s_onsen',ko:'야외 온천',en:'in a steaming outdoor stone hot spring surrounded by mist',tags:['onsen','outdoor onsen'],re:/온천|노천탕/i},
-   {id:'s_hotel',ko:'고급 호텔 객실',en:'inside a dim luxury hotel suite with tall glass windows',tags:['hotel room','luxury hotel room'],re:/호텔|모텔|러브호텔/i},
-   {id:'s_class',ko:'빈 교실·책상',en:'in a quiet after-school classroom beside wooden desks',tags:['classroom','desk'],re:/교실|책상|학교/i},
-   {id:'s_window',ko:'큰 창가',en:'right beside a tall window overlooking the outside view',tags:['window','curtains'],re:/창가|창문|유리창/i},
-   {id:'s_curtain',ko:'커튼 뒤 은밀 공간',en:'tucked closely in the shadowed space behind drawn curtains',tags:['curtains'],re:/커튼\s*뒤|탈의실/i},
-   {id:'s_floor',ko:'방 바닥·카펫',en:'on a soft carpeted floor',tags:['on floor'],re:/바닥|카펫/i},
-   {id:'s_car',ko:'차 안 뒷좌석',en:'in the cramped dim backseat of a parked car',tags:['car interior','backseat'],re:/차\s*안|차량|뒷좌석/i}
-  ]},
-  {id:'light',label:'조명·분위기',multi:false,items:[
-   {id:'l_sunset',ko:'따뜻한 노을·석양',en:'bathed in warm golden sunset light streaming through sheer curtains',tags:['sunset','golden hour'],re:/노을|석양|일몰|황혼/i},
-   {id:'l_backlight',ko:'역광 림라이트',en:'outlined by dramatic glowing rim backlighting along her hair and shoulders',tags:['backlighting','rim light'],re:/역광|림라이트|후광/i},
-   {id:'l_dim',ko:'어둑하고 은은한 조명',en:'illuminated by dim moody warm interior lighting with soft shadows',tags:['dim lighting','warm interior'],re:/어둑한|어두운\s*조명|은은한\s*조명|무드등/i},
-   {id:'l_moon',ko:'밤·창가 달빛',en:'washed in cool silvery moonlight filtering through the window at night',tags:['moonlight','night'],re:/달빛|월광|밤\s*하늘|한밤/i},
-   {id:'l_neon',ko:'도시 야경·네온',en:'lit softly by colorful glowing city lights and neon reflections outside',tags:['city lights through window','neon lights'],re:/도시\s*야경|야경|네온/i},
-   {id:'l_morning',ko:'아침 햇살',en:'drenched in soft bright morning sunlight with gentle dust motes',tags:['morning','sunlight'],re:/아침\s*햇살|아침|햇살|햇빛/i},
-   {id:'l_rain',ko:'비 오는 창가',en:'with soft raindrops trickling down the misty windowpane in cool ambient light',tags:['rain','rainy window'],re:/비\s*오는|빗방울|장마|비내리/i}
-  ]}
+ const SLOT_META=[
+  {id:'cast',label:'인원·배치',multi:false,defaultOpen:false},
+  {id:'pov',label:'시점·카메라',multi:false,defaultOpen:false},
+  {id:'pose',label:'자세·체위',multi:false,defaultOpen:true},
+  {id:'inter',label:'2인+ 상호작용',multi:true,defaultOpen:true},
+  {id:'hands',label:'손·팔 동작',multi:true,defaultOpen:false},
+  {id:'legs',label:'다리·발 동작',multi:true,defaultOpen:false},
+  {id:'expr',label:'표정·시선·호흡',multi:true,defaultOpen:true},
+  {id:'cloth_state',label:'의상·착의 상태',multi:true,defaultOpen:false},
+  {id:'body_fx',label:'피부·땀·체액',multi:true,defaultOpen:false},
+  {id:'prop_act',label:'소품·오브젝트',multi:true,defaultOpen:false},
+  {id:'setting',label:'장소·배경',multi:false,defaultOpen:false},
+  {id:'light',label:'조명·날씨·연출',multi:false,defaultOpen:false},
+  {id:'dialogue',label:'말풍선·대사',multi:false,defaultOpen:false}
  ];
+ const VALID_SLOT_SET=new Set(SLOT_META.map(s=>s.id));
+ const SINGLE_SLOT_SET=new Set(SLOT_META.filter(s=>!s.multi).map(s=>s.id));
 
+ // Built-in mini fallback lexicon for high-frequency Korean nouns even before 8MB Codex finishes loading
+ const BUILTIN_NOUN_LEX={
+  clothing:{
+   '교복':'school uniform','세라복':'serafuku','블라우스':'blouse','와이셔츠':'white dress shirt','셔츠':'shirt',
+   '치마':'skirt','주름치마':'pleated skirt','미니스커트':'miniskirt','원피스':'dress','드레스':'dress',
+   '메이드복':'maid outfit','수영복':'swimsuit','비키니':'bikini','학교수영복':'school swimsuit','스쿨미즈':'school swimsuit',
+   '바니걸':'bunny suit','란제리':'lace lingerie','속옷':'underwear','브래지어':'bra','브라':'bra','팬티':'panties',
+   '스타킹':'pantyhose','검은 스타킹':'black pantyhose','사이하이':'thighhighs','니삭스':'kneehighs','가터벨트':'garter straps',
+   '가디건':'cardigan','스웨터':'sweater','니트':'knit sweater','후드티':'hoodie','자켓':'jacket','재킷':'jacket',
+   '코트':'coat','가죽 재킷':'leather jacket','바지':'pants','청바지':'jeans','반바지':'shorts','핫팬츠':'short shorts',
+   '체육복':'gym uniform','부르마':'buruma','기모노':'kimono','유카타':'yukata','차이나드레스':'china dress',
+   '앞치마':'apron','에이프런':'apron','간호사복':'nurse outfit','수녀복':'nun habit','오피스룩':'office lady suit','정장':'suit'
+  },
+  prop:{
+   '스마트폰':'a smartphone','핸드폰':'a smartphone','휴대폰':'a smartphone','카메라':'a camera',
+   '우산':'an umbrella','투명 우산':'a clear umbrella','양산':'a parasol','부채':'a folding fan',
+   '와인잔':'a wine glass','머그컵':'a mug','찻잔':'a teacup','물병':'a water bottle','캔음료':'a drink can',
+   '책':'a book','노트':'a notebook','편지':'a letter','펜':'a pen',
+   '베개':'a pillow','쿠션':'a plush cushion','인형':'a stuffed plushie','꽃다발':'a flower bouquet',
+   '검':'a sword','일본도':'a katana','총':'a handgun','지팡이':'a magic staff','랜턴':'a glowing lantern',
+   '목줄':'a leather leash','수갑':'handcuffs','밧줄':'red rope','로프':'rope','안대':'a blindfold','마이크':'a microphone'
+  },
+  anatomy:{
+   '가슴':'breasts','허벅지':'thighs','안쪽 허벅지':'inner thighs','허리':'waist','골반':'hips','엉덩이':'hips',
+   '목':'neck','목덜미':'nape of her neck','쇄골':'collarbone','어깨':'shoulders','등':'back','배':'stomach','아랫배':'lower stomach',
+   '뺨':'cheeks','볼':'cheek','입술':'lips','귀':'ear','손목':'wrists','발목':'ankles','발':'feet','발바닥':'soles','무릎':'knees','얼굴':'face'
+  },
+  setting:{
+   '침대':'a bed','침실':'a bedroom','소파':'a sofa','욕실':'a bathroom','욕조':'a bathtub','샤워실':'a shower booth',
+   '교실':'a classroom','책상':'a desk','보건실':'an infirmary','도서관':'a library','옥상':'a school rooftop',
+   '복도':'a hallway','계단':'a staircase','탈의실':'a dressing room','피팅룸':'a fitting room','화장실':'a restroom stall',
+   '호텔':'a hotel room','거실':'a living room','주방':'a kitchen','사무실':'an office','전철':'a train cabin',
+   '차':'a parked car','뒷골목':'a back alley','골목':'a narrow alley','해변':'a sandy beach','수영장':'a swimming pool',
+   '온천':'an outdoor hot spring','공원':'a quiet park','숲':'a forest','카페':'a cozy cafe','발코니':'a balcony'
+  },
+  hair:{
+   '머리카락':'hair','긴 머리':'long hair','생머리':'long straight hair','포니테일':'ponytail','트윈테일':'twintails',
+   '단발머리':'bob cut hair','앞머리':'bangs','땋은 머리':'braided hair','웨이브 머리':'wavy hair','흑발':'black hair','금발':'blonde hair','은발':'silver hair'
+  },
+  eyewear:{
+   '안경':'glasses','선글라스':'sunglasses','고글':'goggles','외알 안경':'monocle'
+  },
+  footwear:{
+   '구두':'high heels','하이힐':'high heels','운동화':'sneakers','로퍼':'loafers','부츠':'boots','슬리퍼':'slippers','실내화':'indoor shoes','샌들':'sandals'
+  }
+ };
+
+ const KO_STOPWORDS=new Set([
+  '그녀','그','여자','남자','소녀','소년','캐릭터','인물','사람','상대','서로','함께','같이',
+  '조금','약간','아주','매우','너무','정말','진짜','완전','느낌','분위기','장면','구도','상태','모습','연출','자세',
+  '하는','있는','되는','하고','하며','한','된','채로','채','위로','위에서','아래로','속에서','처럼','있게',
+  '해줘','그려줘','보이게','그리고','또는','및','등','중','때','듯','듯이','없이','받으며','받는','받아서','지으며','짓는','찍으며','찍는','보며','보는','쉬며','몰아쉬며','입고','들고','쥐고','잡고'
+ ]);
+ const KO_END_STRIP_RE=/(?:하면서|한\s*채로|한\s*채|하고\s*있는|하며|하고|하는|있는|되는|되게|하게|으로|에서|에게|한테|처럼|같이|에는|에도|까지|부터|이라|라고|이고|이며|이나|을|를|은|는|이|가|의|에|와|과|도|로)$/;
+
+ const SLOT_DEFS=SLOT_META.map(m=>({...m,items:[]}));
+ const SLOT_MAP=new Map(SLOT_DEFS.map(g=>[g.id,g]));
  const ALL_ITEMS=new Map();
- for(const g of SLOT_DEFS){for(const it of g.items)ALL_ITEMS.set(it.id,{...it,slot:g.id});}
+ const POSE_ID_MAP=new Map();
+ let PHRASE_MATCHERS=[];
+ let COMPILED_FRAMES=[];
+ let COMPILED_MODS=[];
+ let corpusCounts={builtinBlocks:0,builtinFrames:0,builtinMods:0,userRecords:0};
 
- const KO_STOPWORDS=new Set(['그녀','여자','남자','캐릭터','서로','조금','살짝','약간','아주','매우','너무','정말','진짜','완전','느낌','분위기','장면','구도','상태','모습','하는','있는','되는','하고','하며','채로','위로','위에서','아래로','속에서','처럼','같이','있게','해줘','그려줘','보이게','그리고','또는']);
- const KO_PARTICLE_RE=/(?:에서|으로|로써|까지|부터|처럼|같이|하면서|하며|하고|이고|에는|에도|에게|한테|을|를|은|는|이|가|의|에|와|과|도|로|채)$/;
+ function normalizeKoLookup(s){
+  return String(s||'').toLowerCase().replace(/[.~!?,·/()[\]'"`]+/g,' ').replace(/\s+/g,' ').trim();
+ }
+
+ function stripTrailingKoEnding(s){
+  let cur=normalizeKoLookup(s);
+  const prev=cur
+   .replace(/\s*(?:지으며|짓는|짓고|받으며|받는|받고|몰아쉬며|몰아쉬는|내쉬며|흘리며|흘리는)$/,'')
+   .replace(/(?:하면서|한\s*채로|한\s*채|된\s*채로?|하며|하고|하는|있는|되는|되게|하게|으며|면서|고서|으로|에서|에게|처럼|빛을|빛|며|고|는|은|던)$/,'')
+   .trim();
+  return prev.length>=2?prev:cur;
+ }
+
+ function escapeRegex(s){
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ }
+
+ function compileFrameRegex(pat){
+  // Tolerate 받침 variations automatically: {X}을 / {X}를 -> {X}(?:을|를)?, {X}이 / {X}가 -> {X}(?:이|가)?
+  const idx=pat.indexOf('{X}');
+  if(idx<0)return null;
+  const before=pat.slice(0,idx).trim();
+  let after=pat.slice(idx+3);
+  let particleRe='\\s*';
+  const pm=/^(을|를|이|가|은|는|과|와|으로|로)(?=\s|$)/.exec(after);
+  if(pm){
+   const p=pm[1];
+   after=after.slice(p.length).trim();
+   if(p==='을'||p==='를')particleRe='(?:[을를]\\s*|\\s+)';
+   else if(p==='이'||p==='가')particleRe='(?:[이가]\\s*|\\s+)';
+   else if(p==='은'||p==='는')particleRe='(?:[은는]\\s*|\\s+)';
+   else if(p==='과'||p==='와')particleRe='(?:[과와]\\s*|\\s+)';
+   else if(p==='으로'||p==='로')particleRe='(?:으로\\s*|로\\s*|\\s+)';
+  }else{
+   after=after.trim();
+   if(after)particleRe='\\s+';
+  }
+  const bRe=before?(escapeRegex(before).replace(/\\\s+/g,'\\s+')+'\\s*'):'(?:^|[\\s,·/])';
+  const aRe=after?escapeRegex(after).replace(/\\\s+/g,'\\s+'):'';
+  if(!before&&!aRe)return null;
+  try{
+   return new RegExp(bRe+'([가-힣a-zA-Z0-9_-]+(?:\\s+[가-힣a-zA-Z0-9_-]+)?)'+particleRe+aRe,'i');
+  }catch(_){
+   return null;
+  }
+ }
+
+ function loadUserRecords(){
+  try{
+   const raw=JSON.parse(localStorage.getItem(USER_JSONL_KEY)||'[]');
+   return Array.isArray(raw)?raw:[];
+  }catch(_){return [];}
+ }
+
+ function saveUserRecords(arr){
+  try{localStorage.setItem(USER_JSONL_KEY,JSON.stringify(arr));}catch(_){}
+ }
+
+ function rebuildIndex(){
+  for(const g of SLOT_DEFS)g.items=[];
+  ALL_ITEMS.clear();
+  POSE_ID_MAP.clear();
+  PHRASE_MATCHERS=[];
+  COMPILED_FRAMES=[];
+  COMPILED_MODS=[];
+
+  const base=root?.MB_PROSE_CORPUS_V5||{B:[],F:[],M:[]};
+  const bRows=Array.isArray(base.B)?base.B:[];
+  const fRows=Array.isArray(base.F)?base.F:[];
+  const mRows=Array.isArray(base.M)?base.M:[];
+
+  const framesById=new Map();
+  const modsById=new Map();
+
+  function addBlockObj(it){
+   if(!it||!it.id||!VALID_SLOT_SET.has(it.slot)||!it.ko||!it.en)return;
+   const prev=ALL_ITEMS.get(it.id);
+   if(prev){
+    const synSet=new Set(prev.syns);
+    for(const s of (it.syns||[]))if(s&&s!==prev.ko)synSet.add(s);
+    prev.syns=[...synSet];
+    if(it.enChar&&!prev.enChar)prev.enChar=it.enChar;
+    if(it.poseId&&!prev.poseId)prev.poseId=it.poseId;
+    return;
+   }
+   ALL_ITEMS.set(it.id,it);
+   const grp=SLOT_MAP.get(it.slot);
+   if(grp)grp.items.push(it);
+   if(it.poseId)POSE_ID_MAP.set(it.poseId,it.id);
+  }
+
+  const sList=Array.isArray(base.S)?base.S:SLOT_META.map(s=>s.id);
+  const aList=Array.isArray(base.A)?base.A:['clothing','prop','anatomy','setting','hair','footwear','eyewear'];
+  const tList=Array.isArray(base.T)?base.T:['intensity','speed','attitude','negation','spatial'];
+
+  for(const r of bRows){
+   const flags=Number(r[6]||0);
+   const slot=typeof r[1]==='number'?sList[r[1]]:r[1];
+   let ec=null;
+   if(Array.isArray(r[8])){
+    ec={};
+    if(r[8][0])ec.t=r[8][0];
+    if(r[8][1])ec.s=r[8][1];
+    if(r[8][2])ec.m=r[8][2];
+   }else if(r[8]&&typeof r[8]==='object'){
+    ec=r[8];
+   }
+   addBlockObj({
+    id:r[0],
+    slot,
+    ko:r[2],
+    syns:r[3]?String(r[3]).split('|').filter(Boolean):[],
+    en:r[4],
+    tags:r[5]?String(r[5]).split(',').filter(Boolean):[],
+    nsfw:Boolean(flags&1),
+    featured:Boolean(flags&2),
+    actors:Number(r[7]||1),
+    enChar:ec,
+    poseId:r[9]||''
+   });
+  }
+  for(const f of fRows){
+   const slot=typeof f[1]==='number'?sList[f[1]]:f[1];
+   const arg=typeof f[2]==='number'?aList[f[2]]:f[2];
+   framesById.set(f[0],{
+    id:f[0],slot,arg,
+    koPat:String(f[3]||'').split('|').filter(Boolean),
+    enTpl:f[4],
+    tags:f[5]?String(f[5]).split(',').filter(Boolean):[],
+    nsfw:Boolean(Number(f[6]||0)&1)
+   });
+  }
+  for(const m of mRows){
+   const type=typeof m[1]==='number'?tList[m[1]]:m[1];
+   const position=m[4]===1?'tail':(m[4]===0?'pre_verb':(m[4]||'pre_verb'));
+   modsById.set(m[0],{
+    id:m[0],type,
+    koPat:String(m[2]||'').split('|').filter(Boolean),
+    enAdv:m[3],position
+   });
+  }
+
+  const userRecs=loadUserRecords();
+  let validUserCount=0;
+  for(const u of userRecs){
+   if(!u||typeof u!=='object')continue;
+   const kind=u.kind||'block';
+   if(kind==='block'&&VALID_SLOT_SET.has(u.slot)&&u.id&&u.ko&&u.en){
+    let ec=null;
+    if(u.en_char&&typeof u.en_char==='object'){
+     ec={};
+     if(u.en_char.target)ec.t=String(u.en_char.target).trim();
+     if(u.en_char.source)ec.s=String(u.en_char.source).trim();
+     if(u.en_char.mutual)ec.m=String(u.en_char.mutual).trim();
+    }
+    addBlockObj({
+     id:String(u.id).trim(),
+     slot:u.slot,
+     ko:String(u.ko).trim(),
+     syns:Array.isArray(u.syns)?u.syns.map(x=>String(x).trim()).filter(Boolean):[],
+     en:String(u.en).trim(),
+     tags:Array.isArray(u.tags)?u.tags.map(x=>String(x).replace(/_/g,' ').trim().toLowerCase()).filter(Boolean):[],
+     nsfw:Boolean(u.nsfw),
+     featured:Boolean(u.featured),
+     actors:Number(u.actors||1),
+     enChar:ec,
+     poseId:u.pose_id?String(u.pose_id).trim():'',
+     isUser:true
+    });
+    validUserCount++;
+   }else if(kind==='frame'&&VALID_SLOT_SET.has(u.slot)&&u.id&&u.arg&&u.en_tpl&&Array.isArray(u.ko_pat)){
+    framesById.set(String(u.id).trim(),{
+     id:String(u.id).trim(),slot:u.slot,arg:String(u.arg).trim(),
+     koPat:u.ko_pat.map(x=>String(x).trim()).filter(x=>x.includes('{X}')),
+     enTpl:String(u.en_tpl).trim(),
+     tags:Array.isArray(u.tags)?u.tags.map(x=>String(x).replace(/_/g,' ').trim().toLowerCase()).filter(Boolean):[],
+     nsfw:Boolean(u.nsfw)
+    });
+    validUserCount++;
+   }else if(kind==='mod'&&u.id&&u.type&&u.en_adv&&Array.isArray(u.ko_pat)){
+    modsById.set(String(u.id).trim(),{
+     id:String(u.id).trim(),type:String(u.type).trim(),
+     koPat:u.ko_pat.map(x=>String(x).trim()).filter(Boolean),
+     enAdv:String(u.en_adv).trim(),
+     position:u.position?String(u.position).trim():'pre_verb'
+    });
+    validUserCount++;
+   }
+  }
+
+  corpusCounts={
+   builtinBlocks:bRows.length,
+   builtinFrames:fRows.length,
+   builtinMods:mRows.length,
+   totalBlocks:ALL_ITEMS.size,
+   totalFrames:framesById.size,
+   totalMods:modsById.size,
+   userRecords:validUserCount
+  };
+
+  // Build longest-first phrase index for blocks
+  const seenPhrase=new Set();
+  const rawPhrases=[];
+  for(const it of ALL_ITEMS.values()){
+   const terms=[it.ko,...(it.syns||[])];
+   for(const rawT of terms){
+    const norm=normalizeKoLookup(rawT);
+    if(!norm||norm.length<2)continue;
+    const key=it.id+'::'+norm;
+    if(!seenPhrase.has(key)){
+     seenPhrase.add(key);
+     rawPhrases.push({phrase:norm,len:norm.length,id:it.id,slot:it.slot,featured:it.featured?1:0});
+    }
+    const stem=stripTrailingKoEnding(norm);
+    if(stem&&stem.length>=2&&stem!==norm){
+     const skey=it.id+'::'+stem;
+     if(!seenPhrase.has(skey)){
+      seenPhrase.add(skey);
+      rawPhrases.push({phrase:stem,len:stem.length,id:it.id,slot:it.slot,featured:it.featured?1:0});
+     }
+    }
+   }
+  }
+  rawPhrases.sort((a,b)=>(b.len-a.len)||(b.featured-a.featured));
+  PHRASE_MATCHERS=rawPhrases;
+
+  // Compile frames longest-pattern-first
+  const frameMatchers=[];
+  for(const f of framesById.values()){
+   for(const pat of f.koPat){
+    const rx=compileFrameRegex(pat);
+    if(rx)frameMatchers.push({frame:f,pat,len:pat.length,rx});
+   }
+  }
+  frameMatchers.sort((a,b)=>b.len-a.len);
+  COMPILED_FRAMES=frameMatchers;
+
+  // Compile modifiers longest-first
+  const modMatchers=[];
+  for(const m of modsById.values()){
+   for(const pat of m.koPat){
+    const norm=normalizeKoLookup(pat);
+    if(norm&&norm.length>=1)modMatchers.push({mod:m,phrase:norm,len:norm.length});
+   }
+  }
+  modMatchers.sort((a,b)=>b.len-a.len);
+  COMPILED_MODS=modMatchers;
+ }
+
+ rebuildIndex();
 
  function loadStore(){
   try{
    const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
    return {
     enabled:raw?.enabled===true,
+    charEnabled:raw?.charEnabled===true,
     density:raw?.density==='rich'?'rich':'concise',
     koInput:typeof raw?.koInput==='string'?raw.koInput:'',
     customText:typeof raw?.customText==='string'?raw.customText:'',
     selected:raw?.selected&&typeof raw.selected==='object'?raw.selected:{}
    };
   }catch(_){
-   return {enabled:false,density:'concise',koInput:'',customText:'',selected:{}};
+   return {enabled:false,charEnabled:false,density:'concise',koInput:'',customText:'',selected:{}};
   }
  }
  let store=loadStore();
+ let lastInjectedMain='';
  function saveStore(){
   try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(_){}
  }
@@ -147,28 +372,72 @@
  function extractLiveTags(){
   const tags=new Set();
   try{
-   const p=window.rdNai?.readPrompt?.(false,true);
+   const p=root?.rdNai?.readPrompt?.(false,true);
    const blobs=[];
-   if(p?.pos)blobs.push(String(p.pos));
+   if(p?.pos){
+    let posStr=String(p.pos);
+    if(lastInjectedMain)posStr=posStr.split(lastInjectedMain).join('');
+    blobs.push(posStr);
+   }
    if(Array.isArray(p?.chars))p.chars.forEach(c=>{if(c?.text)blobs.push(String(c.text));});
    for(const b of blobs){
     for(const raw of b.split(',')){
      const clean=raw.replace(/^-?\d+(?:\.\d+)?::|::$/g,'').replace(/^(?:source|target|mutual)#/i,'').replace(/_/g,' ').trim().toLowerCase();
-     if(clean)tags.add(clean);
+     if(clean&&!clean.endsWith('.'))tags.add(clean);
     }
    }
   }catch(_){}
   return tags;
  }
 
+ function detectCastProfile(){
+  try{
+   const p=root?.rdNai?.readPrompt?.(false,true);
+   const chars=Array.isArray(p?.chars)?p.chars:[];
+   const posLow=String(p?.pos||'').toLowerCase();
+   let f=0,m=0;
+   for(const c of chars){
+    const t=String(c?.text||'').toLowerCase();
+    if(/\b(?:boy|male|1boy|man)\b/.test(t)&&!/\b(?:1girl|girl|female)\b/.test(t))m++;
+    else f++;
+   }
+   if(!chars.length){
+    if(/\b2girls\b|\byuri\b/.test(posLow))return {kind:'yuri',subj:'two women',total:2,f:2,m:0};
+    if(/\b2boys\b/.test(posLow)&&/\b1girl\b/.test(posLow))return {kind:'mmf',subj:'a woman',total:3,f:1,m:2};
+    if(/\b1boy\b/.test(posLow)&&/\b1girl\b/.test(posLow))return {kind:'hetero',subj:'a woman',total:2,f:1,m:1};
+    if(/\b1boy\b/.test(posLow)&&!/\b1girl\b/.test(posLow))return {kind:'solo_m',subj:'a man',total:1,f:0,m:1};
+    return {kind:'solo_f',subj:'a woman',total:1,f:1,m:0};
+   }
+   if(f>=2&&m===0)return {kind:'yuri',subj:'two women',total:f,f,m:0};
+   if(f===0&&m===1)return {kind:'solo_m',subj:'a man',total:1,f:0,m:1};
+   if(f===1&&m>=2)return {kind:'mmf',subj:'a woman',total:f+m,f,m};
+   if(f>=2&&m>=1)return {kind:'ffm',subj:'two women',total:f+m,f,m};
+   if(f===1&&m===1)return {kind:'hetero',subj:'a woman',total:2,f:1,m:1};
+   return {kind:'solo_f',subj:'a woman',total:chars.length||1,f:f||1,m};
+  }catch(_){
+   return {kind:'solo_f',subj:'a woman',total:1,f:1,m:0};
+  }
+ }
+
  function detectFromLiveState(){
-  const liveTags=extractLiveTags();
   const picked=new Set();
   const singleDone=new Set();
+  // 1. Direct pose_id match from Builder's active pose object
+  try{
+   const curPose=typeof root?.getCurrentPoseObj==='function'?root.getCurrentPoseObj():null;
+   if(curPose?.id&&POSE_ID_MAP.has(curPose.id)){
+    picked.add(POSE_ID_MAP.get(curPose.id));
+    singleDone.add('pose');
+   }
+  }catch(_){}
+
+  const liveTags=extractLiveTags();
   for(const g of SLOT_DEFS){
    for(const it of g.items){
     if(!g.multi&&singleDone.has(g.id))continue;
-    const hit=it.tags.some(t=>liveTags.has(t.toLowerCase()));
+    if(!it.tags||!it.tags.length)continue;
+    // Prefer featured blocks or multi-tag precision matches
+    const hit=it.featured?it.tags.some(t=>liveTags.has(t)):it.tags.every(t=>liveTags.has(t));
     if(hit){
      picked.add(it.id);
      if(!g.multi)singleDone.add(g.id);
@@ -178,120 +447,428 @@
   return picked;
  }
 
+ const ARG_AFFINITY={
+  clothing:new Set(['clothing']),
+  prop:new Set(['equipment','scenery','other']),
+  anatomy:new Set(['appearance','pose']),
+  setting:new Set(['scenery']),
+  hair:new Set(['appearance']),
+  eyewear:new Set(['clothing','appearance']),
+  footwear:new Set(['clothing'])
+ };
+
+ function isExactCodexLexHit(h,queryStr){
+  const foldLoan=s=>String(s||'').replace(/\([^)]*\)/g,'').replace(/[\s_-]+/g,'').replace(/롤리/g,'로리').toLowerCase();
+  const qComp=foldLoan(queryStr);
+  if(!qComp)return false;
+  const r=Array.isArray(h)?h:(Array.isArray(h?.r)?h.r:null);
+  if(!r){
+   const t=foldLoan(h?.nai||h?.tag||'');
+   return t===qComp;
+  }
+  if(foldLoan(r[10]||r[0]||'')===qComp||foldLoan(r[0]||'')===qComp)return true;
+  if(r[5]&&String(r[5]).length<=16&&!/임$|됨$|함$/.test(String(r[5]))&&foldLoan(r[5])===qComp)return true;
+  for(const col of [r[6],r[7]]){
+   if(!col)continue;
+   for(const rawItem of String(col).split(',')){
+    const c=foldLoan(rawItem);
+    if(c&&c===qComp)return true;
+   }
+  }
+  return false;
+ }
+
+ function resolveKoreanNounForFrame(rawNoun,argKind,allowAnyDomain){
+  const trySingle=(token)=>{
+   const clean=String(token||'').replace(KO_END_STRIP_RE,'').trim();
+   if(!clean||clean.length<1||KO_STOPWORDS.has(clean))return null;
+   if(/^[a-z0-9][a-z0-9\s'-]*$/i.test(clean)){
+    return {en:clean.toLowerCase(),tag:clean.toLowerCase(),matchedKo:token};
+   }
+   const lex=BUILTIN_NOUN_LEX[argKind];
+   if(lex&&lex[clean]){
+    const en=lex[clean];
+    return {en,tag:en.replace(/^(?:a|an)\s+/i,''),matchedKo:token};
+   }
+   for(const [k,tbl] of Object.entries(BUILTIN_NOUN_LEX)){
+    if((allowAnyDomain||k===argKind||!ARG_AFFINITY[argKind])&&tbl[clean]){
+     const en=tbl[clean];
+     return {en,tag:en.replace(/^(?:a|an)\s+/i,''),matchedKo:token};
+    }
+   }
+   const codexSearch=root?.rdMb401Codex?.searchCodexSmart;
+   if(typeof codexSearch==='function'){
+    try{
+     const qLookup=clean.replace(/롤리/g,'로리');
+     const rawRes=codexSearch(qLookup,{limit:12});
+     const rawHits=Array.isArray(rawRes)?rawRes:(Array.isArray(rawRes?.rows)?rawRes.rows.slice(0,16):[]);
+     const hits=rawHits.filter(h=>isExactCodexLexHit(h,qLookup));
+     if(hits.length){
+      const allowed=allowAnyDomain?null:ARG_AFFINITY[argKind];
+      const rowCat=h=>Array.isArray(h)?String(h[2]||''):(h?.cat||(Array.isArray(h?.r)?String(h.r[2]||''):''));
+      const rowTag=h=>Array.isArray(h)?String(h[10]||h[0]||''):String(h?.nai||h?.tag||(Array.isArray(h?.r)?(h.r[10]||h.r[0]||''):''));
+      let chosen=null;
+      if(allowed){
+       chosen=hits.find(h=>allowed.has(rowCat(h)));
+      }
+      if(!chosen&&allowAnyDomain)chosen=hits[0];
+      if(!chosen&&!allowed)chosen=hits[0];
+      const rawTag=chosen?rowTag(chosen):'';
+      const cleanTag=String(rawTag||'').replace(/_/g,' ').trim().toLowerCase();
+      if(cleanTag&&/^[a-z0-9][a-z0-9\s'-]*$/.test(cleanTag)){
+       let enNoun=cleanTag;
+       if(!allowAnyDomain&&argKind==='prop'&&!/s$/.test(enNoun)&&!/^(?:a|an)\s/.test(enNoun)){
+        enNoun=(/^[aeiou]/.test(enNoun)?'an ':'a ')+enNoun;
+       }else if(!allowAnyDomain&&argKind==='setting'&&!/s$/.test(enNoun)&&!/^(?:a|an)\s/.test(enNoun)){
+        enNoun=(/^[aeiou]/.test(enNoun)?'an ':'a ')+enNoun;
+       }
+       return {en:enNoun,tag:cleanTag,matchedKo:token};
+      }
+     }
+    }catch(_){}
+   }
+   return null;
+  };
+  const direct=trySingle(rawNoun);
+  if(direct)return direct;
+  // If 2-word capture included an adjacent word (e.g. "앞에서 스마트폰"), retry rightmost noun ("스마트폰")
+  const parts=String(rawNoun||'').trim().split(/\s+/);
+  if(parts.length===2){
+   const right=trySingle(parts[1]);
+   if(right)return {...right,prefixKeep:parts[0]};
+  }
+  return null;
+ }
+
+ function isBoundaryChar(str,idx){
+  if(idx<0||idx>=str.length)return true;
+  const ch=str[idx];
+  return /[\s,./·+~!?()[\]'"`-]/.test(ch);
+ }
+
+ function isKoreanEndBoundary(str,endIdx){
+  if(endIdx>=str.length)return true;
+  const tail=str.slice(endIdx);
+  if(/^[\s,./·+~!?()[\]'"`-]/.test(tail))return true;
+  // Allow common Korean verbal/particle suffixes right after a matched root
+  if(/^(?:하며|하고|하면서|한\s*채로?|된\s*채로?|하는|있는|되는|으며|면서|고서|으로|에서|에게|처럼|에는|에도|이라|이고|이며|며|고|는|은|던|을|를|이|가|의|에|와|과|도|로)(?=[\s,./·+~!?()[\]'"`-]|$)/.test(tail))return true;
+  return false;
+ }
+
  function parseKoreanText(text){
   const src=String(text||'').trim();
   const picked=new Set();
   const singleDone=new Set();
-  const matchedSpans=[];
+  const frameClauses=[];
+  const modAdvs=[];
+  const tailMods=[];
+  const extraByCat={clothing:[],equipment:[],scenery:[],appearance:[],other:[]};
   const extraTags=[];
   const extraEn=[];
   const unmatched=[];
-  if(!src)return {picked,extraTags,extraEn,unmatched};
+  let dialogueClause='';
 
-  for(const g of SLOT_DEFS){
-   for(const it of g.items){
-    if(!g.multi&&singleDone.has(g.id))continue;
-    const m=src.match(it.re);
-    if(m){
-     picked.add(it.id);
-     if(!g.multi)singleDone.add(g.id);
-     matchedSpans.push(m[0]);
-    }
+  if(!src){
+   return {picked,frameClauses,modAdvs,tailMods,dialogueClause,extraByCat,extraTags,extraEn,unmatched};
+  }
+
+  let work=src;
+
+  // Stage 1: Quoted speech bubble / dialogue extraction ("..."라고 말하며 / 말풍선 "...")
+  const dlgRe=/(?:말풍선\s*)?["“]([^"”]{1,80})["”]\s*(?:이?라고\s*(?:말하[며고는]?|외치[며고는]?|속삭이[며고는]?|중얼거리[며고는]?))?/g;
+  let dm;
+  while((dm=dlgRe.exec(work))){
+   const quote=dm[1].trim();
+   if(quote){
+    dialogueClause=`with a speech bubble reading "${quote}"`;
+    if(!extraTags.includes('speech bubble'))extraTags.push('speech bubble');
+    singleDone.add('dialogue');
    }
   }
+  work=work.replace(dlgRe,' ');
 
-  let remainder=src;
-  for(const sp of matchedSpans){
-   if(sp)remainder=remainder.split(sp).join(' ');
-  }
-  const chunks=remainder.split(/[,\n/·+]+/).map(s=>s.trim()).filter(Boolean);
-  const codexSearch=window.rdMb401Codex?.searchCodexSmart;
-  const seenExtra=new Set();
-  for(const ch of chunks){
-   const words=ch.split(/\s+/).map(w=>w.replace(/[.~!?'"()[\]]+/g,'').trim()).filter(Boolean);
-   for(const rawW of words){
-    const stem=rawW.replace(KO_PARTICLE_RE,'').trim();
-    if(!stem||stem.length<2||KO_STOPWORDS.has(rawW)||KO_STOPWORDS.has(stem))continue;
-    if(/^[a-z0-9\s_-]+$/i.test(stem)){
-     if(!seenExtra.has(stem.toLowerCase())){seenExtra.add(stem.toLowerCase());extraEn.push(stem);extraTags.push(stem);}
-     continue;
+  // Stage 2: "{X}" Dynamic Grammar Frames x 42,275 Codex Nouns
+  const clauses=work.split(/[,\n/·+]+/).map(s=>s.trim()).filter(Boolean);
+  const remainingClauses=[];
+  for(const cl of clauses){
+   let cur=cl;
+   for(const fm of COMPILED_FRAMES){
+    if(SINGLE_SLOT_SET.has(fm.frame.slot)&&singleDone.has(fm.frame.slot))continue;
+    const m=fm.rx.exec(cur);
+    if(!m)continue;
+    const rawX=m[1].trim();
+    if(rawX.split(/\s+/).length>3)continue;
+    const allowAny=/without\s+\{X\}/i.test(fm.frame.enTpl)||/without/i.test(fm.frame.id);
+    const resolved=resolveKoreanNounForFrame(rawX,fm.frame.arg,allowAny);
+    if(!resolved)continue;
+    // Strip duplicate article when enTpl already has "a {X}" / "an {X}" / "her {X}"
+    let subEn=resolved.en;
+    if(/(?:\ba|\ban|\bher|\bhis|\btheir|\btattered|\bsoaked|\boversized|\btight|\bsheer)\s+\{X\}/i.test(fm.frame.enTpl)){
+     subEn=subEn.replace(/^(?:a|an)\s+/i,'');
     }
-    let resolved=false;
-    if(typeof codexSearch==='function'){
-     try{
-      const hits=codexSearch(stem,{limit:1});
-      const top=Array.isArray(hits)&&hits[0];
-      const topTag=top&&(top.nai||top.tag||(Array.isArray(top.r)?String(top.r[10]||top.r[0]):''));
-      const cleanTag=String(topTag||'').replace(/_/g,' ').trim();
-      if(cleanTag&&!seenExtra.has(cleanTag.toLowerCase())){
-       seenExtra.add(cleanTag.toLowerCase());
+    const enExpanded=fm.frame.enTpl.split('{X}').join(subEn);
+    const keepLeft=resolved.prefixKeep?(resolved.prefixKeep+' '):'';
+    const matchedLabel=resolved.prefixKeep?m[0].replace(resolved.prefixKeep,'').trim():m[0].trim();
+    frameClauses.push({
+     slot:fm.frame.slot,
+     ko:matchedLabel,
+     en:enExpanded,
+     tags:[resolved.tag,...fm.frame.tags]
+    });
+    if(!extraTags.includes(resolved.tag))extraTags.push(resolved.tag);
+    for(const t of fm.frame.tags)if(!extraTags.includes(t))extraTags.push(t);
+    if(SINGLE_SLOT_SET.has(fm.frame.slot))singleDone.add(fm.frame.slot);
+    cur=(cur.slice(0,m.index)+' '+keepLeft+cur.slice(m.index+m[0].length)).trim();
+   }
+   if(cur)remainingClauses.push(cur);
+  }
+
+  // Stage 3: Longest-Match-First Phrase Block Matcher & Modifiers
+  let normWork=normalizeKoLookup(remainingClauses.join(' , '));
+
+  // Match blocks longest-first BEFORE short adverbs so multi-word phrases containing adverbs match intact
+  for(const pm of PHRASE_MATCHERS){
+   if(SINGLE_SLOT_SET.has(pm.slot)&&singleDone.has(pm.slot))continue;
+   const idx=normWork.indexOf(pm.phrase);
+   if(idx<0)continue;
+   const endIdx=idx+pm.len;
+   if(!isBoundaryChar(normWork,idx-1)||!isKoreanEndBoundary(normWork,endIdx))continue;
+   picked.add(pm.id);
+   if(SINGLE_SLOT_SET.has(pm.slot))singleDone.add(pm.slot);
+   // Mask matched span including trailing particle/connector
+   let maskEnd=endIdx;
+   const tailMatch=/^(?:하며|하고|하면서|한\s*채로?|하는|있는|으로|에서|에게|처럼|에는|에도|이라|이고|이며|을|를|은|는|이|가|의|에|와|과|도|로)/.exec(normWork.slice(endIdx));
+   if(tailMatch)maskEnd+=tailMatch[0].length;
+   normWork=normWork.slice(0,idx)+' '.repeat(maskEnd-idx)+normWork.slice(maskEnd);
+  }
+
+  // Extract Korean modifiers (intensity, speed, attitude, spatial)
+  const seenModType=new Set();
+  for(const mm of COMPILED_MODS){
+   const idx=normWork.indexOf(mm.phrase);
+   if(idx<0)continue;
+   const endIdx=idx+mm.len;
+   if(!isBoundaryChar(normWork,idx-1)||!isBoundaryChar(normWork,endIdx))continue;
+   if(mm.mod.position==='tail'){
+    if(!tailMods.some(x=>x.en===mm.mod.enAdv))tailMods.push({ko:mm.phrase,en:mm.mod.enAdv});
+   }else if(!seenModType.has(mm.mod.type)){
+    seenModType.add(mm.mod.type);
+    modAdvs.push({ko:mm.phrase,en:mm.mod.enAdv});
+   }
+   normWork=normWork.slice(0,idx)+' '.repeat(mm.len)+normWork.slice(endIdx);
+  }
+
+  // Stage 4: Category-Aware 42,275 Codex Smart Noun Fallback
+  const codexSearch=root?.rdMb401Codex?.searchCodexSmart;
+  const seenExtra=new Set(extraTags.map(t=>t.toLowerCase()));
+  const leftoverWords=normWork.split(/[\s,]+/).map(w=>w.trim()).filter(Boolean);
+
+  for(const rawW of leftoverWords){
+   const stem=rawW.replace(KO_END_STRIP_RE,'').trim();
+   if(!stem||stem.length<2||KO_STOPWORDS.has(rawW)||KO_STOPWORDS.has(stem))continue;
+   if(/^[a-z0-9_-]+$/i.test(stem)){
+    const cleanEn=stem.replace(/_/g,' ').toLowerCase();
+    if(!seenExtra.has(cleanEn)){
+     seenExtra.add(cleanEn);
+     extraByCat.other.push(cleanEn);
+     extraEn.push(cleanEn);
+     extraTags.push(cleanEn);
+    }
+    continue;
+   }
+   // Check builtin noun lexicon first
+   let lexResolved=false;
+   for(const [argK,tbl] of Object.entries(BUILTIN_NOUN_LEX)){
+    if(tbl[stem]){
+     const cleanEn=tbl[stem].replace(/^(?:a|an)\s+/i,'');
+     if(!seenExtra.has(cleanEn)){
+      seenExtra.add(cleanEn);
+      const bucket=argK==='clothing'||argK==='footwear'||argK==='eyewear'?'clothing':argK==='prop'?'equipment':argK==='setting'?'scenery':'appearance';
+      extraByCat[bucket].push(tbl[stem]);
+      extraEn.push(cleanEn);
+      extraTags.push(cleanEn);
+     }
+     lexResolved=true;
+     break;
+    }
+   }
+   if(lexResolved)continue;
+
+   let resolved=false;
+   if(typeof codexSearch==='function'){
+    try{
+     const rawRes=codexSearch(stem,{limit:6});
+     if(!rawRes?.fuzzy){
+      const list=Array.isArray(rawRes)?rawRes:(Array.isArray(rawRes?.rows)?rawRes.rows.slice(0,12):[]);
+      const top=list.find(h=>isExactCodexLexHit(h,stem));
+      const topTag=top&&(Array.isArray(top)?String(top[10]||top[0]||''):String(top.nai||top.tag||(Array.isArray(top.r)?(top.r[10]||top.r[0]||''):'')));
+      const topCat=top&&(Array.isArray(top)?String(top[2]||''):String(top.cat||(Array.isArray(top.r)?(top.r[2]||''):'')));
+      const cleanTag=String(topTag||'').replace(/_/g,' ').trim().toLowerCase();
+      if(cleanTag&&!seenExtra.has(cleanTag)){
+       seenExtra.add(cleanTag);
+       const bucket=extraByCat[topCat]?topCat:'other';
+       extraByCat[bucket].push(cleanTag);
        extraEn.push(cleanTag);
        extraTags.push(cleanTag);
        resolved=true;
       }
-     }catch(_){}
-    }
-    if(!resolved)unmatched.push(rawW);
+     }
+    }catch(_){}
    }
+   if(!resolved)unmatched.push(rawW);
   }
-  return {picked,extraTags,extraEn,unmatched};
+
+  return {picked,frameClauses,modAdvs,tailMods,dialogueClause,extraByCat,extraTags,extraEn,unmatched};
+ }
+
+ function applyPreVerbAdverbs(clause,advList){
+  if(!clause||!advList||!advList.length)return clause;
+  const advStr=advList.slice(0,2).map(a=>a.en).join(' and ');
+  // Insert adverb right after leading participle ("kneeling..." -> "gently kneeling...")
+  if(/^[a-z]+(?:ing|ed)\b/i.test(clause)){
+   return advStr+' '+clause;
+  }
+  return clause+' '+advStr;
  }
 
  function buildSentenceFromIds(idSet,opts={}){
   const density=opts.density||store.density||'concise';
+  const frameClauses=Array.isArray(opts.frameClauses)?opts.frameClauses:[];
+  const modAdvs=Array.isArray(opts.modAdvs)?opts.modAdvs:[];
+  const tailMods=Array.isArray(opts.tailMods)?opts.tailMods:[];
+  const dialogueClause=String(opts.dialogueClause||'');
+  const extraByCat=opts.extraByCat||{};
   const extraEn=Array.isArray(opts.extraEn)?opts.extraEn:[];
-  const bySlot={pov:[],pose:[],hands:[],expr:[],body:[],setting:[],light:[]};
+
+  const bySlot={};
+  for(const m of SLOT_META)bySlot[m.id]=[];
   const koParts=[];
   const recTags=[];
   const seenTag=new Set();
+  const charTarget=[],charSource=[],charMutual=[];
+
   for(const g of SLOT_DEFS){
    for(const it of g.items){
     if(idSet.has(it.id)){
-     bySlot[g.id].push(it);
+     bySlot[g.id].push(it.en);
      koParts.push(it.ko);
-     for(const t of it.tags){
-      if(!seenTag.has(t)){seenTag.add(t);recTags.push(t);}
+     for(const t of (it.tags||[])){
+      if(t&&!seenTag.has(t)){seenTag.add(t);recTags.push(t);}
+     }
+     if(it.enChar){
+      if(it.enChar.t&&!charTarget.includes(it.enChar.t))charTarget.push(it.enChar.t);
+      if(it.enChar.s&&!charSource.includes(it.enChar.s))charSource.push(it.enChar.s);
+      if(it.enChar.m&&!charMutual.includes(it.enChar.m))charMutual.push(it.enChar.m);
      }
     }
    }
   }
-  for(const t of extraEn){if(!seenTag.has(t)){seenTag.add(t);recTags.push(t);}}
 
-  if(!koParts.length&&!extraEn.length){
-   return {en:'',ko:'',tags:[]};
+  for(const fc of frameClauses){
+   if(bySlot[fc.slot])bySlot[fc.slot].push(fc.en);
+   koParts.push(fc.ko);
+   for(const t of (fc.tags||[])){
+    if(t&&!seenTag.has(t)){seenTag.add(t);recTags.push(t);}
+   }
+  }
+  if(dialogueClause){
+   bySlot.dialogue.push(dialogueClause);
+   koParts.push('대사 말풍선');
+  }
+  for(const ma of modAdvs)koParts.push(ma.ko);
+  for(const tm of tailMods)koParts.push(tm.ko);
+  for(const t of extraEn){if(t&&!seenTag.has(t)){seenTag.add(t);recTags.push(t);}}
+
+  // Route category-aware fallback nouns into natural phrases
+  if(Array.isArray(extraByCat.clothing)&&extraByCat.clothing.length){
+   bySlot.cloth_state.push('wearing '+extraByCat.clothing.slice(0,3).join(' and '));
+  }
+  if(Array.isArray(extraByCat.equipment)&&extraByCat.equipment.length){
+   bySlot.prop_act.push('with '+extraByCat.equipment.slice(0,2).join(' and '));
+  }
+  if(Array.isArray(extraByCat.scenery)&&extraByCat.scenery.length&&!bySlot.setting.length){
+   bySlot.setting.push('amid '+extraByCat.scenery.slice(0,2).join(' and '));
+  }
+  if(Array.isArray(extraByCat.appearance)&&extraByCat.appearance.length){
+   bySlot.body_fx.push('featuring '+extraByCat.appearance.slice(0,2).join(' and '));
+  }
+  const plainOther=Array.isArray(extraByCat.other)?extraByCat.other:(
+   (!opts.extraByCat&&extraEn.length)?extraEn:[]
+  );
+
+  const hasAny=Object.values(bySlot).some(arr=>arr.length>0)||plainOther.length>0;
+  if(!hasAny){
+   return {en:'',ko:'',tags:[],charMap:{target:'',source:'',mutual:''}};
   }
 
-  const pov=bySlot.pov[0]?.en||'';
-  const pose=bySlot.pose[0]?.en||'';
-  const setting=bySlot.setting[0]?.en||'';
-  const light=bySlot.light[0]?.en||'';
-  const hands=bySlot.hands.map(x=>x.en);
-  const exprs=bySlot.expr.map(x=>x.en);
-  const bodies=bySlot.body.map(x=>x.en);
+  const castProf=detectCastProfile();
+  const castClause=bySlot.cast[0]||'';
+  const pov=bySlot.pov[0]||'';
+  let pose=bySlot.pose[0]||'';
+  const setting=bySlot.setting[0]||'';
+  const light=bySlot.light[0]||'';
+  const dlg=bySlot.dialogue[0]||'';
+  const inters=bySlot.inter;
+  const hands=[...bySlot.hands,...bySlot.legs];
+  const exprs=bySlot.expr;
+  const cloths=bySlot.cloth_state;
+  const bodyFxs=bySlot.body_fx;
+  const props=bySlot.prop_act;
 
-  // Determine subject cleanly without repeating "a woman"
-  const isYuri=bySlot.pose[0]?.id==='pose_yuri';
-  const subj=isYuri?'':'a woman ';
+  if(modAdvs.length){
+   if(pose)pose=applyPreVerbAdverbs(pose,modAdvs);
+   else if(inters.length)inters[0]=applyPreVerbAdverbs(inters[0],modAdvs);
+   else if(hands.length)hands[0]=applyPreVerbAdverbs(hands[0],modAdvs);
+  }
+
+  // Subject assembly without duplicating subjects already embedded in castClause or multi-char pose
+  const startsWithNounSubj=/^(?:a |an |two |three |multiple |one )/i.test(pose);
+  const tagYuri=seenTag.has('2girls')||seenTag.has('yuri')||/두\s*여자|여자\s*둘|소녀\s*둘|백합/.test(String(opts.koRaw||store.koInput||''));
+  const subj=castClause||(tagYuri?'two women':(castProf.subj||'a woman'));
   const coreClauses=[];
-  if(pose)coreClauses.push(isYuri?pose:(subj+pose));
-  else if(hands.length||exprs.length||bodies.length||setting)coreClauses.push('a woman');
+  if(pose){
+   coreClauses.push(startsWithNounSubj?pose:(subj+' '+pose));
+  }else{
+   coreClauses.push(subj);
+  }
 
   if(setting)coreClauses.push(setting);
-  if(hands.length)coreClauses.push('while '+hands.slice(0,2).join(' and '));
+  if(inters.length)coreClauses.push(inters.slice(0,2).join(' and '));
+  if(hands.length){
+   const hJoin=hands.slice(0,2).join(' and ');
+   coreClauses.push(/^(?:with|resting|gripping|pressing|holding|raising|wrapping|curling)/i.test(hJoin)?('while '+hJoin).replace(/^while with /i,'with '):hJoin);
+  }
+  if(props.length)coreClauses.push(props[0]);
 
   let s1=coreClauses.join(' ').replace(/\s+/g,' ').trim();
   if(pov){
-   s1=s1?(pov+' of '+s1):pov;
+   if(/^first-person/i.test(pov))s1=s1?(pov+' of '+s1):pov;
+   else s1=s1?(s1+', '+pov):pov;
   }
+
+  const charMap={
+   target:charTarget.slice(0,2).join(' '),
+   source:charSource.slice(0,2).join(' '),
+   mutual:charMutual.slice(0,2).join(' ')
+  };
+
   if(density==='concise'){
    const tail=[];
+   if(cloths.length)tail.push(cloths.slice(0,2).join(', '));
    if(exprs.length)tail.push(exprs.slice(0,2).join(', '));
-   if(bodies.length)tail.push(bodies[0]);
+   if(bodyFxs.length)tail.push(bodyFxs[0]);
    if(light)tail.push(light);
-   if(extraEn.length)tail.push('featuring '+extraEn.slice(0,4).join(', '));
+   if(dlg)tail.push(dlg);
+   for(const tm of tailMods)tail.push(tm.en);
+   if(plainOther.length)tail.push('featuring '+plainOther.slice(0,3).join(', '));
    if(tail.length)s1=s1?(s1+', '+tail.join(', ')):tail.join(', ');
    const en=s1?s1.charAt(0).toUpperCase()+s1.slice(1)+'.':'';
-   return {en,ko:koParts.join(' · ')+(extraEn.length?(' · +'+extraEn.slice(0,4).join(', ')):''),tags:recTags};
+   return {
+    en,
+    ko:koParts.join(' · ')+(extraEn.length?(' · +'+extraEn.slice(0,4).join(', ')):''),
+    tags:recTags,
+    charMap
+   };
   }
 
   // Rich 2-sentence mode
@@ -301,93 +878,159 @@
   if(first)first=first.charAt(0).toUpperCase()+first.slice(1)+'.';
 
   const s2Parts=[];
-  if(bodies.length)s2Parts.push(bodies.slice(0,2).join(', '));
+  if(cloths.length)s2Parts.push(cloths.slice(0,2).join(', '));
+  if(bodyFxs.length)s2Parts.push(bodyFxs.slice(0,2).join(', '));
   if(hands.length>2)s2Parts.push(hands.slice(2,4).join(' and '));
+  if(props.length>1)s2Parts.push(props[1]);
   if(light)s2Parts.push(light);
-  if(extraEn.length)s2Parts.push('with subtle details of '+extraEn.slice(0,4).join(', '));
+  if(dlg)s2Parts.push(dlg);
+  for(const tm of tailMods)s2Parts.push(tm.en);
+  if(plainOther.length)s2Parts.push('with subtle details of '+plainOther.slice(0,4).join(', '));
   let second=s2Parts.filter(Boolean).join(', ').trim();
   if(second)second=second.charAt(0).toUpperCase()+second.slice(1)+'.';
 
   const en=[first,second].filter(Boolean).join(' ');
-  return {en,ko:koParts.join(' · ')+(extraEn.length?(' · +'+extraEn.slice(0,4).join(', ')):''),tags:recTags};
+  return {
+   en,
+   ko:koParts.join(' · ')+(extraEn.length?(' · +'+extraEn.slice(0,4).join(', ')):''),
+   tags:recTags,
+   charMap
+  };
  }
 
- function synthesizeCurrent(){
-  const liveSet=detectFromLiveState();
-  const parsed=parseKoreanText(store.koInput);
-  // Mode A: Always start with current Studio live tags, then layer Korean free-text on top
-  // (single-select slots explicitly typed in Korean override live tags for that slot)
-  const singleSlotMap=new Map();
-  for(const g of SLOT_DEFS){
-   if(!g.multi){
-    for(const it of g.items)singleSlotMap.set(it.id,g.id);
+  function synthesizeCurrent(){
+   const manualSet=getSelectedSet();
+   const parsed=parseKoreanText(store.koInput);
+   const liveSet=detectFromLiveState();
+   // Always start with current Studio live tags, then layer manual/Korean input on top
+   // (single-select slots set by Korean/manual input override live tags for that slot)
+   const singleSlotMap=new Map();
+   for(const g of SLOT_DEFS){
+    if(!g.multi){for(const it of g.items)singleSlotMap.set(it.id,g.id);}
    }
-  }
-  const koOverrideSlots=new Set();
-  for(const id of parsed.picked){
-   const s=singleSlotMap.get(id);
-   if(s)koOverrideSlots.add(s);
-  }
-  const merged=new Set();
-  for(const id of liveSet){
-   const s=singleSlotMap.get(id);
-   if(!s||!koOverrideSlots.has(s))merged.add(id);
-  }
-  for(const id of parsed.picked)merged.add(id);
-  const built=buildSentenceFromIds(merged,{density:store.density||'rich',extraEn:parsed.extraEn});
-  const liveItems=[];
-  for(const g of SLOT_DEFS){
-   for(const it of g.items){
-    if(liveSet.has(it.id))liveItems.push(it.ko);
+   const overrideSlots=new Set();
+   for(const id of manualSet){const s=singleSlotMap.get(id);if(s)overrideSlots.add(s);}
+   for(const id of parsed.picked){const s=singleSlotMap.get(id);if(s)overrideSlots.add(s);}
+   const merged=new Set();
+   for(const id of liveSet){
+    const s=singleSlotMap.get(id);
+    if(!s||!overrideSlots.has(s))merged.add(id);
    }
+   for(const id of manualSet)merged.add(id);
+   for(const id of parsed.picked)merged.add(id);
+   const built=buildSentenceFromIds(merged,{
+    density:store.density,
+    frameClauses:parsed.frameClauses,
+    modAdvs:parsed.modAdvs,
+    tailMods:parsed.tailMods,
+    dialogueClause:parsed.dialogueClause,
+    extraByCat:parsed.extraByCat,
+    extraEn:parsed.extraEn
+   });
+   const liveItems=[];
+   for(const g of SLOT_DEFS){
+    for(const it of g.items){if(liveSet.has(it.id))liveItems.push(it.ko);}
+   }
+   return {...built,unmatched:parsed.unmatched,activeIds:merged,liveIds:liveSet,liveItems,extraTags:parsed.extraTags};
   }
-  return {...built,unmatched:parsed.unmatched,activeIds:merged,liveIds:liveSet,liveItems,extraTags:parsed.extraTags};
- }
 
  function getActiveClause(){
   if(!store.enabled)return '';
   const custom=String(store.customText||'').trim();
-  if(custom)return custom;
-  return synthesizeCurrent().en||'';
+  const out=custom||(synthesizeCurrent().en||'');
+  lastInjectedMain=out;
+  return out;
  }
 
- function mkProseIconSvg(sz){
-  const ns='http://www.w3.org/2000/svg';
-  const s=document.createElementNS(ns,'svg');
-  s.setAttribute('viewBox','0 0 24 24');
-  s.setAttribute('width',String(sz||16));
-  s.setAttribute('height',String(sz||16));
-  s.setAttribute('fill','none');
-  s.setAttribute('stroke','currentColor');
-  s.setAttribute('stroke-width','1.9');
-  s.setAttribute('stroke-linecap','round');
-  s.setAttribute('stroke-linejoin','round');
-  s.setAttribute('aria-hidden','true');
-  s.setAttribute('class','mb52129-prose-svg');
-  const p1=document.createElementNS(ns,'path');
-  p1.setAttribute('d','M4 6h9M8.5 4v2M6 6c.4 3.2 2.4 5.8 5.2 7.2M10.8 6c-.7 2.8-2.6 5.2-5.4 6.6');
-  const p2=document.createElementNS(ns,'path');
-  p2.setAttribute('d','M13.5 19l3.2-8.5L20 19M14.7 16.3h4.1');
-  s.append(p1,p2);
-  return s;
- }
-
- function syncBadge(){
-  const btn=document.getElementById('mb52129-main-prose-chip');
-  if(!btn)return;
-  const active=Boolean(store.enabled&&getActiveClause());
-  btn.classList.toggle('is-active',active);
-  btn.setAttribute('aria-pressed',String(active));
-  if(!btn.querySelector('.mb52129-prose-svg')){
-   const dot=document.createElement('span');
-   dot.className='mb52129-prose-dot';
-   dot.setAttribute('aria-hidden','true');
-   btn.replaceChildren(mkProseIconSvg(16),dot);
+ function getCharClauseForSlot(info={}){
+  if(!store.enabled||!store.charEnabled)return '';
+  const res=synthesizeCurrent();
+  const cm=res.charMap;
+  if(!cm||(!cm.target&&!cm.source&&!cm.mutual))return '';
+  const txt=String(info.text||'');
+  if(/\bmutual#/i.test(txt)&&cm.mutual)return cm.mutual;
+  if(/\btarget#/i.test(txt)&&cm.target)return cm.target;
+  if(/\bsource#/i.test(txt)&&cm.source)return cm.source;
+  if(Number(info.total||0)>=2){
+   if(cm.mutual)return cm.mutual;
+   if(info.isMale&&cm.source)return cm.source;
+   if(info.isFemale&&cm.target)return cm.target;
   }
-  const tip=active?'V5 자연어 번역 (메인 반영 중)':'V5 자연어 번역 열기';
-  btn.title=tip;
-  btn.setAttribute('aria-label',tip);
+  return '';
  }
+
+ function getCharClause(slotKey){
+  if(!store.enabled||!store.charEnabled)return '';
+  if(slotKey==='여')return getCharClauseForSlot({total:2,isFemale:true});
+  if(/^남\d+$/.test(String(slotKey||'')))return getCharClauseForSlot({total:2,isMale:true});
+  return '';
+ }
+
+ function importUserJsonlText(rawText){
+  const lines=String(rawText||'').split(/\r?\n/);
+  const existing=loadUserRecords();
+  const byId=new Map();
+  for(const item of existing){if(item?.id)byId.set(item.id,item);}
+  let added=0,invalid=0;
+  for(const line of lines){
+   const t=line.trim();
+   if(!t||t.startsWith('#')||t.startsWith('//'))continue;
+   try{
+    const obj=JSON.parse(t);
+    if(obj&&typeof obj==='object'&&obj.id){
+     byId.set(String(obj.id).trim(),obj);
+     added++;
+    }else invalid++;
+   }catch(_){invalid++;}
+  }
+  saveUserRecords([...byId.values()]);
+  rebuildIndex();
+  return {added,invalid,totalUser:byId.size,counts:corpusCounts};
+ }
+
+ function clearUserJsonl(){
+  saveUserRecords([]);
+  rebuildIndex();
+  return corpusCounts;
+ }
+
+  function mkProseIconSvg(sz){
+   const ns='http://www.w3.org/2000/svg';
+   const s=document.createElementNS(ns,'svg');
+   s.setAttribute('viewBox','0 0 24 24');
+   s.setAttribute('width',String(sz||16));
+   s.setAttribute('height',String(sz||16));
+   s.setAttribute('fill','none');
+   s.setAttribute('stroke','currentColor');
+   s.setAttribute('stroke-width','1.9');
+   s.setAttribute('stroke-linecap','round');
+   s.setAttribute('stroke-linejoin','round');
+   s.setAttribute('aria-hidden','true');
+   s.setAttribute('class','mb52129-prose-svg');
+   const p1=document.createElementNS(ns,'path');
+   p1.setAttribute('d','M4 6h9M8.5 4v2M6 6c.4 3.2 2.4 5.8 5.2 7.2M10.8 6c-.7 2.8-2.6 5.2-5.4 6.6');
+   const p2=document.createElementNS(ns,'path');
+   p2.setAttribute('d','M13.5 19l3.2-8.5L20 19M14.7 16.3h4.1');
+   s.append(p1,p2);
+   return s;
+  }
+
+  function syncBadge(){
+   const btn=document.getElementById('mb52129-main-prose-chip');
+   if(!btn)return;
+   const active=Boolean(store.enabled&&getActiveClause());
+   btn.classList.toggle('is-active',active);
+   btn.setAttribute('aria-pressed',String(active));
+   if(!btn.querySelector('.mb52129-prose-svg')){
+    const dot=document.createElement('span');
+    dot.className='mb52129-prose-dot';
+    dot.setAttribute('aria-hidden','true');
+    btn.replaceChildren(mkProseIconSvg(16),dot);
+   }
+   const tip=active?'V5 자연어 번역 (메인 반영 중)':'V5 자연어 번역 열기';
+   btn.title=tip;
+   btn.setAttribute('aria-label',tip);
+  }
 
  function mkEl(tag,cls,txt){
   const el=document.createElement(tag);
@@ -402,119 +1045,143 @@
   return b;
  }
 
- function openModal(anchorEl){
-  const dlgFn=typeof mb313Dialog==='function'?mb313Dialog:window.mb313Dialog;
-  if(typeof dlgFn!=='function'){
-   window.rdToast?.('자연어 번역을 불러오지 못했어요','warn');
-   return;
+  function openModal(anchorEl){
+   const dlgFn=typeof mb313Dialog==='function'?mb313Dialog:root?.mb313Dialog;
+   if(typeof dlgFn!=='function'){
+    root?.rdToast?.('자연어 번역을 불러오지 못했어요','warn');
+    return;
+   }
+   const ui=dlgFn('V5 자연어 번역',anchorEl||document.body);
+   if(!ui)return;
+   ui.d.classList.add('mb52129-prose-dlg');
+
+   const topBar=mkEl('div','mb52129-prose-top');
+   const enBtn=mkBtn('','mb52129-prose-toggle',()=>{
+    store.enabled=!store.enabled;
+    saveStore();
+    syncAll();
+    root?.generate?.();
+    root?.rdToast?.(store.enabled?'메인 프롬프트에 영문 자연어를 자동 반영해요':'메인 반영을 껐어요','ok');
+   });
+   const charBtn=mkBtn('','mb52129-prose-chip',()=>{
+    store.charEnabled=!store.charEnabled;
+    if(store.charEnabled&&!store.enabled)store.enabled=true;
+    saveStore();
+    syncAll();
+    root?.generate?.();
+    root?.rdToast?.(store.charEnabled?'다인 캐릭터 슬롯(She/He is...) 자연어도 함께 반영해요':'캐릭터 슬롯 자연어 반영을 껐어요','ok');
+   });
+   const resetBtn=mkBtn('초기화','mb52129-prose-chip is-ghost',()=>{
+    store.selected={};store.koInput='';store.customText='';
+    koArea.value='';
+    saveStore();
+    syncAll();
+    if(store.enabled)root?.generate?.();
+   });
+   topBar.append(enBtn,charBtn,resetBtn);
+
+   const liveBar=mkEl('div','mb52129-prose-live');
+   const liveHead=mkEl('span','mb52129-prose-live-h','현재 스튜디오 태그 자동 합산');
+   const livePills=mkEl('div','mb52129-prose-live-pills');
+   liveBar.append(liveHead,livePills);
+
+   const koSec=mkEl('div','mb52129-prose-sec');
+   koSec.append(mkEl('label','mb52129-prose-lbl-h','한글 상황·추가 묘사 입력 (오프라인 · 무검열)'));
+   const koArea=mkEl('textarea','mb52129-prose-ta');
+   koArea.rows=3;
+   koArea.placeholder='비워두면 현재 태그만으로 자동 번역돼요. 추가 상황(예: 도서관 창가에서 노을빛 받으며 와인잔을 쥐고)을 적으면 함께 합산돼요.';
+   koArea.value=store.koInput||'';
+   const unmBox=mkEl('div','mb52129-prose-unmatched');
+   koArea.addEventListener('input',()=>{
+    store.koInput=koArea.value;
+    store.customText='';
+    saveStore();
+    syncAll();
+    if(store.enabled)root?.generate?.();
+   });
+   koSec.append(koArea,unmBox);
+
+   const outSec=mkEl('div','mb52129-prose-out');
+   outSec.append(mkEl('span','mb52129-prose-lbl-h','V5 영문 자연어 번역 (직접 수정 가능)'));
+   const enArea=mkEl('textarea','mb52129-prose-en');
+   enArea.rows=4;
+   enArea.placeholder='현재 태그 또는 위 한글 입력이 영문 자연어로 자동 번역돼요.';
+   enArea.addEventListener('input',()=>{
+    store.customText=enArea.value;
+    saveStore();
+    syncBadge();
+    if(store.enabled)root?.generate?.();
+   });
+   const charPreview=mkEl('p','mb52129-prose-sum');
+   const koSummary=mkEl('p','mb52129-prose-sum');
+   outSec.append(enArea,charPreview,koSummary);
+
+   function syncAll(){
+    const res=synthesizeCurrent();
+    enBtn.textContent=store.enabled?'메인 반영: ON':'메인 반영: OFF';
+    enBtn.classList.toggle('is-on',store.enabled);
+    enBtn.setAttribute('aria-pressed',String(store.enabled));
+    charBtn.textContent=store.charEnabled?'캐릭터별 문장: ON':'캐릭터별 문장: OFF';
+    charBtn.classList.toggle('is-on',store.charEnabled);
+    charBtn.setAttribute('aria-pressed',String(store.charEnabled));
+
+    livePills.replaceChildren();
+    if(res.liveItems&&res.liveItems.length){
+     for(const item of res.liveItems.slice(0,12))livePills.append(mkEl('span','mb52129-live-pill',item));
+     if(res.liveItems.length>12)livePills.append(mkEl('span','mb52129-live-pill is-more','+'+(res.liveItems.length-12)));
+    }else{
+     livePills.append(mkEl('span','mb52129-live-empty','현재 감지된 체위·조명 태그 없음 · 한글 입력만으로 바로 번역돼요'));
+    }
+
+    if(document.activeElement!==enArea){
+     enArea.value=store.customText?store.customText:res.en;
+    }
+    const cm=res.charMap;
+    if(cm&&(cm.target||cm.source||cm.mutual)){
+     charPreview.hidden=false;
+     const parts=[];
+     if(cm.target)parts.push('[대상] '+cm.target);
+     if(cm.source)parts.push('[주체] '+cm.source);
+     if(cm.mutual)parts.push('[상호] '+cm.mutual);
+     charPreview.textContent='캐릭터 슬롯 문장: '+parts.join(' / ');
+    }else{
+     charPreview.hidden=true;
+    }
+    koSummary.textContent=res.ko?('합산 요소: '+res.ko):'스튜디오에서 태그를 담거나 위 한글칸에 상황을 적어보세요.';
+    unmBox.replaceChildren();
+    if(res.unmatched.length){
+     unmBox.hidden=false;
+     unmBox.append(mkEl('span','mb52129-unm-lbl','미인식 단어: '));
+     for(const u of res.unmatched.slice(0,8))unmBox.append(mkEl('span','mb52129-unm-pill',u));
+    }else{
+     unmBox.hidden=true;
+    }
+    syncBadge();
+   }
+
+   ui.content.append(topBar,liveBar,koSec,outSec);
+   syncAll();
+   ui.show();
+   try{
+    const p=root?.rdMb401Codex?.loadCodex?.();
+    if(p&&typeof p.then==='function')p.then(()=>{if(ui.d?.open){syncAll();if(store.enabled)root?.generate?.();}}).catch(()=>{});
+   }catch(_){}
   }
-  const ui=dlgFn('V5 자연어 번역',anchorEl||document.body);
-  if(!ui)return;
-  ui.d.classList.add('mb52129-prose-dlg');
-
-  // Top bar: Main reflect ON/OFF toggle + Reset
-  const topBar=mkEl('div','mb52129-prose-top');
-  const enBtn=mkBtn('', 'mb52129-prose-toggle', ()=>{
-   store.enabled=!store.enabled;
-   saveStore();
-   syncAll();
-   window.generate?.();
-   window.rdToast?.(store.enabled?'메인 프롬프트에 영문 자연어를 자동 반영해요':'메인 반영을 껐어요','ok');
-  });
-  const resetBtn=mkBtn('초기화','mb52129-prose-chip is-ghost',()=>{
-   store.selected={};store.koInput='';store.customText='';
-   koArea.value='';
-   saveStore();
-   syncAll();
-   if(store.enabled)window.generate?.();
-  });
-  topBar.append(enBtn,resetBtn);
-
-  // Always-on Studio Live Tag Summary Bar (Mode A)
-  const liveBar=mkEl('div','mb52129-prose-live');
-  const liveHead=mkEl('span','mb52129-prose-live-h','현재 스튜디오 태그 자동 합산');
-  const livePills=mkEl('div','mb52129-prose-live-pills');
-  liveBar.append(liveHead,livePills);
-
-  // Section 1: Korean Input
-  const koSec=mkEl('div','mb52129-prose-sec');
-  koSec.append(mkEl('label','mb52129-prose-lbl-h','한글 상황·추가 묘사 입력 (오프라인 · 무검열)'));
-  const koArea=mkEl('textarea','mb52129-prose-ta');
-  koArea.rows=3;
-  koArea.placeholder='비워두면 현재 태그만으로 자동 번역돼요. 추가 상황(예: 창밖 노을 역광, 시트 꽉 잡음)을 적으면 함께 합산돼요.';
-  koArea.value=store.koInput||'';
-  const unmBox=mkEl('div','mb52129-prose-unmatched');
-  koArea.addEventListener('input',()=>{
-   store.koInput=koArea.value;
-   store.customText='';
-   saveStore();
-   syncAll();
-   if(store.enabled)window.generate?.();
-  });
-  koSec.append(koArea,unmBox);
-
-  // Section 2: English Translation Output (Direct Edit supported)
-  const outSec=mkEl('div','mb52129-prose-out');
-  outSec.append(mkEl('span','mb52129-prose-lbl-h','V5 영문 자연어 번역 (직접 수정 가능)'));
-  const enArea=mkEl('textarea','mb52129-prose-en');
-  enArea.rows=4;
-  enArea.placeholder='현재 태그 또는 위 한글 입력이 영문 자연어로 자동 번역돼요.';
-  enArea.addEventListener('input',()=>{
-   store.customText=enArea.value;
-   saveStore();
-   syncBadge();
-   if(store.enabled)window.generate?.();
-  });
-  const koSummary=mkEl('p','mb52129-prose-sum');
-  outSec.append(enArea,koSummary);
-
-  function syncAll(){
-   const res=synthesizeCurrent();
-   enBtn.textContent=store.enabled?'메인 반영: ON':'메인 반영: OFF';
-   enBtn.classList.toggle('is-on',store.enabled);
-   enBtn.setAttribute('aria-pressed',String(store.enabled));
-
-   livePills.replaceChildren();
-   if(res.liveItems&&res.liveItems.length){
-    for(const item of res.liveItems.slice(0,12)){
-     livePills.append(mkEl('span','mb52129-live-pill',item));
-    }
-    if(res.liveItems.length>12){
-     livePills.append(mkEl('span','mb52129-live-pill is-more','+'+(res.liveItems.length-12)));
-    }
-   }else{
-    livePills.append(mkEl('span','mb52129-live-empty','현재 감지된 체위·조명 태그 없음 · 한글 입력만으로 바로 번역돼요'));
-   }
-
-   if(document.activeElement!==enArea){
-    enArea.value=store.customText?store.customText:res.en;
-   }
-   koSummary.textContent=res.ko?('합산 요소: '+res.ko):'스튜디오에서 태그를 담거나 위 한글칸에 상황을 적어보세요.';
-   unmBox.replaceChildren();
-   if(res.unmatched.length){
-    unmBox.hidden=false;
-    unmBox.append(mkEl('span','mb52129-unm-lbl','미인식 단어: '));
-    for(const u of res.unmatched.slice(0,8)){
-     unmBox.append(mkEl('span','mb52129-unm-pill',u));
-    }
-   }else{
-    unmBox.hidden=true;
-   }
-   syncBadge();
-  }
-
-  ui.content.append(topBar,liveBar,koSec,outSec);
-  syncAll();
-  ui.show();
- }
 
  const api={
   SLOT_DEFS,
+  getCorpusCounts:()=>({...corpusCounts}),
+  rebuildIndex,
+  importUserJsonlText,
+  clearUserJsonl,
   parseKoreanText,
   buildSentenceFromIds,
   synthesizeCurrent,
   getActiveClause,
+  getCharClause,
+  getCharClauseForSlot,
   isEnabled:()=>Boolean(store.enabled),
+  isCharEnabled:()=>Boolean(store.enabled&&store.charEnabled),
   openModal,
   syncBadge
  };

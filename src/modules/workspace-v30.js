@@ -7670,10 +7670,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
        text=at>=0?text.slice(0,at)+clause+', '+text.slice(at):text+', '+clause;
       }
      }
-    }else if(!raw&&!after&&!shot?.hideHip&&pose?.id==='1v1-dildo-use'){
-     // Existing partner-link repair is not a V5 setting.
-     if(slotKey==='여'&&!/target#/i.test(text))text+=', target#object insertion';
-     if(slotKey==='남1'&&!/source#/i.test(text))text+=', source#object insertion';
+    }else{
+     if(!raw&&!after&&!shot?.hideHip&&pose?.id==='1v1-dildo-use'){
+      // Existing partner-link repair is not a V5 setting.
+      if(slotKey==='여'&&!/target#/i.test(text))text+=', target#object insertion';
+      if(slotKey==='남1'&&!/source#/i.test(text))text+=', source#object insertion';
+     }
+     const charProse=slotKey&&slotKey!=='UC'?(window.MB_PROSE_V5?.getCharClause?.(slotKey)||''):'';
+     if(charProse&&!text.includes(charProse))text+=', '+charProse;
     }
    }
    return originalRenderBlock.call(this,title,text,raw,keepSlot,blockOpts);
