@@ -5882,17 +5882,59 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    }catch(e){if(timeout)throw new Error('AI 응답 시간 초과 (15초)');throw e;}
    finally{clearTimeout(timer);signal?.removeEventListener('abort',forward);}
   }
+  window.rdGetAiConnectionConfig=loadAiConfig;
+  window.rdOpenAiSettings=function(){
+   try{window.rdV27Menu?.(true);}catch(_){}
+   setTimeout(()=>{
+    const box=document.querySelector('#rd-v30-settings .mb560-ai-settings');
+    if(!box)return;
+    let p=box.parentElement;
+    while(p&&p!==document.body){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement;}
+    box.open=true;
+    try{box.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
+    const keyInput=box.querySelector('input[type="password"]');
+    if(keyInput&&!keyInput.value){try{keyInput.focus();}catch(_){}}
+   },60);
+  };
   function installAiSearchSettings(){
    const settings=$('rd-v30-settings');
    if(!settings||settings.querySelector('.mb560-ai-settings'))return;
    const api=[...settings.querySelectorAll('.r25-settings-group')].find(el=>el.querySelector('h3')?.textContent==='연결 · API')||settings;
    const box=node('details',null,'mb560-ai-settings');
-   box.append(node('summary',null,'','로컬 AI 검색 연결 (선택)'),
-    node('p',null,'','Ollama · Gemma · llama.cpp · OpenAI 호환. 버튼을 눌렀을 때만 검색어와 입력한 키를 지정한 서버에 보내요. 연결 설정은 설정 백업에 넣지 않아요.'));
+   box.append(node('summary',null,'','AI 번역 · 검색 연결 (OpenRouter · 로컬)'),
+    node('p',null,'','OpenRouter · Ollama · OpenAI 호환 API를 V5 자연어 번역과 AI 태그 검색에서 함께 써요. 키는 이 브라우저에만 저장되고 설정 백업에는 포함되지 않아요.'));
+   const presetRow=node('div',null,'mb560-ai-presets');
+   const presets=[
+    {label:'OpenRouter 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free',hint:'카드 없이 무료(일 50회) · 키만 붙여넣고 저장해요'},
+    {label:'DeepSeek V4.1 (추천)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',hint:'초저가·고품질·느슨한 검열 · OpenRouter 키 입력 후 저장해요'},
+    {label:'GLM 5.3 무료',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'z-ai/glm-5.3:free',hint:'무료 창작 모델 · OpenRouter 키 입력 후 저장해요'},
+    {label:'로컬 Ollama',endpoint:'http://127.0.0.1:11434/v1/chat/completions',model:'gemma4:e4b',hint:'PC 로컬 서버 · API 키는 비워둬도 돼요'}
+   ];
    const fields={};
+   const status=node('p',null,'mb560-ai-status');status.setAttribute('role','status');
+   for(const pr of presets){
+    const pb=button(pr.label,()=>{
+     fields.endpoint.value=pr.endpoint;
+     fields.model.value=pr.model;
+     status.textContent=pr.hint;
+     if(pr.endpoint.includes('openrouter.ai')&&!fields.key.value){try{fields.key.focus();}catch(_){}}
+    });
+    pb.className='mb560-ai-preset';
+    presetRow.append(pb);
+   }
+   box.append(presetRow);
+   const helpRow=node('p',null,'mb560-ai-help');
+   helpRow.append(document.createTextNode('OpenRouter 키 발급: '));
+   const helpLink=node('a',null,'mb560-ai-link','openrouter.ai/keys');
+   helpLink.href='https://openrouter.ai/keys';
+   helpLink.target='_blank';
+   helpLink.rel='noopener noreferrer';
+   helpRow.append(helpLink,document.createTextNode(' (sk-or- 로 시작)'));
+   box.append(helpRow);
    for(const [name,title,type,example] of [
-    ['endpoint','엔드포인트 URL','url','http://127.0.0.1:11434/v1/chat/completions'],
-    ['model','모델명','text','gemma4:e4b'],['key','API 키 (선택)','password','로컬 서버는 보통 필요 없음']
+    ['endpoint','엔드포인트 URL','url','https://openrouter.ai/api/v1/chat/completions'],
+    ['model','모델명','text','openrouter/free 또는 deepseek/deepseek-v4.1-flash-1214'],
+    ['key','API 키','password','sk-or-... (로컬 Ollama는 비워도 됨)']
    ]){
     const label=node('label',null,'mb560-ai-field'),input=node('input',null,'mb401-input');
     input.type=type;input.placeholder=example;input.autocomplete='off';input.spellcheck=false;
@@ -5900,22 +5942,23 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    }
    const fill=()=>{const cfg=loadAiConfig();for(const name in fields)fields[name].value=cfg?.[name]||'';};
    const draft=()=>Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
-   const status=node('p',null,'mb560-ai-status');status.setAttribute('role','status');
    let testController=null;
-   const test=button('로컬 AI 연결 테스트',async()=>{
+   const test=button('연결 테스트',async()=>{
     testController?.abort();
     const req=new AbortController();testController=req;
     status.textContent='연결 테스트 중…';test.disabled=true;
     try{
      await aiQuery(validAiConfig(draft()),'blue sky',req.signal);
-     if(!req.signal.aborted)status.textContent='연결 정상';
+     if(!req.signal.aborted)status.textContent='연결 정상 — V5 자연어 번역에서 바로 쓸 수 있어요';
     }catch(e){if(!req.signal.aborted)status.textContent=e.message;}
     finally{if(testController===req){testController=null;test.disabled=false;}}
    });
    function resetConnection(){
     try{localStorage.removeItem(AI_SEARCH_CFG_KEY);}
     catch(_){status.textContent='브라우저에서 연결을 지우지 못했어요';return;}
-    testController?.abort();aiConfigGeneration++;fill();refreshProPanels();status.textContent='AI 연결을 껐어요';
+    testController?.abort();aiConfigGeneration++;fill();refreshProPanels();
+    try{window.dispatchEvent(new CustomEvent('mb-ai-config-changed'));}catch(_){}
+    status.textContent='AI 연결을 껐어요';
    }
    const save=button('저장',()=>{
     try{
@@ -5923,7 +5966,9 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      if(!val.endpoint.trim()){resetConnection();return;}
      const cfg=validAiConfig(val);
      localStorage.setItem(AI_SEARCH_CFG_KEY,JSON.stringify({endpoint:cfg.endpoint,model:cfg.model,key:cfg.key}));
-     aiConfigGeneration++;refreshProPanels();status.textContent='이 브라우저에 저장했어요';
+     aiConfigGeneration++;refreshProPanels();
+     try{window.dispatchEvent(new CustomEvent('mb-ai-config-changed'));}catch(_){}
+     status.textContent='이 브라우저에 저장했어요';
     }catch(e){status.textContent=e.message;}
    });
    const reset=button('초기화',resetConnection);
