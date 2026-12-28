@@ -491,7 +491,7 @@
       model:cfg.model,
       stream:false,
       temperature:detailed?0.45:0.3,
-      max_tokens:detailed?360:220,
+      max_tokens:detailed?1000:800,
       messages:[
        {role:'system',content:sys},
        {role:'user',content:userMsg}
@@ -504,15 +504,27 @@
     throw new Error('AI 서버에 연결하지 못했어요. 네트워크 또는 엔드포인트 주소를 확인해 주세요.');
    }
    if(!res.ok){
-    if(res.status===401||res.status===403)throw new Error('API 키 인증에 실패했어요 ('+res.status+'). 설정에서 키를 확인해 주세요.');
-    if(res.status===402)throw new Error('OpenRouter 크레딧 잔액이 부족해요 (402). 무료 모델(:free)로 바꾸거나 크레딧을 확인해 주세요.');
-    if(res.status===429)throw new Error('무료 한도 초과 또는 요청이 몰렸어요 (429). 잠시 후 다시 시도해 주세요.');
-    throw new Error('AI 서버 오류 ('+res.status+')');
+    let detail='';
+    try{
+     const errTxt=await res.text();
+     try{const ej=JSON.parse(errTxt);detail=String(ej?.error?.message||ej?.message||'').trim();}
+     catch(_){detail=errTxt.trim();}
+    }catch(_){}
+    if(detail.length>140)detail=detail.slice(0,139)+'…';
+    if(res.status===401||res.status===403)throw new Error('API 키 인증 실패 ('+res.status+'). 설정에서 키를 확인해 주세요.');
+    if(res.status===402)throw new Error('OpenRouter 크레딧 잔액이 부족해요 (402). 무료 모델로 바꾸거나 크레딧을 확인해 주세요.');
+    if(res.status===429)throw new Error('무료 한도 초과 또는 요청이 몰렸어요 (429). 잠시 후 다시 시도하거나 다른 모델을 골라보세요.');
+    throw new Error('AI 서버 오류 ('+res.status+')'+(detail?': '+detail:''));
    }
    const data=await res.json();
-   const rawContent=data?.choices?.[0]?.message?.content;
+   const choice=data?.choices?.[0];
+   const rawContent=choice?.message?.content;
    if(typeof rawContent!=='string'||!rawContent.trim()){
-    throw new Error('AI가 빈 응답을 보냈어요. 다른 모델로 시도해 보세요.');
+    const reason=choice?.finish_reason||choice?.native_finish_reason||'';
+    const hasReasoning=Boolean(choice?.message?.reasoning||choice?.message?.reasoning_content);
+    if(reason==='content_filter')throw new Error('선택한 모델의 안전 필터에 걸렸어요. DeepSeek 등 검열이 느슨한 모델로 바꿔보세요.');
+    if(hasReasoning)throw new Error('추론 모델이 생각만 하고 본문을 비웠어요. 다른 모델(Gemma 4·DeepSeek 등)을 선택해 보세요.');
+    throw new Error('AI가 빈 응답을 보냈어요'+(reason?' ('+reason+')':'')+'. 다른 모델로 시도해 보세요.');
    }
    let out=rawContent
     .replace(/<think>[\s\S]*?<\/think>/gi,'')

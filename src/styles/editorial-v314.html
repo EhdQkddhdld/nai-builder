@@ -6961,15 +6961,47 @@ dialog.mb52129-inter-dlg .mb313-picker-body,dialog.mb52129-prose-dlg .mb313-pick
 .mb52129-prose-item{min-height:44px;padding:6px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#171A2A;color:#CBD5E1;font-size:13px;font-weight:600;cursor:pointer;}
 .mb52129-prose-item.active{border-color:rgba(123,136,255,.9);background:rgba(110,123,242,.32);color:#FFFFFF;}
 
-/* v5.21.33: OpenRouter AI Presets & Hybrid V5 Natural-Language Modal */
-body.rd-v30 #rd-v30-settings .mb560-ai-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 6px;}
-body.rd-v30 #rd-v30-settings .mb560-ai-presets .mb560-ai-preset{width:100%;min-height:42px;padding:6px 8px;border-radius:10px;border:1px solid rgba(123,136,255,.45);background:rgba(110,123,242,.15);color:#E0E7FF;font-size:13px;font-weight:700;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;}
-body.rd-v30 #rd-v30-settings .mb560-ai-presets .mb560-ai-preset:hover{background:rgba(110,123,242,.3);border-color:rgba(123,136,255,.85);}
-body.rd-v30.rd-theme-light #rd-v30-settings .mb560-ai-presets .mb560-ai-preset{background:rgba(90,103,224,.1);color:#312E81;border-color:rgba(90,103,224,.35);}
-body.rd-v30 .mb560-ai-help{margin:4px 0 8px;font-size:13px;color:#94A3B8;line-height:1.45;}
-body.rd-v30 .mb560-ai-link{color:#A5B4FC;font-weight:700;text-decoration:underline;}
-body.rd-v30.rd-theme-light .mb560-ai-help{color:#475569;}
-body.rd-v30.rd-theme-light .mb560-ai-link{color:#4338CA;}
+/* v5.21.34: Native Compact AI Connection Settings (Settings Card + Focused Dialog) */
+body.rd-v30 details.mb560-ai-settings{margin:8px 0 6px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#10121C;overflow:hidden;box-sizing:border-box;padding:0;}
+body.rd-v30 details.mb560-ai-settings > summary.mb560-ai-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;margin:0;list-style:none;cursor:pointer;background:transparent!important;border:0!important;box-shadow:none!important;color:#E2E8F0;font-size:13.5px;font-weight:700;box-sizing:border-box;}
+body.rd-v30 details.mb560-ai-settings > summary.mb560-ai-sum::-webkit-details-marker{display:none;}
+body.rd-v30 .mb560-ai-sum-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+body.rd-v30 .mb560-ai-badge{flex:0 0 auto;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(148,163,184,.16);color:#94A3B8;white-space:nowrap;}
+body.rd-v30 .mb560-ai-badge.is-on{background:rgba(16,185,129,.18);color:#6EE7B7;border:1px solid rgba(52,211,153,.4);}
+body.rd-v30 .mb560-ai-body{display:flex;flex-direction:column;gap:10px;padding:10px 12px 12px;border-top:1px solid rgba(255,255,255,.08);}
+body.rd-v30 .mb560-ai-field{display:flex;flex-direction:column;gap:5px;margin:0;min-width:0;}
+body.rd-v30 .mb560-ai-lbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+body.rd-v30 .mb560-ai-lbl{font-size:13px;font-weight:700;color:#94A3B8;}
+body.rd-v30 .mb560-ai-link{font-size:13px;font-weight:700;color:#A5B4FC;text-decoration:none;}
+body.rd-v30 .mb560-ai-link:hover{text-decoration:underline;}
+body.rd-v30 .mb560-ai-select,body.rd-v30 .mb560-ai-settings .mb401-input{width:100%;min-width:0;min-height:44px;padding:8px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#0B0D14;color:#F8FAFC;font-size:13.5px;font-family:inherit;box-sizing:border-box;margin:0;}
+body.rd-v30 details.mb560-ai-adv{border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.025);padding:0 11px;margin:0;}
+body.rd-v30 details.mb560-ai-adv[open]{padding-bottom:10px;}
+body.rd-v30 details.mb560-ai-adv > summary.mb560-ai-adv-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:4px 0;margin:0;border:0!important;background:transparent!important;box-shadow:none!important;color:#94A3B8;font-size:13px;font-weight:600;cursor:pointer;list-style:none;}
+body.rd-v30 details.mb560-ai-adv > summary.mb560-ai-adv-sum::-webkit-details-marker{display:none;}
+body.rd-v30 details.mb560-ai-adv > summary.mb560-ai-adv-sum::after{content:'▸';font-size:12px;color:#64748B;flex:0 0 auto;}
+body.rd-v30 details.mb560-ai-adv[open] > summary.mb560-ai-adv-sum::after{content:'▾';}
+body.rd-v30 details.mb560-ai-adv .mb560-ai-field{margin-top:8px;}
+body.rd-v30 .mb560-ai-settings .mb560-ai-actions{display:grid;grid-template-columns:1.35fr 1fr .8fr;gap:6px;width:100%;margin-top:2px;}
+body.rd-v30 .mb560-ai-settings .mb560-ai-actions button{width:100%;min-height:44px;padding:6px 10px;border-radius:10px;font-size:13.5px;font-weight:700;cursor:pointer;margin:0;white-space:nowrap;}
+body.rd-v30 .mb560-ai-settings .mb560-ai-btn-primary{border:1px solid rgba(129,140,248,.85);background:linear-gradient(135deg,#5A67E0,#7C5CFF);color:#FFFFFF;}
+body.rd-v30 .mb560-ai-settings .mb560-ai-btn-sub{border:1px solid rgba(255,255,255,.18);background:#171A2A;color:#E2E8F0;}
+body.rd-v30 .mb560-ai-settings .mb560-ai-btn-ghost{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#94A3B8;}
+body.rd-v30 .mb560-ai-status{margin:0;padding:7px 10px;border-radius:9px;font-size:13px;line-height:1.4;background:rgba(148,163,184,.12);color:#CBD5E1;word-break:keep-all;}
+body.rd-v30 .mb560-ai-status[hidden]{display:none!important;}
+body.rd-v30 .mb560-ai-status[data-kind="ok"]{background:rgba(16,185,129,.16);color:#A7F3D0;border:1px solid rgba(52,211,153,.35);}
+body.rd-v30 .mb560-ai-status[data-kind="warn"]{background:rgba(245,158,11,.16);color:#FDE68A;border:1px solid rgba(251,191,36,.35);}
+body.rd-v30 dialog.mb560-ai-dlg details.mb560-ai-settings{margin:0;border:0;background:transparent;}
+body.rd-v30 dialog.mb560-ai-dlg details.mb560-ai-settings > summary.mb560-ai-sum{display:none;}
+body.rd-v30 dialog.mb560-ai-dlg .mb560-ai-body{padding:2px 0 4px;border-top:0;}
+body.rd-v30.rd-theme-light details.mb560-ai-settings{background:#F8FAFC;border-color:rgba(15,23,42,.12);}
+body.rd-v30.rd-theme-light details.mb560-ai-settings > summary.mb560-ai-sum{color:#0F172A;}
+body.rd-v30.rd-theme-light .mb560-ai-lbl,body.rd-v30.rd-theme-light details.mb560-ai-adv > summary.mb560-ai-adv-sum{color:#475569;}
+body.rd-v30.rd-theme-light .mb560-ai-link{color:#4F46E5;}
+body.rd-v30.rd-theme-light details.mb560-ai-adv{background:rgba(15,23,42,.03);border-color:rgba(15,23,42,.12);}
+body.rd-v30.rd-theme-light .mb560-ai-select,body.rd-v30.rd-theme-light .mb560-ai-settings .mb401-input{background:#FFFFFF;color:#0F172A;border-color:rgba(15,23,42,.18);}
+body.rd-v30.rd-theme-light .mb560-ai-settings .mb560-ai-btn-sub{background:#FFFFFF;color:#0F172A;border-color:rgba(15,23,42,.18);}
+body.rd-v30.rd-theme-light .mb560-ai-settings .mb560-ai-btn-ghost{background:#F1F5F9;color:#475569;border-color:rgba(15,23,42,.14);}
 
 body.rd-v30 dialog.mb52129-prose-dlg .mb313-picker-body{gap:10px;padding:10px 12px 14px;}
 body.rd-v30 dialog.mb52129-prose-dlg .mb52129-prose-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;width:100%;}
