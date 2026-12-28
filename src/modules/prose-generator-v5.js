@@ -1,0 +1,544 @@
+/* NAI Builder V5 Natural-Language Studio (Integrated Auto-Synthesis + Offline Korean-to-Prose Parser + Slot Refiner)
+ * 100% offline, zero external requests, zero innerHTML, zero Math.random, zero core generate() mutation.
+ */
+(function initMbProseV5(root){
+ 'use strict';
+ const STORE_KEY='rd_v5_prose_studio_v1';
+
+ const SLOT_DEFS=[
+  {id:'pov',label:'시점·구도',multi:false,items:[
+   {id:'pov_first',ko:'1인칭 POV',en:'first-person view',tags:['pov'],re:/1인칭|일인칭|\bpov\b|내\s*시점/i},
+   {id:'pov_high',ko:'하이앵글',en:'viewed from a high angle',tags:['from above','high angle'],re:/하이\s*앵글|부감|위에서\s*내려다/i},
+   {id:'pov_low',ko:'로우앵글',en:'viewed from a low angle',tags:['from below','low angle'],re:/로우\s*앵글|아래에서\s*올려다/i},
+   {id:'pov_top',ko:'탑다운 수직',en:'overhead top-down view',tags:['from directly above','top-down'],re:/탑다운|오버헤드|수직\s*부감|정수리\s*위/i},
+   {id:'pov_close',ko:'클로즈업',en:'intimate close-up framing',tags:['close-up'],re:/클로즈업|초근접|가까이/i},
+   {id:'pov_behind',ko:'뒷모습·후방',en:'viewed from behind',tags:['from behind'],re:/뒷모습|뒤에서\s*본|후방\s*시점/i},
+   {id:'pov_side',ko:'옆모습·측면',en:'side-profile view',tags:['from side','profile'],re:/옆모습|측면\s*시점|옆에서/i},
+   {id:'pov_mirror',ko:'거울 반사',en:'with her reflection clearly visible in a mirror',tags:['mirror','reflection'],re:/거울\s*반사|거울\s*앞|거울에\s*비친|거울/i},
+   {id:'pov_dof',ko:'아웃포커싱·보케',en:'captured with shallow depth of field and creamy bokeh',tags:['depth of field','bokeh'],re:/아웃포커싱|보케|심도|흐린\s*배경/i}
+  ]},
+  {id:'pose',label:'체위·자세',multi:false,items:[
+   {id:'pose_missionary',ko:'정상위',en:'lying on her back with her legs parted beneath him',tags:['missionary','on back'],re:/정상위|미셔너리/i},
+   {id:'pose_press',ko:'교배 프레스',en:'lying supine with her knees folded tightly against her chest as he presses down closely over her',tags:['mating press','folded legs'],re:/교배\s*프레스|메이팅\s*프레스|프레스/i},
+   {id:'pose_doggy',ko:'후배위(도기)',en:'kneeling on all fours with her back deeply arched and hips raised high',tags:['doggystyle','all fours','arched back'],re:/후배위|도기스타일|도기|뒤치기|뒷치기|네\s*발/i},
+   {id:'pose_prone',ko:'엎드린 프론 본',en:'lying flat on her stomach beneath his weight with her hips pressed into the surface',tags:['prone bone','on stomach'],re:/프론\s*본|프론|완전히\s*엎드|엎드려|엎드린/i},
+   {id:'pose_cowgirl',ko:'기승위',en:'straddling him from above with her hands braced on his chest',tags:['cowgirl position'],re:/(?<!역)기승위|(?<!역)카우걸/i},
+   {id:'pose_revcow',ko:'역기승위',en:'straddling him facing away toward his feet with a graceful arch in her back',tags:['reverse cowgirl position'],re:/역기승위|역카우걸/i},
+   {id:'pose_femdom',ko:'펨돔 우위',en:'straddling him dominantly while pinning his wrists down and gazing down with a confident smirk',tags:['femdom','girl on top'],re:/펨돔|여왕님|우위|올라타서\s*제압/i},
+   {id:'pose_standing',ko:'입위(서서)',en:'standing closely braced forward while he holds her waist firmly from behind',tags:['standing sex','standing'],re:/입위|서서\s*뒤|서서\s*하는|서서/i},
+   {id:'pose_wall',ko:'벽치기 입위',en:'pressed against the wall with one leg lifted high as he supports her hips closely',tags:['wall sex','against wall'],re:/벽치기|벽에\s*기대|벽에\s*밀착/i},
+   {id:'pose_carry',ko:'들박(에키벤)',en:'lifted completely off the floor with her legs wrapped tightly around his waist and arms around his shoulders',tags:['suspended congress','standing carry'],re:/들박|에키벤|안아\s*올린|공중/i},
+   {id:'pose_lotus',ko:'대면 좌위(연꽃)',en:'seated face to face in his lap with her legs wrapped around his waist in a tight embrace',tags:['lotus position','sitting sex'],re:/대면\s*좌위|연꽃|좌위|무릎\s*위|앉아서/i},
+   {id:'pose_spoon',ko:'측위(스푸닝)',en:'lying closely on their sides with him holding her waist intimately from behind',tags:['spooning','on side'],re:/측위|스푸닝|옆으로\s*누워|나란히\s*누워/i},
+   {id:'pose_oral',ko:'오럴(펠라)',en:'kneeling attentively in front of him with her hands resting on his thighs',tags:['fellatio','kneeling fellatio'],re:/펠라치오|펠라|오럴|구강|립서비스/i},
+   {id:'pose_deep',ko:'딥스로트',en:'kneeling forward taking him deeply with her cheeks hollowed and eyes glistening',tags:['deepthroat'],re:/딥스로트|딥쓰롯|목구멍/i},
+   {id:'pose_cunni',ko:'커닐링구스',en:'reclining back with her thighs parted wide as he kneels closely between her legs',tags:['cunnilingus','spread legs'],re:/커닐링구스|커닐|쿤닐/i},
+   {id:'pose_face',ko:'안면기승',en:'straddling over his face while bracing her hands above and looking down with flushed cheeks',tags:['sitting on face','facesitting'],re:/안면\s*기승|얼굴에?\s*앉기/i},
+   {id:'pose_69',ko:'69 구도',en:'lying head-to-toe in a mutual oral position with clear limb alignment',tags:['69'],re:/69|식스티나인/i},
+   {id:'pose_paizuri',ko:'파이즈리',en:'kneeling and pressing her breasts closely together with both hands while gazing upward',tags:['paizuri'],re:/파이즈리|가슴치기|가슴\s*사이/i},
+   {id:'pose_handjob',ko:'수음(핸드잡)',en:'sitting closely beside him guiding him gently with attentive hand placement',tags:['handjob'],re:/수음|핸드잡|손장난/i},
+   {id:'pose_footjob',ko:'풋잡',en:'reclining back with her legs extended forward, pressing her bare soles gently together',tags:['footjob'],re:/풋잡|발로/i},
+   {id:'pose_anal',ko:'애널',en:'kneeling forward with her hips raised high and back tensely arched',tags:['anal'],re:/애널|항문/i},
+   {id:'pose_spitroast',ko:'양면 삽입(스핏로스트)',en:'on hands and knees centered cleanly between two men positioned at her front and back',tags:['spitroast','mmf threesome'],re:/스핏로스트|양면\s*삽입|양쪽\s*동시/i},
+   {id:'pose_group',ko:'다인·쓰리섬',en:'positioned cleanly among multiple partners with balanced spacing and clear facial visibility',tags:['group sex','threesome'],re:/쓰리섬|포섬|다인|난교|갱뱅|1:2|1:3/i},
+   {id:'pose_yuri',ko:'백합 밀착',en:'two women lying entwined closely together with their legs interlocked and faces inches apart',tags:['yuri','tribadism'],re:/백합|트리바디즘|여자끼리/i},
+   {id:'pose_solo',ko:'단독·자위',en:'reclining alone with one knee raised, resting one hand gently over her chest in intimate solitude',tags:['female masturbation','solo'],re:/자위|단독|혼자\s*위로/i},
+   {id:'pose_bondage',ko:'결박·시바리',en:'neatly bound across her torso and wrists with intricate rope knots creating soft skindentation',tags:['shibari','bondage','bound'],re:/시바리|결박|본디지|로프|묶인|속박|구속/i},
+   {id:'pose_tentacle',ko:'촉수 속박',en:'entwined closely by glossy flexible tentacles coiling smoothly around her wrists, waist, and thighs',tags:['tentacles','tentacle sex'],re:/촉수/i},
+   {id:'pose_after',ko:'사후 여운',en:'lying tangled in rumpled sheets catching their breath in warm quiet afterglow',tags:['after sex','afterglow'],re:/사후|여운|끝난\s*뒤/i},
+   {id:'pose_pullout',ko:'체외(풀아웃)',en:'pulling back right at climax with trembling thighs and warm flushed skin',tags:['pull out'],re:/체외\s*사정|질외\s*사정|풀아웃|풀링아웃|빼고\s*싸/i}
+  ]},
+  {id:'hands',label:'손·접촉',multi:true,items:[
+   {id:'h_sheets',ko:'시트 꽉 잡기',en:'gripping the tangled bedsheets tightly with both hands',tags:['sheet grab'],re:/시트\s*(?:꽉\s*)?잡|이불\s*(?:꽉\s*)?잡|침대\s*시트\s*움켜/i},
+   {id:'h_hairpull',ko:'머리채 잡기',en:'her head tilted slightly back by a firm grip on her hair',tags:['hair pull'],re:/머리채|머리카락\s*잡|머리\s*당기/i},
+   {id:'h_wrists',ko:'손목 제압',en:'both wrists pinned firmly above her head',tags:['wrists pinned','arms up'],re:/손목\s*제압|손목\s*잡|양팔\s*제압/i},
+   {id:'h_interlock',ko:'손가락 깍지',en:'fingers tightly interlaced together',tags:['interlocked fingers','holding hands'],re:/깍지|손\s*잡고|손잡기/i},
+   {id:'h_neck',ko:'목 감싸 안기',en:'arms clinging tightly around his neck and shoulders',tags:['arms around neck'],re:/목\s*감싸|목에\s*팔|어깨\s*감싸/i},
+   {id:'h_leglock',ko:'허리 다리 감싸기',en:'legs wrapped tightly around his waist with heels hooked behind',tags:['leg lock','legs wrapped around waist'],re:/레그락|다리\s*감싸|허리\s*감싸/i},
+   {id:'h_backarm',ko:'양팔 등 뒤로',en:'both arms pulled back behind her waist',tags:['arms behind back'],re:/등\s*뒤로|뒷짐/i},
+   {id:'h_kiss',ko:'깊은 키스',en:'sharing a passionate deep kiss with faces pressed closely together',tags:['french kiss','kiss'],re:/딥키스|키스|입맞춤/i},
+   {id:'h_hug',ko:'밀착 포옹',en:'held tightly in a warm close embrace',tags:['close embrace','hug'],re:/백허그|포옹|꼭\s*껴안|안고\s*있/i},
+   {id:'h_grope',ko:'가슴 애무',en:'hands gently cupping and squeezing her breasts',tags:["grabbing another's breast",'groping'],re:/가슴\s*만지|가슴\s*애무|가슴\s*주무|애무/i},
+   {id:'h_mouth',ko:'입 가리며 참기',en:'pressing one hand lightly against her lips to stifle her voice',tags:['covering own mouth'],re:/입\s*가리|입\s*막|소리\s*참/i},
+   {id:'h_arch',ko:'활처럼 휜 등·발끝',en:'back gracefully arched with her toes curling tightly',tags:['arched back','curled toes'],re:/활처럼|허리\s*아치|등\s*휘|발끝\s*오므/i}
+  ]},
+  {id:'expr',label:'표정·시선',multi:true,items:[
+   {id:'e_lookback',ko:'뒤돌아보기',en:'glancing back over her shoulder',tags:['looking back'],re:/뒤돌아보|뒤를\s*돌아|어깨\s*너머/i},
+   {id:'e_lookup',ko:'치켜뜬 올려다보기',en:'gazing upward through long eyelashes with direct eye contact',tags:['looking up','upturned eyes'],re:/올려다보|치켜뜬|눈을\s*치켜/i},
+   {id:'e_viewer',ko:'정면 시선',en:'looking straight into the viewer eyes',tags:['looking at viewer'],re:/정면\s*시선|카메라\s*보|정면\s*응시|눈\s*마주/i},
+   {id:'e_shy',ko:'부끄러운 시선 회피',en:'averting her gaze shyly with a deep blush',tags:['averting eyes','embarrassed','blush'],re:/시선\s*회피|눈\s*피하|부끄러|수줍|당황/i},
+   {id:'e_half',ko:'반쯤 감은 나른한 눈',en:'gazing through half-closed languid eyes',tags:['half-closed eyes','bedroom eyes'],re:/반쯤\s*감은|반감은\s*눈|나른한\s*눈|몽롱/i},
+   {id:'e_tears',ko:'촉촉한 눈물',en:'with glossy tears welling at the corners of her eyes',tags:['tears','tearing up'],re:/눈물|울먹|촉촉한\s*눈|글썽/i},
+   {id:'e_blush',ko:'짙은 홍조',en:'her cheeks and ears flushed with a deep rosy blush',tags:['blush','flushed cheeks'],re:/홍조|발그레|붉어진|달아오른/i},
+   {id:'e_bitelip',ko:'입술 깨물기',en:'biting her lower lip tightly while holding back',tags:['biting own lip'],re:/입술\s*깨물|아랫입술/i},
+   {id:'e_pant',ko:'거친 숨·벌린 입',en:'lips slightly parted in soft breathy gasps',tags:['open mouth','heavy breathing'],re:/벌린\s*입|입\s*벌리|거친\s*숨|헐떡|숨\s*몰아/i},
+   {id:'e_ecstasy',ko:'초점 풀린 절정',en:'eyes slightly unfocused and glazed in overwhelming bliss',tags:['ahegao','torogao','glazed eyes'],re:/아헤가오|토로가오|초점\s*풀린|넋이\s*나간|떡실신|절정/i},
+   {id:'e_smug',ko:'도발적 미소',en:'wearing a confident teasing smirk',tags:['smug','teasing smile'],re:/도발|여유로운\s*미소|스머그|씨익|장난스런\s*미소/i},
+   {id:'e_soft',ko:'부드러운 미소',en:'wearing a gentle affectionate smile',tags:['soft smile','smile'],re:/부드러운\s*미소|따뜻한\s*미소|미소|웃음/i}
+  ]},
+  {id:'body',label:'피부·의상',multi:true,items:[
+   {id:'b_sweat',ko:'땀방울·윤기 피부',en:'fine beads of sweat glistening along her collarbone and flushed skin',tags:['sweat','glossy skin','wet skin'],re:/땀방울|땀|윤기\s*피부|젖은\s*피부|반짝이는\s*피부/i},
+   {id:'b_hairwet',ko:'젖은 머리카락 밀착',en:'strands of damp hair clinging softly to her neck and cheeks',tags:['wet hair'],re:/젖은\s*머리|머리카락\s*달라붙/i},
+   {id:'b_steam',ko:'피어오르는 열기·김',en:'soft warm steam rising gently around her skin',tags:['steam','steaming body'],re:/열기|김\s*모락|수증기|증기/i},
+   {id:'b_nude',ko:'전라·나체',en:'completely bare skin glowing warmly',tags:['nude','completely nude'],re:/전라|알몸|나체|누드/i},
+   {id:'b_half',ko:'반탈의·흐트러진 옷',en:'wearing a disheveled half-undressed outfit with straps slipping off her shoulders',tags:['partially undressed','disheveled','strap slip'],re:/반탈의|반쯤\s*벗|흐트러진\s*옷|어깨\s*흘러내/i},
+   {id:'b_skirt',ko:'치마 들추기·팬티 젖힘',en:'with her pleated skirt lifted and underwear pushed neatly aside',tags:['skirt lift','panties aside'],re:/치마\s*들추|치마\s*올|팬티\s*젖힘|팬티\s*내림/i},
+   {id:'b_sheer',ko:'젖은 시스루 밀착',en:'damp sheer fabric clinging transparently to her body contours',tags:['see-through','wet clothes','clinging fabric'],re:/시스루|비치는\s*옷|젖은\s*옷|밀착/i},
+   {id:'b_uniform',ko:'흐트러진 교복',en:'in a disheveled school uniform with an unbuttoned collar and loose ribbon',tags:['school uniform','unbuttoned'],re:/교복|세라복/i},
+   {id:'b_lingerie',ko:'란제리·스타킹',en:'dressed in delicate lace lingerie and thigh-high stockings',tags:['lingerie','thighhighs'],re:/란제리|속옷|스타킹|사이하이|가터/i},
+   {id:'b_fluid',ko:'체액·광택 흔적',en:'glistening fluids trailing softly across her warm flushed skin',tags:['cum','pussy juice'],re:/정액|애액|체액|질싸|얼싸/i}
+  ]},
+  {id:'setting',label:'장소·배경',multi:false,items:[
+   {id:'s_bed',ko:'흐트러진 침대·침실',en:'on messy rumpled bedsheets in an intimate bedroom',tags:['on bed','bedroom','messy bedsheets'],re:/침대|침실|매트리스|이불\s*위/i},
+   {id:'s_sofa',ko:'소파·쿠션',en:'against plush cushions on a soft living room sofa',tags:['on couch','couch'],re:/소파|쿠션/i},
+   {id:'s_bath',ko:'김 서린 욕실·욕조',en:'inside a steamy tiled bathroom with glistening water droplets',tags:['bathroom','bathtub','steam'],re:/욕실|욕조|샤워|화장실/i},
+   {id:'s_onsen',ko:'야외 온천',en:'in a steaming outdoor stone hot spring surrounded by mist',tags:['onsen','outdoor onsen'],re:/온천|노천탕/i},
+   {id:'s_hotel',ko:'고급 호텔 객실',en:'inside a dim luxury hotel suite with tall glass windows',tags:['hotel room','luxury hotel room'],re:/호텔|모텔|러브호텔/i},
+   {id:'s_class',ko:'빈 교실·책상',en:'in a quiet after-school classroom beside wooden desks',tags:['classroom','desk'],re:/교실|책상|학교/i},
+   {id:'s_window',ko:'큰 창가',en:'right beside a tall window overlooking the outside view',tags:['window','curtains'],re:/창가|창문|유리창/i},
+   {id:'s_curtain',ko:'커튼 뒤 은밀 공간',en:'tucked closely in the shadowed space behind drawn curtains',tags:['curtains'],re:/커튼\s*뒤|탈의실/i},
+   {id:'s_floor',ko:'방 바닥·카펫',en:'on a soft carpeted floor',tags:['on floor'],re:/바닥|카펫/i},
+   {id:'s_car',ko:'차 안 뒷좌석',en:'in the cramped dim backseat of a parked car',tags:['car interior','backseat'],re:/차\s*안|차량|뒷좌석/i}
+  ]},
+  {id:'light',label:'조명·분위기',multi:false,items:[
+   {id:'l_sunset',ko:'따뜻한 노을·석양',en:'bathed in warm golden sunset light streaming through sheer curtains',tags:['sunset','golden hour'],re:/노을|석양|일몰|황혼/i},
+   {id:'l_backlight',ko:'역광 림라이트',en:'outlined by dramatic glowing rim backlighting along her hair and shoulders',tags:['backlighting','rim light'],re:/역광|림라이트|후광/i},
+   {id:'l_dim',ko:'어둑하고 은은한 조명',en:'illuminated by dim moody warm interior lighting with soft shadows',tags:['dim lighting','warm interior'],re:/어둑한|어두운\s*조명|은은한\s*조명|무드등/i},
+   {id:'l_moon',ko:'밤·창가 달빛',en:'washed in cool silvery moonlight filtering through the window at night',tags:['moonlight','night'],re:/달빛|월광|밤\s*하늘|한밤/i},
+   {id:'l_neon',ko:'도시 야경·네온',en:'lit softly by colorful glowing city lights and neon reflections outside',tags:['city lights through window','neon lights'],re:/도시\s*야경|야경|네온/i},
+   {id:'l_morning',ko:'아침 햇살',en:'drenched in soft bright morning sunlight with gentle dust motes',tags:['morning','sunlight'],re:/아침\s*햇살|아침|햇살|햇빛/i},
+   {id:'l_rain',ko:'비 오는 창가',en:'with soft raindrops trickling down the misty windowpane in cool ambient light',tags:['rain','rainy window'],re:/비\s*오는|빗방울|장마|비내리/i}
+  ]}
+ ];
+
+ const ALL_ITEMS=new Map();
+ for(const g of SLOT_DEFS){for(const it of g.items)ALL_ITEMS.set(it.id,{...it,slot:g.id});}
+
+ const KO_STOPWORDS=new Set(['그녀','여자','남자','캐릭터','서로','조금','살짝','약간','아주','매우','너무','정말','진짜','완전','느낌','분위기','장면','구도','상태','모습','하는','있는','되는','하고','하며','채로','위로','위에서','아래로','속에서','처럼','같이','있게','해줘','그려줘','보이게','그리고','또는']);
+ const KO_PARTICLE_RE=/(?:에서|으로|로써|까지|부터|처럼|같이|하면서|하며|하고|이고|에는|에도|에게|한테|을|를|은|는|이|가|의|에|와|과|도|로|채)$/;
+
+ function loadStore(){
+  try{
+   const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
+   return {
+    enabled:raw?.enabled===true,
+    density:raw?.density==='rich'?'rich':'concise',
+    koInput:typeof raw?.koInput==='string'?raw.koInput:'',
+    customText:typeof raw?.customText==='string'?raw.customText:'',
+    selected:raw?.selected&&typeof raw.selected==='object'?raw.selected:{}
+   };
+  }catch(_){
+   return {enabled:false,density:'concise',koInput:'',customText:'',selected:{}};
+  }
+ }
+ let store=loadStore();
+ function saveStore(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(_){}
+ }
+
+ function getSelectedSet(){
+  const set=new Set();
+  for(const [k,v] of Object.entries(store.selected||{})){
+   if(v&&ALL_ITEMS.has(k))set.add(k);
+  }
+  return set;
+ }
+
+ function extractLiveTags(){
+  const tags=new Set();
+  try{
+   const p=window.rdNai?.readPrompt?.(false,true);
+   const blobs=[];
+   if(p?.pos)blobs.push(String(p.pos));
+   if(Array.isArray(p?.chars))p.chars.forEach(c=>{if(c?.text)blobs.push(String(c.text));});
+   for(const b of blobs){
+    for(const raw of b.split(',')){
+     const clean=raw.replace(/^-?\d+(?:\.\d+)?::|::$/g,'').replace(/^(?:source|target|mutual)#/i,'').replace(/_/g,' ').trim().toLowerCase();
+     if(clean)tags.add(clean);
+    }
+   }
+  }catch(_){}
+  return tags;
+ }
+
+ function detectFromLiveState(){
+  const liveTags=extractLiveTags();
+  const picked=new Set();
+  const singleDone=new Set();
+  for(const g of SLOT_DEFS){
+   for(const it of g.items){
+    if(!g.multi&&singleDone.has(g.id))continue;
+    const hit=it.tags.some(t=>liveTags.has(t.toLowerCase()));
+    if(hit){
+     picked.add(it.id);
+     if(!g.multi)singleDone.add(g.id);
+    }
+   }
+  }
+  return picked;
+ }
+
+ function parseKoreanText(text){
+  const src=String(text||'').trim();
+  const picked=new Set();
+  const singleDone=new Set();
+  const matchedSpans=[];
+  const extraTags=[];
+  const extraEn=[];
+  const unmatched=[];
+  if(!src)return {picked,extraTags,extraEn,unmatched};
+
+  for(const g of SLOT_DEFS){
+   for(const it of g.items){
+    if(!g.multi&&singleDone.has(g.id))continue;
+    const m=src.match(it.re);
+    if(m){
+     picked.add(it.id);
+     if(!g.multi)singleDone.add(g.id);
+     matchedSpans.push(m[0]);
+    }
+   }
+  }
+
+  let remainder=src;
+  for(const sp of matchedSpans){
+   if(sp)remainder=remainder.split(sp).join(' ');
+  }
+  const chunks=remainder.split(/[,\n/·+]+/).map(s=>s.trim()).filter(Boolean);
+  const codexSearch=window.rdMb401Codex?.searchCodexSmart;
+  const seenExtra=new Set();
+  for(const ch of chunks){
+   const words=ch.split(/\s+/).map(w=>w.replace(/[.~!?'"()[\]]+/g,'').trim()).filter(Boolean);
+   for(const rawW of words){
+    const stem=rawW.replace(KO_PARTICLE_RE,'').trim();
+    if(!stem||stem.length<2||KO_STOPWORDS.has(rawW)||KO_STOPWORDS.has(stem))continue;
+    if(/^[a-z0-9\s_-]+$/i.test(stem)){
+     if(!seenExtra.has(stem.toLowerCase())){seenExtra.add(stem.toLowerCase());extraEn.push(stem);extraTags.push(stem);}
+     continue;
+    }
+    let resolved=false;
+    if(typeof codexSearch==='function'){
+     try{
+      const hits=codexSearch(stem,{limit:1});
+      const top=Array.isArray(hits)&&hits[0];
+      const topTag=top&&(top.nai||top.tag||(Array.isArray(top.r)?String(top.r[10]||top.r[0]):''));
+      const cleanTag=String(topTag||'').replace(/_/g,' ').trim();
+      if(cleanTag&&!seenExtra.has(cleanTag.toLowerCase())){
+       seenExtra.add(cleanTag.toLowerCase());
+       extraEn.push(cleanTag);
+       extraTags.push(cleanTag);
+       resolved=true;
+      }
+     }catch(_){}
+    }
+    if(!resolved)unmatched.push(rawW);
+   }
+  }
+  return {picked,extraTags,extraEn,unmatched};
+ }
+
+ function buildSentenceFromIds(idSet,opts={}){
+  const density=opts.density||store.density||'concise';
+  const extraEn=Array.isArray(opts.extraEn)?opts.extraEn:[];
+  const bySlot={pov:[],pose:[],hands:[],expr:[],body:[],setting:[],light:[]};
+  const koParts=[];
+  const recTags=[];
+  const seenTag=new Set();
+  for(const g of SLOT_DEFS){
+   for(const it of g.items){
+    if(idSet.has(it.id)){
+     bySlot[g.id].push(it);
+     koParts.push(it.ko);
+     for(const t of it.tags){
+      if(!seenTag.has(t)){seenTag.add(t);recTags.push(t);}
+     }
+    }
+   }
+  }
+  for(const t of extraEn){if(!seenTag.has(t)){seenTag.add(t);recTags.push(t);}}
+
+  if(!koParts.length&&!extraEn.length){
+   return {en:'',ko:'',tags:[]};
+  }
+
+  const pov=bySlot.pov[0]?.en||'';
+  const pose=bySlot.pose[0]?.en||'';
+  const setting=bySlot.setting[0]?.en||'';
+  const light=bySlot.light[0]?.en||'';
+  const hands=bySlot.hands.map(x=>x.en);
+  const exprs=bySlot.expr.map(x=>x.en);
+  const bodies=bySlot.body.map(x=>x.en);
+
+  // Determine subject cleanly without repeating "a woman"
+  const isYuri=bySlot.pose[0]?.id==='pose_yuri';
+  const subj=isYuri?'':'a woman ';
+  const coreClauses=[];
+  if(pose)coreClauses.push(isYuri?pose:(subj+pose));
+  else if(hands.length||exprs.length||bodies.length||setting)coreClauses.push('a woman');
+
+  if(setting)coreClauses.push(setting);
+  if(hands.length)coreClauses.push('while '+hands.slice(0,2).join(' and '));
+
+  let s1=coreClauses.join(' ').replace(/\s+/g,' ').trim();
+  if(pov){
+   s1=s1?(pov+' of '+s1):pov;
+  }
+  if(density==='concise'){
+   const tail=[];
+   if(exprs.length)tail.push(exprs.slice(0,2).join(', '));
+   if(bodies.length)tail.push(bodies[0]);
+   if(light)tail.push(light);
+   if(extraEn.length)tail.push('featuring '+extraEn.slice(0,4).join(', '));
+   if(tail.length)s1=s1?(s1+', '+tail.join(', ')):tail.join(', ');
+   const en=s1?s1.charAt(0).toUpperCase()+s1.slice(1)+'.':'';
+   return {en,ko:koParts.join(' · ')+(extraEn.length?(' · +'+extraEn.slice(0,4).join(', ')):''),tags:recTags};
+  }
+
+  // Rich 2-sentence mode
+  const s1Parts=[s1];
+  if(exprs.length)s1Parts.push(exprs.slice(0,2).join(', '));
+  let first=s1Parts.filter(Boolean).join(', ').trim();
+  if(first)first=first.charAt(0).toUpperCase()+first.slice(1)+'.';
+
+  const s2Parts=[];
+  if(bodies.length)s2Parts.push(bodies.slice(0,2).join(', '));
+  if(hands.length>2)s2Parts.push(hands.slice(2,4).join(' and '));
+  if(light)s2Parts.push(light);
+  if(extraEn.length)s2Parts.push('with subtle details of '+extraEn.slice(0,4).join(', '));
+  let second=s2Parts.filter(Boolean).join(', ').trim();
+  if(second)second=second.charAt(0).toUpperCase()+second.slice(1)+'.';
+
+  const en=[first,second].filter(Boolean).join(' ');
+  return {en,ko:koParts.join(' · ')+(extraEn.length?(' · +'+extraEn.slice(0,4).join(', ')):''),tags:recTags};
+ }
+
+ function synthesizeCurrent(){
+  const manualSet=getSelectedSet();
+  const parsed=parseKoreanText(store.koInput);
+  const merged=new Set(manualSet);
+  for(const id of parsed.picked)merged.add(id);
+  if(!merged.size&&!parsed.extraEn.length){
+   const liveSet=detectFromLiveState();
+   for(const id of liveSet)merged.add(id);
+  }
+  const built=buildSentenceFromIds(merged,{density:store.density,extraEn:parsed.extraEn});
+  return {...built,unmatched:parsed.unmatched,activeIds:merged,extraTags:parsed.extraTags};
+ }
+
+ function getActiveClause(){
+  if(!store.enabled)return '';
+  const custom=String(store.customText||'').trim();
+  if(custom)return custom;
+  return synthesizeCurrent().en||'';
+ }
+
+ function syncBadge(){
+  const btn=document.getElementById('mb52129-main-prose-chip');
+  if(!btn)return;
+  const active=Boolean(store.enabled&&getActiveClause());
+  btn.classList.toggle('is-active',active);
+  btn.setAttribute('aria-pressed',String(active));
+  const lbl=btn.querySelector('.mb52129-prose-lbl');
+  if(lbl)lbl.textContent=active?'자연어*':'자연어';
+  btn.setAttribute('aria-label',active?'V5 자연어 생성기 열기 (적용 중)':'V5 자연어 생성기 열기');
+ }
+
+ function mkEl(tag,cls,txt){
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  if(txt!==undefined)el.textContent=txt;
+  return el;
+ }
+ function mkBtn(txt,cls,fn){
+  const b=mkEl('button',cls,txt);
+  b.type='button';
+  if(fn)b.addEventListener('click',fn);
+  return b;
+ }
+
+ function openModal(anchorEl){
+  const dlgFn=typeof mb313Dialog==='function'?mb313Dialog:window.mb313Dialog;
+  if(typeof dlgFn!=='function'){
+   window.rdToast?.('자연어 생성기를 불러오지 못했어요','warn');
+   return;
+  }
+  const ui=dlgFn('V5 자연어 생성기',anchorEl||document.body);
+  if(!ui)return;
+  ui.d.classList.add('mb52129-prose-dlg');
+
+  // Top mode bar: Auto-inject toggle + Density toggle + Sync from live tags
+  const topBar=mkEl('div','mb52129-prose-top');
+  const enBtn=mkBtn('', 'mb52129-prose-toggle', ()=>{
+   store.enabled=!store.enabled;
+   saveStore();
+   syncAll();
+   window.generate?.();
+   window.rdToast?.(store.enabled?'메인 프롬프트에 V5 자연어를 자동 보강해요':'V5 자연어 자동 보강을 껐어요','ok');
+  });
+  const denBtn=mkBtn('', 'mb52129-prose-chip', ()=>{
+   store.density=store.density==='rich'?'concise':'rich';
+   store.customText='';
+   saveStore();
+   syncAll();
+   if(store.enabled)window.generate?.();
+  });
+  const syncLiveBtn=mkBtn('현재 태그 자동 불러오기','mb52129-prose-chip',()=>{
+   const live=detectFromLiveState();
+   store.selected={};
+   for(const id of live)store.selected[id]=true;
+   store.customText='';
+   saveStore();
+   syncAll();
+   if(store.enabled)window.generate?.();
+   window.rdToast?.(live.size?('현재 선택에서 '+live.size+'개 요소를 불러왔어요'):'감지된 체위·조명 태그가 없어 빈 상태예요','ok');
+  });
+  const resetBtn=mkBtn('초기화','mb52129-prose-chip is-ghost',()=>{
+   store.selected={};store.koInput='';store.customText='';
+   koArea.value='';
+   saveStore();
+   syncAll();
+   if(store.enabled)window.generate?.();
+  });
+  topBar.append(enBtn,denBtn,syncLiveBtn,resetBtn);
+
+  // Section 1: Offline Korean Free-Text Input
+  const koSec=mkEl('div','mb52129-prose-sec');
+  koSec.append(mkEl('label','mb52129-prose-lbl-h','한국어 직접 입력 (100% 오프라인 · 무검열)'));
+  const koArea=mkEl('textarea','mb52129-prose-ta');
+  koArea.rows=2;
+  koArea.placeholder='예: 침대 위에서 뒤돌아보며 시트 꽉 잡은 후배위, 눈물 살짝, 창밖 노을 역광';
+  koArea.value=store.koInput||'';
+  const unmBox=mkEl('div','mb52129-prose-unmatched');
+  koArea.addEventListener('input',()=>{
+   store.koInput=koArea.value;
+   store.customText='';
+   saveStore();
+   syncAll();
+   if(store.enabled)window.generate?.();
+  });
+  koSec.append(koArea,unmBox);
+
+  // Section 2: Output English Preview + Korean Summary + Direct Edit
+  const outSec=mkEl('div','mb52129-prose-out');
+  const outHead=mkEl('div','mb52129-prose-out-head');
+  outHead.append(mkEl('span','mb52129-prose-lbl-h','생성된 V5 영문 자연어'));
+  const outActs=mkEl('div','mb52129-prose-out-acts');
+  const copyBtn=mkBtn('자연어 복사','mb52129-prose-act',async()=>{
+   const txt=enArea.value.trim();
+   if(!txt){window.rdToast?.('복사할 자연어 문장이 아직 없어요','warn');return;}
+   try{
+    if(window.AndroidBridge?.copyText)window.AndroidBridge.copyText(txt);
+    else if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(txt);
+    window.rdToast?.('V5 자연어 문장을 복사했어요','ok');
+   }catch(_){window.rdToast?.('복사에 실패했어요','warn');}
+  });
+  const addTagsBtn=mkBtn('추천 태그도 담기','mb52129-prose-act',()=>{
+   const res=synthesizeCurrent();
+   const api=window.rdMb401Codex;
+   if(!res.tags.length||!api?.toggleTabTag){window.rdToast?.('담을 추천 태그가 없어요','warn');return;}
+   let added=0;
+   for(const t of res.tags){
+    const dst=api.resolveCanonicalTabId?api.resolveCanonicalTabId('all',t):'action';
+    if(dst&&dst!=='all'&&dst!=='uc'){
+     const cur=api.getTabTags?api.getTabTags(dst):[];
+     if(!cur.some(x=>String(x.tag||'').toLowerCase().replace(/_/g,' ')===t.toLowerCase())){
+      if(api.toggleTabTag(dst,t,1,false,true))added++;
+     }
+    }
+   }
+   if(added){api.saveTabTags?.();window.generate?.();window.rdToast?.('추천 태그 '+added+'개를 탭에 함께 담았어요','ok');}
+   else window.rdToast?.('이미 모든 추천 태그가 담겨 있어요','ok');
+  });
+  outActs.append(addTagsBtn,copyBtn);
+  outHead.append(outActs);
+
+  const enArea=mkEl('textarea','mb52129-prose-en');
+  enArea.rows=3;
+  enArea.placeholder='위 한국어 칸에 적거나 아래 칩을 고르면 영문 자연어가 자동 조립돼요.';
+  enArea.addEventListener('input',()=>{
+   store.customText=enArea.value;
+   saveStore();
+   syncBadge();
+   if(store.enabled)window.generate?.();
+  });
+  const koSummary=mkEl('p','mb52129-prose-sum');
+  outSec.append(outHead,enArea,koSummary);
+
+  // Section 3: Interactive Slot Refiner Chips
+  const slotWrap=mkEl('div','mb52129-prose-slots');
+  const chipRefs=new Map();
+  for(const g of SLOT_DEFS){
+   const det=mkEl('details','mb52129-prose-grp');
+   if(g.id==='pose'||g.id==='hands'||g.id==='expr')det.open=true;
+   const sum=mkEl('summary','mb52129-prose-grp-h',g.label+(g.multi?' (복수)':' (택1)'));
+   const grid=mkEl('div','mb52129-prose-grid');
+   for(const it of g.items){
+    const cb=mkBtn(it.ko,'mb52129-prose-item',()=>{
+     const wasOn=Boolean(store.selected[it.id]);
+     if(!g.multi){
+      for(const sib of g.items)delete store.selected[sib.id];
+     }
+     if(!wasOn)store.selected[it.id]=true;
+     else delete store.selected[it.id];
+     store.customText='';
+     saveStore();
+     syncAll();
+     if(store.enabled)window.generate?.();
+    });
+    chipRefs.set(it.id,cb);
+    grid.append(cb);
+   }
+   det.append(sum,grid);
+   slotWrap.append(det);
+  }
+
+  function syncAll(){
+   const res=synthesizeCurrent();
+   enBtn.textContent=store.enabled?'메인 자동 보강: ON':'메인 자동 보강: OFF';
+   enBtn.classList.toggle('is-on',store.enabled);
+   enBtn.setAttribute('aria-pressed',String(store.enabled));
+   denBtn.textContent=store.density==='rich'?'분량: 풍부 2문장':'분량: 간결 1문장';
+   if(document.activeElement!==enArea){
+    enArea.value=store.customText?store.customText:res.en;
+   }
+   koSummary.textContent=res.ko?('해석: '+res.ko):'한국어로 입력하거나 아래 슬롯 칩을 눌러보세요.';
+   unmBox.replaceChildren();
+   if(res.unmatched.length){
+    unmBox.hidden=false;
+    unmBox.append(mkEl('span','mb52129-unm-lbl','미인식 단어: '));
+    for(const u of res.unmatched.slice(0,8)){
+     unmBox.append(mkEl('span','mb52129-unm-pill',u));
+    }
+   }else{
+    unmBox.hidden=true;
+   }
+   for(const [id,el] of chipRefs){
+    const on=res.activeIds.has(id);
+    el.classList.toggle('active',on);
+    el.setAttribute('aria-pressed',String(on));
+   }
+   syncBadge();
+  }
+
+  ui.content.append(topBar,koSec,outSec,slotWrap);
+  syncAll();
+  ui.show();
+ }
+
+ const api={
+  SLOT_DEFS,
+  parseKoreanText,
+  buildSentenceFromIds,
+  synthesizeCurrent,
+  getActiveClause,
+  isEnabled:()=>Boolean(store.enabled),
+  openModal,
+  syncBadge
+ };
+ if(root){
+  root.MB_PROSE_V5=api;
+  root.rdOpenV5ProseModal=openModal;
+  root.rdSyncV5ProseBadge=syncBadge;
+ }
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof globalThis!=='undefined'?globalThis:(typeof window!=='undefined'?window:this));

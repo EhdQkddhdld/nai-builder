@@ -1309,6 +1309,7 @@ function mb313Dialog(title,trigger){
  B.append(d);
  d.tabIndex=-1;return {d,content,onCleanup(fn){cleanups.push(fn);},take(n){if(n?.parentNode){moved.push({n,p:n.parentNode,next:n.nextSibling});content.append(n);}},show(){d.showModal();d.focus({preventScroll:true});}};
 }
+window.mb313Dialog=mb313Dialog;
 window.rdGalleryFilterDialog=(trigger,options,currentFilters,count,apply)=>{
  const ui=mb313Dialog('보관함 필터',trigger);if(!ui)return;
  ui.d.classList.add('mb343-dialog');
@@ -1710,6 +1711,9 @@ function mb313Menu(trigger, initialTab='basic'){
   v5Cb.addEventListener('change',()=>{const curOn=origV5.getAttribute('aria-pressed')==='true';if(curOn!==v5Cb.checked)origV5.click();});
   studioOptCard.append(makeOptRow('체위 자연어 보강','V5 모델에 체위 상황 문장을 자동 보강',v5Cb));
  }
+ const proseOpenBtn=button('열기',()=>window.rdOpenV5ProseModal?.(proseOpenBtn));
+ proseOpenBtn.className='mb52129-prose-chip';
+ studioOptCard.append(makeOptRow('V5 자연어 생성기','한국어 입력·선택 태그로 V5 자연어 문장 생성',proseOpenBtn));
  const proxyToggles=[];
  const v45Details=node('details','mb52011-v45-sec','rd-st-sec mb52011-v45-sec');
  const v45Summary=node('summary',null,'mb52011-v45-sum');
@@ -7179,7 +7183,21 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        if(chip.parentNode===acts)acts.insertBefore(cChip,chip);
        else acts.prepend(cChip);
       }
+      let pChip=$('mb52129-main-prose-chip');
+      if(!pChip){
+       pChip=button('',()=>window.rdOpenV5ProseModal?.(pChip));
+       pChip.id='mb52129-main-prose-chip';
+       pChip.className='mb52028-main-coord-chip mb52129-main-prose-chip';
+       pChip.title='V5 자연어 생성기';
+       pChip.setAttribute('aria-label','V5 자연어 생성기 열기');
+       pChip.append(node('span',null,'mb52129-prose-lbl','자연어'));
+      }
+      if(pChip.parentNode!==acts){
+       if(cChip.parentNode===acts)acts.insertBefore(pChip,cChip);
+       else acts.prepend(pChip);
+      }
       syncCoordBadges();
+      window.rdSyncV5ProseBadge?.();
      };
      window.rdMountSeedInHistBar=mountSeedInHistBar;
      const mediaHost=stage.closest('.mb313-media');
@@ -7636,8 +7654,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    if(text&&!blockOpts?.isDot){
     const pose=getCurrentPoseObj(), shot=getCurrentShot();
     const after=getActiveSingle('group-scene-phase')==='aftersex';
-    if(slotKey==='메인'&&poseProse){
-     const clause=buildPoseProse({pose,shot,after,count:getActiveSingle('group-count')});
+    const studioClause=slotKey==='메인'?(window.MB_PROSE_V5?.getActiveClause?.()||''):'';
+    if(slotKey==='메인'&&(studioClause||poseProse)){
+     const clause=studioClause||buildPoseProse({pose,shot,after,count:getActiveSingle('group-count')});
      if(clause&&!text.includes(clause)){
       const atoms=scanFlatGroups(text);
       if(!atoms.some(t=>t.type==='malformed')){

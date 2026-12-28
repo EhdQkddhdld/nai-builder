@@ -6318,6 +6318,25 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    function toggleTagNow(tag,btn){
     const ucNow=Boolean(isUcMode?.());
     const isOn=hasCurrent(tag);
+    if(!ucNow&&!isCastSlotCart()&&isInteractionPickerTag(tag)){
+     const existingRoles=getInteractionExistingRoles(tag);
+     if(!isOn||existingRoles.size){
+      openInteractionRoleDialog(tag,resolveCanonicalTabId('all',tag),btn,mode=>{
+       if(mode==='plain'){
+        const snap=captureCartUndo();
+        if(!hasCurrent(tag)){
+         if(insert(tag,1)){pushUndoSnapshot(snap);learnCooccurrence([...current().map(x=>x.tag),tag]);}
+        }
+        syncButtonsAfterChange([tag]);
+        finish(1,true);
+       }else if(mode==='roles'){
+        syncButtonsAfterChange([tag]);
+        finish(1,true);
+       }
+      });
+      return;
+     }
+    }
     if(!isOn&&!ucNow){
      const scope=typeof getScope==='function'?getScope():null;
      const conflictOpp=proConflict(tag,activeSearchTags([],scope));
@@ -6655,8 +6674,15 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
         if(cart.replaceTagNow(item.tag,conflictOpp)){paintRecent();return;}
        }
       }
-      if(isUcModeActive()){toggleTagForMode(item.tag,1,false);}
-      else{toggleTabTag(dstTab,item.tag,1);learnCooccurrence([...items.map(x=>x.tag),item.tag]);if(dstTab!==tabId)window.rdToast?.(item.crossLabel+' 탭에 함께 담았어요','ok');}
+      if(isUcModeActive()){toggleTagForMode(item.tag,1,false);paintAll();onChange();return;}
+      if(isInteractionPickerTag(item.tag)&&(!hasTag(item.tag)||getInteractionExistingRoles(item.tag).size)){
+       openInteractionRoleDialog(item.tag,dstTab,b,mode=>{
+        if(mode==='plain'){toggleTabTag(dstTab,item.tag,1);learnCooccurrence([...items.map(x=>x.tag),item.tag]);if(dstTab!==tabId)window.rdToast?.(item.crossLabel+' 탭에 함께 담았어요','ok');}
+        paintAll();onChange();
+       });
+       return;
+      }
+      toggleTabTag(dstTab,item.tag,1);learnCooccurrence([...items.map(x=>x.tag),item.tag]);if(dstTab!==tabId)window.rdToast?.(item.crossLabel+' 탭에 함께 담았어요','ok');
       paintAll();onChange();
      });
      b.className='mb511-rel-chip'+(item.crossLabel?' is-cross':'');
@@ -6894,7 +6920,16 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const qt=Array.isArray(entry)?entry[0]:entry;
      const ko=Array.isArray(entry)?entry[1]:getKoForTag(qt);
      const on=hasTag(qt);
-     const b=button('',()=>{const added=toggleTagForMode(qt,1,false);if(added&&!isUcModeActive()){const cur=getTabTags(tabId);if(cur.length>=2)learnCooccurrence(cur.map(x=>x.tag));}paintAll();onChange();});
+     const b=button('',()=>{
+      if(!isUcModeActive()&&isInteractionPickerTag(qt)&&(!hasTag(qt)||getInteractionExistingRoles(qt).size)){
+       openInteractionRoleDialog(qt,tabId,b,mode=>{
+        if(mode==='plain'){const added=toggleTagForMode(qt,1,false);if(added){const cur=getTabTags(tabId);if(cur.length>=2)learnCooccurrence(cur.map(x=>x.tag));}}
+        paintAll();onChange();
+       });
+       return;
+      }
+      const added=toggleTagForMode(qt,1,false);if(added&&!isUcModeActive()){const cur=getTabTags(tabId);if(cur.length>=2)learnCooccurrence(cur.map(x=>x.tag));}paintAll();onChange();
+     });
      b.className='mb510-qchip'+(on?' active':'');
      b.setAttribute('aria-pressed',String(on));
      quickGrid.append(paintSearchPill(b,searchChipName(qt,ko),qt));
@@ -7484,6 +7519,174 @@ const customGroups=readTabCustomGroups(tabId);
    b.setAttribute('aria-label','태그 역할: '+roleHints[idx]);
    return b;
   }
+  const INTERACTION_SKIP_RE=/^(?:couple|siblings|parent_and_child|height_difference|size_difference|yuri|yaoi|bara|hetero|duo|trio|multiple_girls|multiple_boys|solo|after_sex|afterglow|post-coital|masturbation|female_masturbation|male_masturbation|auto[a-z_]+)$|_own_|^self_/;
+  const INTERACTION_PICK_RE=/(?:^|_)(?:hair_pull|hair_pulling|grabbing_another's_hair|pulling_another's|hug|hugging|hug_from_behind|embrace|kiss|kissing|french_kiss|holding_hands|hand_on_another|grabbing_another|groping|fondling|caressing|touching|spanking|slapping|choking|strangling|fellatio|cunnilingus|paizuri|handjob|footjob|fingering|fisting|anilingus|rimming|pegging|carrying|piggyback|kabedon|headpat|head_pat|lap_pillow|cuddling|whispering|eye_contact|looking_at_another|facing_another|breast_press|breast_squeeze|nipple_tweak|nipple_pull|nipple_pinch|pinning|pinned_against|feeding|licking|sucking|biting|straddling|mating_press|missionary|doggystyle|cowgirl_position|reverse_cowgirl_position|standing_sex|sitting_sex|spooning|prone_bone|facesitting|sitting_on_face|69|vaginal|anal|oral|sex|penetration|deepthroat|irrumatio|spitroast|thigh_sex|buttjob|pussyjob|reach-around|armpit_sex|rape|molestation)(?:$|_)/;
+  const INTERACTION_MUTUAL_RE=/(?:^|_)(?:hug|hugging|embrace|kiss|kissing|french_kiss|holding_hands|eye_contact|cuddling|69|interlocked_fingers|facing_another|close_embrace|intimate_embrace)(?:$|_)/;
+  const INTERACTION_FEMALE_SOURCE_RE=/(?:^|_)(?:fellatio|paizuri|handjob|footjob|cowgirl_position|reverse_cowgirl_position|facesitting|sitting_on_face|pussyjob|thigh_sex|straddling)(?:$|_)/;
+  function isInteractionPickerTag(tagStr){
+   if(!Array.isArray(castSlots)||castSlots.length<2)return false;
+   const raw=String(tagStr||'').trim();
+   if(!raw||SLOT_ROLE_RE.test(raw))return false;
+   const k=normKey(raw);
+   if(!k||INTERACTION_SKIP_RE.test(k))return false;
+   const rec=smartByTag.get(mb560Query.fold(raw))||smartByTag.get(dispTag(raw).toLowerCase());
+   if(rec?.r?.[3]==='interaction')return true;
+   return INTERACTION_PICK_RE.test(k);
+  }
+  function getInteractionExistingRoles(tagStr){
+   const nk=normKey(String(tagStr||'').replace(SLOT_ROLE_RE,''));
+   const map=new Map();
+   if(!nk)return map;
+   castSlots.forEach((sl,idx)=>{
+    for(const tKey of ['action','pose']){
+     const hit=(sl.targets?.[tKey]||[]).find(x=>normKey(String(x?.tag||'').replace(SLOT_ROLE_RE,''))===nk);
+     if(hit){
+      const rawT=String(hit.tag||'');
+      const m=rawT.match(SLOT_ROLE_RE);
+      const rp=hit.rolePrefix||(m?m[0].toLowerCase():'');
+      if(rp){map.set(idx,rp);break;}
+     }
+    }
+   });
+   return map;
+  }
+  function applyInteractionRoles(tagStr,tabHint,roleMap){
+   const raw=String(tagStr||'').replace(SLOT_ROLE_RE,'').trim();
+   const clean=smartByTag.get(dispTag(raw).toLowerCase())?.nai||raw;
+   const nk=normKey(clean);
+   if(!nk)return false;
+   const canTab=resolveCanonicalTabId(tabHint||'action',clean);
+   const dstTab=canTab==='pose'?'pose':'action';
+   pushUndo(CAST_SLOTS_KEY,true);
+   for(const tid of ['action','pose']){
+    if(Array.isArray(state.tabTags?.[tid])){
+     state.tabTags[tid]=state.tabTags[tid].filter(x=>normKey(String(x?.tag||'').replace(SLOT_ROLE_RE,''))!==nk);
+    }
+   }
+   const activeIndices=[...roleMap.entries()].filter(([,r])=>Boolean(r)).map(([i])=>i);
+   castSlots.forEach((sl,idx)=>{
+    if(!sl.targets)sl.targets={};
+    for(const tid of ['action','pose']){
+     if(Array.isArray(sl.targets[tid])){
+      sl.targets[tid]=sl.targets[tid].filter(x=>normKey(String(x?.tag||'').replace(SLOT_ROLE_RE,''))!==nk);
+     }
+    }
+    const role=roleMap.get(idx)||'';
+    if(role){
+     if(!Array.isArray(sl.targets[dstTab]))sl.targets[dstTab]=[];
+     const entry={tag:clean,weight:1,rolePrefix:role};
+     if(castSlots.length>=3){
+      const peers=activeIndices.filter(pi=>pi!==idx);
+      if(peers.length)entry.pairTargets=peers;
+     }
+     sl.targets[dstTab].push(entry);
+    }
+   });
+   if(activeIndices.length)rememberTag(clean);
+   saveCastSlots();
+   saveTabTags();
+   window.generate?.();
+   return activeIndices.length>0;
+  }
+  function openInteractionRoleDialog(tagStr,tabHint,triggerEl,onDone){
+   if(typeof mb313Dialog!=='function'){onDone?.('plain');return;}
+   const raw=String(tagStr||'').replace(SLOT_ROLE_RE,'').trim();
+   const clean=smartByTag.get(dispTag(raw).toLowerCase())?.nai||raw;
+   const ko=getKoForTag(clean)||clean;
+   const ui=mb313Dialog('상호작용 인물 · 상태 지정',triggerEl||document.body);
+   if(!ui){onDone?.('plain');return;}
+   ui.d.classList.add('mb52129-inter-dlg');
+   const existing=getInteractionExistingRoles(clean);
+   const roleState=new Map();
+   const k=normKey(clean);
+   const isMut=INTERACTION_MUTUAL_RE.test(k);
+   const isFSrc=INTERACTION_FEMALE_SOURCE_RE.test(k);
+   castSlots.forEach((sl,idx)=>{
+    if(existing.size){
+     roleState.set(idx,existing.get(idx)||'');
+    }else if(isMut){
+     roleState.set(idx,idx<2?'mutual#':'');
+    }else if(idx===0){
+     roleState.set(idx,isFSrc?'source#':'target#');
+    }else if(idx===1){
+     roleState.set(idx,isFSrc?'target#':'source#');
+    }else{
+     roleState.set(idx,'');
+    }
+   });
+   const head=node('div',null,'mb52129-inter-head');
+   head.append(node('strong',null,'mb52129-inter-ko',ko),node('span',null,'mb52129-inter-en',clean));
+   const list=node('div',null,'mb52129-inter-list');
+   const preview=node('p',null,'mb52129-inter-preview');
+   const rowCtrls=[];
+   const roleOpts=[['','제외 (X)'],['source#','주체'],['target#','대상'],['mutual#','상호']];
+   const syncPreview=()=>{
+    const activeCnt=[...roleState.values()].filter(Boolean).length;
+    const isPartial=castSlots.length>=3&&activeCnt>0&&activeCnt<castSlots.length;
+    const parts=castSlots.map((sl,idx)=>{
+     const disp=getCastSlotDisplay(sl,idx);
+     const lbl=disp.mode==='named'?disp.short:disp.full;
+     const r=roleState.get(idx)||'';
+     if(r)return lbl+': '+r+clean;
+     return lbl+': '+(isPartial?'제외(자동 UC 차단)':'제외');
+    });
+    preview.textContent=activeCnt?parts.join(' · '):'모든 인물이 제외되어 있어요 (1명 이상 선택하거나 일반 담기를 눌러주세요)';
+    rowCtrls.forEach(({idx,btns})=>{
+     const cur=roleState.get(idx)||'';
+     btns.forEach(({val,btn})=>{
+      const on=cur===val;
+      btn.classList.toggle('active',on);
+      btn.setAttribute('aria-pressed',String(on));
+     });
+    });
+    okBtn.disabled=activeCnt===0;
+   };
+   castSlots.forEach((sl,idx)=>{
+    const row=node('div',null,'mb52129-inter-row');
+    const disp=getCastSlotDisplay(sl,idx);
+    const lbl=disp.mode==='named'?disp.short:disp.full;
+    const theme=getCastSlotTheme(sl,idx);
+    const nameWrap=node('span',null,'mb52129-inter-name');
+    const dot=node('span',null,'mb52129-inter-dot');
+    dot.dataset.charTone=theme.tone;
+    nameWrap.append(dot,document.createTextNode(lbl));
+    const seg=node('div',null,'mb52129-inter-seg');
+    const btns=[];
+    for(const [val,rLbl] of roleOpts){
+     const rb=button(rLbl,()=>{roleState.set(idx,val);syncPreview();});
+     rb.className='mb52129-inter-opt';
+     rb.dataset.role=val||'none';
+     btns.push({val,btn:rb});
+     seg.append(rb);
+    }
+    rowCtrls.push({idx,btns});
+    row.append(nameWrap,seg);
+    list.append(row);
+   });
+   const acts=node('div',null,'mb52129-inter-acts');
+   const plainBtn=button('일반 담기',()=>{ui.d.close();onDone?.('plain');});
+   plainBtn.className='mb52129-inter-ghost';
+   const clearBtn=existing.size?button('모두 해제',()=>{
+    const empty=new Map(castSlots.map((_,i)=>[i,'']));
+    applyInteractionRoles(clean,tabHint,empty);
+    ui.d.close();
+    window.rdToast?.(ko+' 상호작용을 해제했어요','ok');
+    onDone?.('roles');
+   }):null;
+   if(clearBtn)clearBtn.className='mb52129-inter-danger';
+   const okBtn=button('선택 역할로 담기',()=>{
+    applyInteractionRoles(clean,tabHint,roleState);
+    ui.d.close();
+    window.rdToast?.(ko+' 역할을 캐릭터별로 담았어요','ok');
+    onDone?.('roles');
+   });
+   okBtn.className='mb52129-inter-ok';
+   if(clearBtn)acts.append(clearBtn);
+   acts.append(plainBtn,okBtn);
+   ui.content.append(head,list,preview,acts);
+   syncPreview();
+   ui.show();
+  }
   function loadSlotTag(x){
    const t={tag:x.tag.trim(),weight:Number.isFinite(Number(x.weight))?Number(x.weight):1};
    if(SLOT_ROLE_VALUES.includes(x.rolePrefix)&&x.rolePrefix)t.rolePrefix=x.rolePrefix;
@@ -7954,18 +8157,34 @@ const customGroups=readTabCustomGroups(tabId);
     return nd.prefix||(!LEGACY_COUNT_TOK_RE.test(t)&&(boyCount>0||!/^hetero$/i.test(t)));
    });
    const roleBaseTags=[];
+   const partialRoleGuards=[];
    if(actorSlots.length>=2){
-    const seenRoleBase=new Set();
-    for(const sl of actorSlots){
-     for(const tKey of ['action','pose']){
+    const roleMap=new Map();
+    actorSlots.forEach((sl,si)=>{
+     for(const tKey of personTabs){
       for(const it of (sl.targets?.[tKey]||[])){
        if(it?.disabled)continue;
-       const hasRole=Boolean(it?.rolePrefix||SLOT_ROLE_RE.test(String(it?.tag||'')));
-       if(!hasRole)continue;
-       const base=String(it.tag||'').replace(SLOT_ROLE_RE,'').trim();
+       const rawTag=String(it?.tag||'');
+       const mRole=rawTag.match(SLOT_ROLE_RE);
+       const rp=(it?.rolePrefix||(mRole?mRole[0].toLowerCase():''))||'';
+       if(!rp)continue;
+       const base=rawTag.replace(SLOT_ROLE_RE,'').trim();
        const nk=normKey(base);
-       if(base&&nk&&!seenRoleBase.has(nk)){seenRoleBase.add(nk);roleBaseTags.push(base);}
+       if(!base||!nk)continue;
+       let rec=roleMap.get(nk);
+       if(!rec){rec={base,participants:new Set(),hasSource:false,hasTarget:false,hasMutual:false};roleMap.set(nk,rec);}
+       rec.participants.add(si);
+       if(rp==='source#')rec.hasSource=true;
+       else if(rp==='target#')rec.hasTarget=true;
+       else if(rp==='mutual#')rec.hasMutual=true;
       }
+     }
+    });
+    for(const rec of roleMap.values()){
+     if(actorSlots.length>=3&&rec.participants.size<actorSlots.length){
+      partialRoleGuards.push(rec);
+     }else{
+      roleBaseTags.push(rec.base);
      }
     }
    }
@@ -7982,10 +8201,21 @@ const customGroups=readTabCustomGroups(tabId);
     const nextNeg=soleUc?merge(neg,soleUc):neg;
     return {...promptObj,neg:nextNeg,tabUc:nextTabUc,pos:merge(pos,stripSlotRoles(actorSlots[0]?getSlotCombinedTags(actorSlots[0]).join(', '):'')),chars:[]};
    }
+   const antiBleedUcForSlot=slotIndex=>{
+    if(!partialRoleGuards.length)return '';
+    const extra=[];
+    for(const rec of partialRoleGuards){
+     if(rec.participants.has(slotIndex))continue;
+     if(rec.hasMutual)extra.push('mutual#'+rec.base,rec.base);
+     else extra.push('source#'+rec.base,rec.base);
+    }
+    return extra.join(', ');
+   };
    const chars=[];
    for(let i=0;i<actorSlots.length;i++){
     const slot=actorSlots[i];
     const pt=autoPts[i];
+    const bleedGuard=antiBleedUcForSlot(i);
     if(isFemaleCastSlot(slot)){
      const base=slot===first?original:null;
      const cell=useCoords?(pt?{x:pt.x,y:pt.y}:base?.cell||null):null;
@@ -7993,8 +8223,8 @@ const customGroups=readTabCustomGroups(tabId);
      const text=actorSlots.length<2?stripSlotRoles(joined):joined;
      const hasMaleParts=/\b(?:futanari|penis|shemale|hermaphrodite)\b/i.test(text);
      const slotUc=Array.isArray(slot.ucTags)&&slot.ucTags.length?serializeWeightedTags(slot.ucTags):'';
-     const uc=merge(base?.uc,'muscular male, beard, stubble, facial hair, bara',!hasMaleParts&&'penis',slotUc);
-     chars.push({...base,text,cell,uc:hasMaleParts?filterNaiAst(uc,n=>n.prefix||n.norm!=='penis'):uc,userUc:slotUc});
+     const uc=merge(base?.uc,'muscular male, beard, stubble, facial hair, bara',!hasMaleParts&&'penis',slotUc,bleedGuard);
+     chars.push({...base,text,cell,uc:hasMaleParts?filterNaiAst(uc,n=>n.prefix||n.norm!=='penis'):uc,userUc:merge(slotUc,bleedGuard)});
     }else{
      const pKind=inferPartnerKind(slot);
      const isMale=pKind==='male'||slotHasTag(slot,HUMAN_MALE_TAG);
@@ -8007,8 +8237,8 @@ const customGroups=readTabCustomGroups(tabId);
      if(!text)continue;
      const cell=useCoords?(pt?{x:pt.x,y:pt.y}:origMale?.cell||null):null;
      const slotUc=Array.isArray(slot.ucTags)&&slot.ucTags.length?serializeWeightedTags(slot.ucTags):'';
-     const uc=isMale?merge(origMale?.uc,'feminine face, lipstick, eyelashes, skirt, dress',slotUc):merge(origMale?.uc,slotUc);
-     chars.push({...origMale,text,uc,userUc:slotUc,cell});
+     const uc=isMale?merge(origMale?.uc,'feminine face, lipstick, eyelashes, skirt, dress',slotUc,bleedGuard):merge(origMale?.uc,slotUc,bleedGuard);
+     chars.push({...origMale,text,uc,userUc:merge(slotUc,bleedGuard),cell});
     }
    }
    return {...promptObj,pos,neg,tabUc,chars};
@@ -9308,6 +9538,8 @@ const customGroups=readTabCustomGroups(tabId);
   toggleTargetPreset:(tab,id)=>targetSlot(tab)?toggleCastSlotPreset(castSlots.indexOf(targetSlot(tab)),id):window.rdMb401Codex.toggleCustomChip(id),
   tabCount:id=>(state.tabTags[id]?.length||0)+castSlots.reduce((n,s)=>n+(s.targets?.[id]?.length||0),0),
   toggleTabTag,
+  resolveCanonicalTabId,
+  saveTabTags,
   setTabTagWeight,
   clearTabTags,
   saveTabTagsAsChip,

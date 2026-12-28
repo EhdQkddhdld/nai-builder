@@ -61,7 +61,7 @@
   function getOpts(){let o={};try{o=JSON.parse(localStorage.getItem(OPT_LS)||"{}")||{};}catch(e){}
     return Object.assign({},DEF,o);}
   function saveOpts(o){try{localStorage.setItem(OPT_LS,JSON.stringify(o));}catch(e){if(e&&e.name==="QuotaExceededError")toast("저장 공간이 부족해 옵션을 저장하지 못했어요.","warn");}}
-  function ensureAutoSizeDefault(){try{if(localStorage.getItem(AUTOSIZE_DEF_LS)==="1")return;const o=getOpts();if(!o.autoSize){o.autoSize=true;saveOpts(o);}localStorage.setItem(AUTOSIZE_DEF_LS,"1");}catch(e){}}
+  function ensureAutoSizeDefault(){try{const o=getOpts();if(!o.autoSize){o.autoSize=true;saveOpts(o);}localStorage.setItem(AUTOSIZE_DEF_LS,"1");}catch(e){}}
   function ensureScale7Default(){/* v3.36.0: V5 권장 CFG(5.0~5.5) 보존을 위해 강제 7 승격 중단 */}
   function normalizeAutoTag(raw){
     return String(raw||"")
@@ -310,11 +310,15 @@
     if(!studioFields)return null;
     const chars=studioFields.chars.map(c=>({text:c.text.value,uc:c.uc.value,cell:studioCellValue(c.select.value)})).filter(c=>c.text.trim()!=="");
     if(chars.some(c=>c.cell)&&chars.some(c=>!c.cell))throw new Error("캐릭터 위치를 모두 수동 또는 모두 AI's choice로 맞춰 주세요.");
-    return {pos:studioFields.main.value,neg:studioFields.neg.value,chars,studio:true};
+    return {pos:studioFields.main.value,neg:studioFields.neg.value,chars,studio:true,_manualCells:true};
   }
   function freezeGenerationMeta(body,builderState,source){
     const parameters=Object.fromEntries(Object.entries(body.parameters).filter(([key])=>!key.startsWith("director_reference_")&&key!=="reference_image_multiple"));
-    return structuredClone({body:{...body,parameters},builderState,source});
+    const usedCoords=Boolean(body?.parameters?.v4_prompt?.use_coords);
+    const savedCoords=[...customCoords.entries()]
+      .filter(([idx,pt])=>Number.isInteger(idx)&&idx>=0&&pt&&Number.isFinite(pt.x)&&Number.isFinite(pt.y))
+      .map(([idx,pt])=>[idx,{x:clampCoord(pt.x),y:clampCoord(pt.y)}]);
+    return structuredClone({body:{...body,parameters},builderState,source,coordPad:{useCoords:usedCoords,customCoords:savedCoords}});
   }
   function sentPromptMeta(body){
     const p=body.parameters.v4_prompt,n=body.parameters.v4_negative_prompt;
@@ -750,8 +754,7 @@
     const chars=getActiveCharLabels();
     for(const k of [...customCoords.keys()]){if(k<0||k>=chars.length)customCoords.delete(k);}
     const activeCnt=chars.length?customCoords.size:0;
-    const hasBuilderGrid=chars.length>0&&chars.every(c=>Boolean(c.cell));
-    if(sum)sum.textContent=activeCnt?("커스텀 "+activeCnt+"명"):(hasBuilderGrid?("빌더 배치 "+chars.length+"명"):"AI 자동");
+    if(sum)sum.textContent=activeCnt?("커스텀 "+activeCnt+"명"):"AI 자동";
     if(resetBtn)resetBtn.disabled=activeCnt===0;
     if(!pad)return;
     pad.replaceChildren();
@@ -768,7 +771,7 @@
       const cellStr=coordPadMode==="grid"?cellOfPt(pt).code:("("+pt.x.toFixed(2)+", "+pt.y.toFixed(2)+")");
       return ch.label+":"+cellStr+(ov?"*":"");
     });
-    if(readout)readout.textContent=parts.join(" · ");
+    if(readout)readout.textContent=activeCnt?parts.join(" · "):"AI 자동 (AI's Choice · 드래그 시 수동 고정)";
 
     /* 상단 바: 캐릭터 색상 범례(선택 탭 없음) + 모드 전환(자유/5x5) + AI 자동 */
     const topBar=studioNode("div",undefined,"mb52113-coord-top");
@@ -966,12 +969,13 @@
     const [w,h]=o.size.split("x").map(Number);
     const isV5AnyModel=/^nai-diffusion-5/i.test(String(o.model||""));
     const hasCustomCoords=!o._noCustomCoords&&p.chars.length>0&&[...customCoords.keys()].some(i=>i>=0&&i<p.chars.length);
+    const allowImplicitCells=Boolean(o._preserveCells||p._manualCells);
     const resolvedCells=p.chars.map((c,i)=>{
       const ov=!o._noCustomCoords?customCoords.get(i):null;
-      const rawPt=ov?{x:ov.x,y:ov.y}:(c.cell||(hasCustomCoords?defaultCharCenter(i,p.chars.length,o.model):null));
+      const rawPt=ov?{x:ov.x,y:ov.y}:(hasCustomCoords?(c.cell||defaultCharCenter(i,p.chars.length,o.model)):(allowImplicitCells?c.cell:null));
       return (rawPt&&!isV5AnyModel)?snapV45Grid(rawPt):rawPt;
     });
-    const useCoords=p.chars.length>0&&(hasCustomCoords||resolvedCells.every(Boolean));
+    const useCoords=p.chars.length>0&&(hasCustomCoords||(allowImplicitCells&&resolvedCells.every(Boolean)));
     const useRefs=!o._noRefs&&preciseRefs.length>0;
     const isV5Full=/^nai-diffusion-5-full/i.test(String(o.model||""));
     const isV5Medium=isV5Full&&o.effort==="medium"&&!useRefs;
@@ -2405,6 +2409,43 @@
     return {setOrigin,origin:()=>nextOrigin,groups,locked,protectedGroup,previous,pair,restore,copyFromPrevious,sections:galleryPromptSections,
       available:()=>!busy&&!abMode&&!histDeletePending};
   })();
+  function applyHistoryCoords(meta){
+    if(!meta||typeof meta!=="object")return false;
+    customCoords.clear();
+    const cp=meta.coordPad;
+    let restored=false;
+    if(cp&&typeof cp==="object"){
+      if(cp.useCoords&&Array.isArray(cp.customCoords)&&cp.customCoords.length){
+        for(const entry of cp.customCoords){
+          if(Array.isArray(entry)&&Number.isInteger(entry[0])&&entry[0]>=0&&entry[1]&&Number.isFinite(Number(entry[1].x))&&Number.isFinite(Number(entry[1].y))){
+            customCoords.set(entry[0],{x:clampCoord(Number(entry[1].x)),y:clampCoord(Number(entry[1].y))});
+            restored=true;
+          }
+        }
+      }else if(cp.useCoords&&Array.isArray(meta.chars)){
+        meta.chars.forEach((c,i)=>{
+          if(c?.cell&&Number.isFinite(Number(c.cell.x))&&Number.isFinite(Number(c.cell.y))){
+            customCoords.set(i,{x:clampCoord(Number(c.cell.x)),y:clampCoord(Number(c.cell.y))});
+            restored=true;
+          }
+        });
+      }
+    }else{
+      const used=Boolean(meta.useCoords??meta.body?.parameters?.v4_prompt?.use_coords);
+      if(used){
+        const srcChars=Array.isArray(meta.chars)?meta.chars:(meta.body?.parameters?.v4_prompt?.caption?.char_captions||[]).map(cc=>({cell:cc?.centers?.[0]||null}));
+        srcChars.forEach((c,i)=>{
+          if(c?.cell&&Number.isFinite(Number(c.cell.x))&&Number.isFinite(Number(c.cell.y))){
+            customCoords.set(i,{x:clampCoord(Number(c.cell.x)),y:clampCoord(Number(c.cell.y))});
+            restored=true;
+          }
+        });
+      }
+    }
+    paintCoordPad();
+    window.rdSyncCoordBadges?.();
+    return restored;
+  }
   function applyHistoryBuilderState(meta){
     if(!meta||!meta.builderState||!validateSavedState(meta.builderState))return false;
     const error=cutSettings.restore(meta.builderState);
@@ -2457,8 +2498,8 @@
     const normModel=isV5MHist?"nai-diffusion-5-full":baseM;
     const msel=$("rd-nai-model");
     if(msel&&normModel&&![...msel.options].some(x=>x.value===normModel)){const op=document.createElement("option");op.value=normModel;op.textContent=normModel;msel.append(op);}
-    const size=Number.isInteger(m.width)&&m.width>0&&Number.isInteger(m.height)&&m.height>0?m.width+"x"+m.height:null;
-    if(size&&$("rd-nai-size")){$("rd-nai-size").value=size;const ab=$("rd-nai-autosize");if(ab)ab.setAttribute("aria-pressed","false");paintSizes();}
+    const ab=$("rd-nai-autosize");
+    if(ab)ab.setAttribute("aria-pressed","true");
     if(msel&&normModel)msel.value=normModel;
     const eh=$("rd-nai-effort-high"),em=$("rd-nai-effort-medium");
     if(eh)eh.setAttribute("aria-pressed",String(!isV5MHist));
@@ -2469,9 +2510,10 @@
       const el=$("rd-nai-"+field);if(el&&val!=null){el.value=String(val);if($(el.id+"-r"))$(el.id+"-r").value=String(val);if($(el.id+"-v"))$(el.id+"-v").textContent=String(val);}
     }
     const nextOpts=readForm();
-    saveOpts(Object.assign({},nextOpts,{seed:curOpts.seed,seedLock:curOpts.seedLock}));
+    saveOpts(Object.assign({},nextOpts,{autoSize:true,seed:curOpts.seed,seedLock:curOpts.seedLock}));
+    syncAutoSize(true);
     refreshSettings();window.rdFlowSyncStudioBadges?.();window.rdFlowSyncRefine?.(cur);window.rdV3372SyncSubSuggest?.();
-    return Boolean(normModel||size||m.steps!=null||m.scale!=null);
+    return Boolean(normModel||m.steps!=null||m.scale!=null);
   }
   async function showFromGallery(id,restore=true,opts={}){
     const all=await galList();const r=all.find(x=>x.id===id);if(!r)return;const b=await galFull(id);
@@ -2485,6 +2527,7 @@
       if(!restore)return;
       const restoredBuilder=applyHistoryBuilderState(r.meta);
       if(restoredBuilder===null)return;
+      applyHistoryCoords(r.meta);
       const restoredGen=applyHistoryGenSettings(r.meta);
       if(restoredBuilder)setOrigin(r.id,"history");
       if(!opts.quiet){
@@ -4474,17 +4517,17 @@
   }
 
   function reuseSettings(m,withSeed=false,recordId=null){
-    const size=Number.isInteger(m.width)&&m.width>0&&Number.isInteger(m.height)&&m.height>0?m.width+"x"+m.height:null;
     buildModal();
     const restoredBuilder=applyHistoryBuilderState(m);
     if(restoredBuilder===null)return;
+    applyHistoryCoords(m);
     const curOpts=readForm();
     const rawM=String(m.model||"").trim();
     const baseM=rawM.replace(/-inpainting$/i,"");
     const isV5MHist=/^nai-diffusion-5-full-medium$/i.test(baseM);
     const normModel=isV5MHist?"nai-diffusion-5-full":baseM;
     const msel=$("rd-nai-model");if(msel&&normModel&&![...msel.options].some(x=>x.value===normModel)){const op=document.createElement("option");op.value=normModel;op.textContent=normModel;msel.append(op);}
-    if(size){$("rd-nai-size").value=size;const ab=$("rd-nai-autosize");if(ab)ab.setAttribute("aria-pressed","false");paintSizes();}
+    const ab=$("rd-nai-autosize");if(ab)ab.setAttribute("aria-pressed","true");
     if(msel&&normModel)msel.value=normModel;
     const eh=$("rd-nai-effort-high"),em=$("rd-nai-effort-medium");
     if(eh)eh.setAttribute("aria-pressed",String(!isV5MHist));
@@ -4504,7 +4547,7 @@
       const el=$("rd-nai-"+field);if(el&&val!=null){el.value=String(val);if($(el.id+"-r"))$(el.id+"-r").value=String(val);if($(el.id+"-v"))$(el.id+"-v").textContent=String(val);}
     }
     refineSeedLock=lockSeed;
-    saveOpts(Object.assign({},readForm(),{seed:lockSeed?String(m.seed):"",seedLock:lockSeed}));refreshSettings();window.rdFlowSyncStudioBadges?.();window.rdFlowSyncRefine?.(cur);window.rdV3372SyncSubSuggest?.();
+    saveOpts(Object.assign({},readForm(),{autoSize:true,seed:lockSeed?String(m.seed):"",seedLock:lockSeed}));syncAutoSize(true);refreshSettings();window.rdFlowSyncStudioBadges?.();window.rdFlowSyncRefine?.(cur);window.rdV3372SyncSubSuggest?.();
     viewClose();galClose();
     setOrigin(restoredBuilder?recordId:null,"reuse");
     window.rdV30Route?.("studio");
@@ -4835,7 +4878,7 @@
     };
     const baseModelKey=String(o.model||"").replace(/-inpainting$/i,"");
     const inpaintModel=INPAINT_MODEL_MAP[baseModelKey]||"nai-diffusion-4-5-full-inpainting";
-    const body=buildBody(p,{...o,model:inpaintModel,effort:isV5MediumInpaint?"medium":"high",size:normW+"x"+normH,qualityPreset:"default",customQuality:"",customUc:"",_noRefs:true,_noCustomCoords:true,_noFramingUc:true,_noTransparent:true},seed);
+    const body=buildBody(p,{...o,model:inpaintModel,effort:isV5MediumInpaint?"medium":"high",size:normW+"x"+normH,qualityPreset:"default",customQuality:"",customUc:"",_noRefs:true,_noCustomCoords:true,_preserveCells:true,_noFramingUc:true,_noTransparent:true},seed);
     const stVal=Math.max(0.05,Math.min(1,Number(strength)||1));
     body.model=inpaintModel;
     body.action="infill";
@@ -5127,7 +5170,7 @@
         const tw=Math.max(64,Math.round((w*scaleUp)/64)*64),th=Math.max(64,Math.round((h*scaleUp)/64)*64);
         const o=getOpts();const seed=randU32();
         const prevChars=Array.isArray(rec.meta?.chars)?rec.meta.chars.map(c=>({text:c.prompt||"",uc:c.uc||"",cell:c.cell||null})):[];
-        const body=buildBody({pos:rec.meta?.prompt||"",neg:rec.meta?.uc||"",chars:prevChars},{...o,size:tw+"x"+th,_noRefs:true,_noCustomCoords:true,_noTransparent:true},seed);
+        const body=buildBody({pos:rec.meta?.prompt||"",neg:rec.meta?.uc||"",chars:prevChars},{...o,size:tw+"x"+th,_noRefs:true,_noCustomCoords:true,_preserveCells:true,_noTransparent:true},seed);
         body.action="img2img";body.parameters.image=b64;body.parameters.strength=Number(sEl.value);body.parameters.noise=Number(nEl.value);
         const frozenBody={...body,parameters:{...body.parameters,image:"[img2img]"}};
         const resp=await fetch(ENDPOINT,{method:"POST",headers:{"Authorization":"Bearer "+k,"Content-Type":"application/json","Accept":"*/*"},body:JSON.stringify(body),signal:enhAC.signal,credentials:"omit",referrerPolicy:"no-referrer"});
