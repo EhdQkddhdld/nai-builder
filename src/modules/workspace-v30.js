@@ -1837,15 +1837,38 @@ function mb313Menu(trigger, initialTab='basic'){
  );
  appPane.append(statusCard);
 
- const apiCard=node('section',null,'mb334-set-card');
+ const apiCard=node('section',null,'mb334-set-card mb52136-api-card');
  apiCard.append(node('h3',null,'mb334-set-card-title','연결 · API'));
+ const naiBox=node('details',null,'mb560-ai-settings mb52136-nai-box');
+ const naiSum=node('summary',null,'mb560-ai-sum');
+ const naiTitle=node('span',null,'mb560-ai-sum-t','NovelAI');
+ const naiBadge=node('span',null,'mb560-ai-badge','미연결');
+ const syncNaiBadge=()=>{
+  const hasKey=Boolean(window.rdNai?.getKey?.()||localStorage.getItem('rd_nai_key_v1')||localStorage.getItem('nai_key'));
+  const sub=String($('rd-v30-key-status')?.textContent||'');
+  if(hasKey||/인증됨|연결됨/.test(sub)){
+   const tier=/Opus/i.test(sub)?'Opus':(/Scroll/i.test(sub)?'Scroll':(/Tablet/i.test(sub)?'Tablet':''));
+   naiBadge.textContent=tier?('연결됨 · '+tier):'연결됨';
+   naiBadge.classList.add('is-on');
+  }else{
+   naiBadge.textContent='미연결';
+   naiBadge.classList.remove('is-on');
+  }
+ };
+ syncNaiBadge();
+ naiSum.append(naiTitle,naiBadge);
+ const naiBody=node('div',null,'mb560-ai-body mb52136-nai-body');
  const apiRow=node('div',null,'mb335-btn-grid-2');
- apiRow.append(button('API 키 관리',()=>{ui.d.addEventListener('close',()=>{window.rd313OpenInputSetup?.({keyOnly:true});},{once:true});ui.d.close();}));
+ const keyManageBtn=button('API 키 관리',()=>{ui.d.addEventListener('close',()=>{window.rd313OpenInputSetup?.({keyOnly:true});},{once:true});ui.d.close();});
+ keyManageBtn.className='mb560-ai-btn-sub';
+ apiRow.append(keyManageBtn);
  const apiTest=$('mb315-key-test'),apiTestStatus=$('mb315-key-status');
- if(apiTest){ui.take(apiTest);apiRow.append(apiTest);}
- apiCard.append(apiRow);
- if(apiTestStatus){ui.take(apiTestStatus);apiCard.append(apiTestStatus);}
- const aiSet=document.querySelector('#rd-v30-settings .mb560-ai-settings');
+ if(apiTest){ui.take(apiTest);apiTest.classList.add('mb560-ai-btn-sub');apiRow.append(apiTest);}
+ naiBody.append(apiRow);
+ if(apiTestStatus){ui.take(apiTestStatus);naiBody.append(apiTestStatus);}
+ naiBox.append(naiSum,naiBody);
+ apiCard.append(naiBox);
+ const aiSet=document.querySelector('#rd-v30-settings .mb560-ai-settings:not(.mb52136-nai-box)');
  if(aiSet){ui.take(aiSet);apiCard.append(aiSet);}
  appPane.append(apiCard);
 
@@ -2692,7 +2715,7 @@ function build(){
   let version='확인 불가';try{version=String(window.AndroidBridge.appVersion())}catch(_){}
   native.append(node('p',null,null,'Android '+version+' · 웹 @@MB_VERSION@@'));
   const hp=window.rdAndroidHapticPrefs();
-  function toggle(label,field){const row=node('label',null,'rd-v30-setting',label),input=node('input');input.type='checkbox';input.checked=hp[field];input.dataset.rdHapticField=field;input.addEventListener('change',()=>{const cur=window.rdAndroidHapticPrefs();cur[field]=input.checked;window.rdAndroidSaveHapticPrefs(cur);if(field==='complete'){try{localStorage.setItem('rd_haptic_v1',input.checked?'1':'0');}catch(_){}}});row.append(input);native.append(row)}
+  function toggle(label,field){const row=node('label',null,'rd-v30-setting mb334-toggle-row',label),input=node('input');input.type='checkbox';input.checked=hp[field];input.dataset.rdHapticField=field;input.addEventListener('change',()=>{const cur=window.rdAndroidHapticPrefs();cur[field]=input.checked;window.rdAndroidSaveHapticPrefs(cur);if(field==='complete'){try{localStorage.setItem('rd_haptic_v1',input.checked?'1':'0');}catch(_){}}});row.append(input);native.append(row)}
   toggle('터치 진동','touch');
   const strength=node('label',null,'rd-v30-setting','터치 진동 느낌'),choice=node('select');
   for(const [v,t] of [['weak','약하게'],['normal','보통'],['strong','강하게']]){const o=node('option',null,null,t);o.value=v;choice.append(o)}choice.value=hp.strength;choice.addEventListener('change',()=>{const cur=window.rdAndroidHapticPrefs();cur.strength=choice.value;window.rdAndroidSaveHapticPrefs(cur)});strength.append(choice);native.append(strength);
