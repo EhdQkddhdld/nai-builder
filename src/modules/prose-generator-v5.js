@@ -794,12 +794,88 @@
   return {ok:true,res,entry};
  }
 
- /* ================= OPTION B: INLINE SPLIT MINI-CHAT DOCK ================= */
+ /* ================= OPTION B: INLINE SPLIT MINI-CHAT DOCK + ALWAYS-ON 1-LINE BAR ================= */
  let dockEl=null,dockOpen=false,dockProseOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let dockRefs=null;
+ let barEl=null,barRefs=null;
 
  function isAssistDockOpen(){
   return Boolean(dockOpen&&dockEl&&dockEl.isConnected&&!dockEl.hidden);
+ }
+
+ function syncChatBar(){
+  if(!barEl||!barRefs)return;
+  const openNow=isAssistDockOpen();
+  const hasChat=Array.isArray(store.chatLog)&&store.chatLog.length>0;
+  const hasProse=Boolean(store.enabled&&getActiveClause());
+  barEl.classList.toggle('is-open',openNow);
+  barEl.classList.toggle('has-active',Boolean(openNow||hasChat||hasProse));
+  barRefs.icoBtn.setAttribute('aria-pressed',String(openNow));
+  barRefs.icoBtn.setAttribute('aria-label',openNow?'12탭으로 돌아가기':'AI 채팅 열기');
+  barRefs.icoBtn.title=openNow?'12탭으로 돌아가기':'AI 채팅 열기';
+  if(document.activeElement!==barRefs.inp)barRefs.inp.value=store.dirInput||'';
+  barRefs.inp.disabled=dockBusy;
+  barRefs.inp.placeholder=openNow?'그림 보며 1줄 지시 (예: 표정 더 수줍게, 조명 차갑게)':'AI에게 1줄 지시… (탭하면 채팅 열림)';
+  barRefs.sendBtn.textContent=dockBusy?'취소':'전송';
+  barRefs.sendBtn.classList.toggle('is-busy',dockBusy);
+ }
+
+ function ensureAiChatBar(){
+  const foot=document.querySelector('#rd-nai-modal .rd-st-foot');
+  if(!foot)return null;
+  if(barEl&&barEl.isConnected&&barEl.parentNode===foot){
+   syncChatBar();
+   return barEl;
+  }
+  const existing=document.getElementById('mb52143-ai-bar');
+  if(existing&&existing!==barEl)existing.remove();
+
+  barEl=mkEl('div','mb52143-ai-bar');
+  barEl.id='mb52143-ai-bar';
+  barEl.setAttribute('data-rd-ephemeral','');
+  barEl.setAttribute('role','region');
+  barEl.setAttribute('aria-label','AI 1줄 채팅 입력');
+
+  const icoBtn=mkBtn('','mb52143-bar-ico',()=>{
+   toggleAssistDock(icoBtn);
+  });
+  icoBtn.append(mkDirectorIconSvg(17));
+
+  const inp=mkEl('input','mb52143-bar-inp');
+  inp.type='text';
+  inp.placeholder='AI에게 1줄 지시… (탭하면 채팅 열림)';
+  inp.setAttribute('aria-label','AI 어시스트 1줄 지시 입력');
+  inp.value=store.dirInput||'';
+  inp.addEventListener('focus',()=>{
+   if(!isAssistDockOpen())openAssistDock(inp,{fromBarFocus:true});
+  });
+  inp.addEventListener('input',()=>{
+   store.dirInput=inp.value;
+   saveStore();
+  });
+  inp.addEventListener('keydown',e=>{
+   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){
+    e.preventDefault();
+    if(!isAssistDockOpen())openAssistDock(inp,{fromBarFocus:true});
+    runAssistRequest(inp.value);
+   }
+  });
+
+  const sendBtn=mkBtn('전송','mb52143-bar-send',()=>{
+   if(dockBusy){dockAbort?.abort();return;}
+   if(!isAssistDockOpen())openAssistDock(sendBtn);
+   if(String(inp.value||'').trim()){
+    runAssistRequest(inp.value);
+   }else{
+    inp.focus();
+   }
+  });
+
+  barEl.append(icoBtn,inp,sendBtn);
+  foot.prepend(barEl);
+  barRefs={icoBtn,inp,sendBtn};
+  syncChatBar();
+  return barEl;
  }
 
  function getDynamicQuickChips(){
@@ -835,6 +911,8 @@
   const wrap=document.getElementById('mb332-dock-wrap');
   if(!wrap)return null;
   if(dockEl&&dockEl.isConnected)return dockEl;
+  const existing=document.getElementById('mb52141-ai-dock');
+  if(existing&&existing!==dockEl)existing.remove();
 
   dockEl=mkEl('section','mb52141-ai-dock');
   dockEl.id='mb52141-ai-dock';
@@ -923,30 +1001,10 @@
   statusEl.setAttribute('role','status');
   statusEl.hidden=true;
 
-  /* 6. Bottom 1-Line Input Bar */
-  const inputRow=mkEl('div','mb52141-input-row');
-  const inp=mkEl('input','mb52141-input');
-  inp.type='text';
-  inp.placeholder='그림 보며 1줄 지시 (예: 표정 더 수줍게, 조명 차갑게)';
-  inp.setAttribute('aria-label','AI 어시스트 1줄 지시 입력');
-  inp.value=store.dirInput||'';
-  inp.addEventListener('input',()=>{store.dirInput=inp.value;saveStore();});
-  inp.addEventListener('keydown',e=>{
-   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){
-    e.preventDefault();
-    runAssistRequest(inp.value);
-   }
-  });
-  const sendBtn=mkBtn('전송','mb52141-send-btn',()=>{
-   if(dockBusy){dockAbort?.abort();return;}
-   runAssistRequest(inp.value);
-  });
-  inputRow.append(inp,sendBtn);
-
-  dockEl.append(head,proseBox,quickRow,stream,statusEl,inputRow);
+  dockEl.append(head,proseBox,quickRow,stream,statusEl);
   wrap.append(dockEl);
 
-  dockRefs={head,proseChip,autoBtn,modelBtn,clearBtn,proseBox,proseEnToggle,proseTok,proseSynthBtn,proseTa,proseKoLine,quickRow,stream,statusEl,inp,sendBtn};
+  dockRefs={head,proseChip,autoBtn,modelBtn,clearBtn,proseBox,proseEnToggle,proseTok,proseSynthBtn,proseTa,proseKoLine,quickRow,stream,statusEl};
   return dockEl;
  }
 
@@ -998,8 +1056,9 @@
     const turnLbl=opts.chipLabel||text||(preset==='uc'?'[손·인체 UC 방어]':'[좌표·시선 정리]');
     const committed=commitUnifiedPlan(plan,turnLbl);
     if(!committed.ok)throw new Error('새로 반영할 변경 사항이 없어요.');
-    if(!preset&&!opts.chipLabel&&dockRefs?.inp){
-     dockRefs.inp.value='';store.dirInput='';saveStore();
+    if(!preset&&!opts.chipLabel&&barRefs?.inp){
+     barRefs.inp.value='';store.dirInput='';saveStore();
+     if(document.activeElement===barRefs.inp)barRefs.inp.blur();
     }
     dockStatusKind='ok';
     dockStatusMsg='';
@@ -1014,10 +1073,12 @@
    if(dockAbort===ac)dockAbort=null;
    dockBusy=false;
    paintAssistDock();
+   window.__rdSyncKeyboard?.();
   }
  }
 
  function paintAssistDock(){
+  syncChatBar();
   if(!dockEl||!dockRefs)return;
   const r=dockRefs;
   const cfg=getAiCfg();
@@ -1069,7 +1130,7 @@
    const empty=mkEl('div','mb52141-chat-empty');
    empty.append(
     mkEl('strong','mb52141-empty-t',isDraft?'초안 조립 모드 준비됨':'그림 보며 부분 수정 모드 (90% 잠금)'),
-    mkEl('p','mb52141-empty-sub',isDraft?'위 퀵칩을 누르거나 원하는 장면을 1줄 적으면 태그와 자연어를 바로 채워드려요.':'화풍·캐릭터는 유지한 채 지시한 부분만 즉시 반영해요. 이상하면 [되돌리기] 1탭으로 원복돼요.')
+    mkEl('p','mb52141-empty-sub',isDraft?'위 퀵칩을 누르거나 아래 입력창에 원하는 장면을 1줄 적으면 태그와 자연어를 바로 채워드려요.':'화풍·캐릭터는 유지한 채 지시한 부분만 즉시 반영해요. 이상하면 [되돌리기] 1탭으로 원복돼요.')
    );
    r.stream.append(empty);
   }else{
@@ -1134,14 +1195,11 @@
   r.statusEl.hidden=!dockStatusMsg;
   r.statusEl.textContent=dockStatusMsg||'';
   r.statusEl.dataset.kind=dockStatusKind;
-
-  r.sendBtn.textContent=dockBusy?'취소':'전송';
-  r.sendBtn.classList.toggle('is-busy',dockBusy);
-  r.inp.disabled=dockBusy;
   syncBadge();
  }
 
  function openAssistDock(anchorEl,opts={}){
+  ensureAiChatBar();
   const el=ensureAssistDock();
   if(!el){window.rdToast?.('스튜디오 화면에서 AI 어시스트를 열 수 있어요','warn');return false;}
   window.rdCloseCanvasQuickSheet?.();
@@ -1165,13 +1223,17 @@
   if(!dockOpen&&(!dockEl||dockEl.hidden))return false;
   dockAbort?.abort();
   dockOpen=false;
+  if(barRefs?.inp&&document.activeElement===barRefs.inp)barRefs.inp.blur();
+  if(dockEl&&document.activeElement&&dockEl.contains(document.activeElement))document.activeElement.blur();
   if(dockEl)dockEl.hidden=true;
   document.body.classList.remove('mb52141-ai-open','mb52141-ai-kbd');
   if(!opts.keepDockHidden){
    const mainDock=document.getElementById('mb332-canvas-dock');
    if(mainDock){mainDock.hidden=false;mainDock.style.removeProperty('display');}
   }
+  syncChatBar();
   syncBadge();
+  window.__rdSyncKeyboard?.();
   return true;
  }
 
@@ -1181,49 +1243,19 @@
  }
 
  function syncDirectorBadge(){
-  const btn=document.getElementById('mb52129-main-director-chip');
-  if(!btn)return;
-  const openNow=isAssistDockOpen();
-  const hasProse=Boolean(store.enabled&&getActiveClause());
-  const hasChat=Array.isArray(store.chatLog)&&store.chatLog.length>0;
-  const active=Boolean(openNow||hasProse||hasChat);
-  btn.classList.toggle('is-active',active);
-  btn.classList.toggle('is-open',openNow);
-  btn.setAttribute('aria-pressed',String(openNow));
-  if(!btn.querySelector('.mb52129-dir-svg')){
-   const dot=document.createElement('span');
-   dot.className='mb52129-prose-dot';
-   dot.setAttribute('aria-hidden','true');
-   btn.replaceChildren(mkDirectorIconSvg(16),dot);
-  }
-  const tip=openNow?'AI 어시스트 닫기':(hasProse?'AI 어시스트 열기 (자연어 반영 중)':'AI 어시스트 열기');
-  btn.title=tip;
-  btn.setAttribute('aria-label',tip);
+  syncChatBar();
  }
 
  function syncBadge(){
-  const btn=document.getElementById('mb52129-main-prose-chip');
-  if(btn){
-   btn.hidden=true;
-   const active=Boolean(store.enabled&&getActiveClause());
-   btn.classList.toggle('is-active',active);
-   btn.setAttribute('aria-pressed',String(active));
-   if(!btn.querySelector('.mb52129-prose-svg')){
-    const dot=document.createElement('span');
-    dot.className='mb52129-prose-dot';
-    dot.setAttribute('aria-hidden','true');
-    btn.replaceChildren(mkProseIconSvg(16),dot);
-   }
-  }
-  syncDirectorBadge();
+  syncChatBar();
  }
 
  function openModal(anchorEl){return openAssistDock(anchorEl,{expandProse:true});}
  function openDirectorModal(anchorEl,opts={}){return openAssistDock(anchorEl,opts);}
 
- window.addEventListener('mb-ai-config-changed',()=>{if(isAssistDockOpen())paintAssistDock();});
- window.addEventListener('mb-ai-credits-changed',()=>{if(isAssistDockOpen())paintAssistDock();});
- window.addEventListener('mb-prose-history-synced',()=>{if(isAssistDockOpen())paintAssistDock();});
+ window.addEventListener('mb-ai-config-changed',()=>{if(isAssistDockOpen())paintAssistDock();else syncChatBar();});
+ window.addEventListener('mb-ai-credits-changed',()=>{if(isAssistDockOpen())paintAssistDock();else syncChatBar();});
+ window.addEventListener('mb-prose-history-synced',()=>{if(isAssistDockOpen())paintAssistDock();else syncChatBar();});
 
  function getSnapshot(){
   return {
@@ -1267,6 +1299,7 @@
   reloadFromStorage,
   isEnabled:()=>Boolean(store.enabled),
   isAssistDockOpen,
+  ensureAiChatBar,
   openAssistDock,
   closeAssistDock,
   toggleAssistDock,
@@ -1280,6 +1313,7 @@
   root.rdCallOpenRouterChat=callOpenRouterChat;
   root.rdOpenV5ProseModal=openModal;
   root.rdOpenAiDirectorModal=openDirectorModal;
+  root.rdEnsureAiChatBar=ensureAiChatBar;
   root.rdOpenAiAssistDock=openAssistDock;
   root.rdCloseAiAssistDock=closeAssistDock;
   root.rdToggleAiAssistDock=toggleAssistDock;

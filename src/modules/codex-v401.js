@@ -4867,21 +4867,12 @@
     return true;
    };
    let suppressGrabClick=false;
-   const summaryRow=node('div',null,'mb52129-tray-row');
    const summary=button('',()=>{
     if(suppressGrabClick){suppressGrabClick=false;return;}
     setTrayOpen(list.hidden);
    });
    summary.className='mb551-tray-summary';
-   const dirTrayBtn=button('✦ AI 수정',e=>{
-    e?.stopPropagation?.();
-    window.rdOpenAiDirectorModal?.(dirTrayBtn,{focusPreset:'edit'});
-   });
-   dirTrayBtn.className='mb52129-tray-dir-btn';
-   dirTrayBtn.title='전체 프롬프트 확인 후 필요한 부분만 AI로 수정';
-   dirTrayBtn.setAttribute('aria-label','전체 프롬프트 AI 수정 어시스트 열기');
-   summaryRow.append(summary,dirTrayBtn);
-   list.hidden=true;tray.append(summaryRow,list);
+   list.hidden=true;tray.append(summary,list);
    if(wrap)wrap.after(tray);else dock.prepend(tray);
    if(!dock.querySelector('.mb513-dock-grabber')){
     let vy0=0,vx0=0,vLastY=0,vLastT=0,vVel=0,vTrack=false,vDragging=false,vFromList=false;
