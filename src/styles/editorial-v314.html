@@ -2102,17 +2102,17 @@ body.rd-v30 #mb315-hist-bar #rd-flow-seedlock:is([aria-pressed="true"],.on,.acti
   body.rd-v30[data-studio-tab=image] #rd-nai-modal #mb315-hist-bar[hidden]{display:none!important}
 
   /* v3.35.8: Cover Studio idle = large stage + 5-tool dock anchored above Generate button */
-  body.rd-v30[data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-view{
+  body.rd-v30[data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-view{
     min-height:calc(100dvh - 144px)!important;display:flex!important;flex-direction:column!important
   }
-  body.rd-v30[data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal #rd-nai-stage{
+  body.rd-v30[data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal #rd-nai-stage{
     height:clamp(300px,47dvh,480px)!important;max-height:480px!important;flex:1 1 auto!important
   }
   body.rd-v30[data-studio-tab=image]:has(#mb332-quick-sheet:not([hidden])) #rd-nai-modal #rd-nai-stage,
   body.rd-v30[data-studio-tab=image]:has(.flow-refine-options:not(.mb332-refine-collapsed)) #rd-nai-modal #rd-nai-stage{
     height:clamp(195px,31dvh,240px)!important;max-height:240px!important;min-height:190px!important;flex:none!important
   }
-  body.rd-v30[data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #mb332-dock-wrap{
+  body.rd-v30[data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #mb332-dock-wrap{
     margin-top:auto!important
   }
 }
@@ -2588,24 +2588,24 @@ body.rd-v30 .flow-refine-drawer #group-lens .chip[data-val*="depth of field"]{di
 
 /* #6: Studio idle (Refine collapsed & quick sheet closed) fits 100% in viewport with 0 vertical scroll; scroll unlocks when Refine opens */
 @media (max-width:839px){
-  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-body{
+  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-body{
     /* The footer already occupies its own row below the image and tools. */
     padding-bottom:0!important;
     overflow-y:hidden!important;display:flex!important;flex-direction:column!important;
   }
-  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-view{
+  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-view{
     flex:1 1 0!important;min-height:0!important;height:100%!important;max-height:100%!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:6px!important;
   }
-  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
+  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
     flex:1 1 0!important;min-height:0!important;grid-template-rows:minmax(110px,1fr) auto auto!important;
   }
-  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media:has(>#mb3372-sub-bar:not([hidden])){
+  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media:has(>#mb3372-sub-bar:not([hidden])){
     grid-template-rows:auto minmax(110px,1fr) auto auto!important;
   }
-  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal #rd-nai-stage{
+  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal #rd-nai-stage{
     height:100%!important;min-height:110px!important;max-height:100%!important;
   }
-  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #mb332-dock-wrap{
+  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-open):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #mb332-dock-wrap{
     margin-top:0!important;flex:0 0 auto!important;
   }
   body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:has(.flow-refine-options:not(.mb332-refine-collapsed)) #rd-nai-modal .rd-st-body{
@@ -7341,5 +7341,4 @@ body.mb52141-ai-kbd .mb52141-quick-row{display:none}
 @media (min-width:840px){
  .mb52141-chat-stream{max-height:280px}
 }
-
 </style>
