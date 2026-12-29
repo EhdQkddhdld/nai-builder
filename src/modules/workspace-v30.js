@@ -7157,6 +7157,20 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      const szBadge=button('',()=>mb313Menu(szBadge));szBadge.id='mb315-size-badge';szBadge.className='mb315-size-badge';
      const sdBadge=node('span','mb315-seed-badge','mb315-seed-badge','시드 고정');sdBadge.hidden=true;
      badgeBar.append(szBadge);
+     const mkSeedLockSvg=(locked)=>{
+      const NS='http://www.w3.org/2000/svg';
+      const s=document.createElementNS(NS,'svg');
+      s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width','18');s.setAttribute('height','18');
+      s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');
+      s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
+      s.setAttribute('aria-hidden','true');
+      const r=document.createElementNS(NS,'rect');
+      r.setAttribute('x','5');r.setAttribute('y','11');r.setAttribute('width','14');r.setAttribute('height','10');r.setAttribute('rx','2');
+      const p=document.createElementNS(NS,'path');
+      p.setAttribute('d',locked?'M8 11V7a4 4 0 0 1 8 0v4':'M8 11V7a4 4 0 0 1 7.6-1.7');
+      s.append(r,p);
+      return s;
+     };
      const mountSeedInHistBar=()=>{
       const hold=$('mb3372-hold-cmp');
       const acts=hold?.parentNode||$('mb315-hist-bar')?.querySelector('.mb315-hist-acts');
@@ -7175,7 +7189,8 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        chip.id='mb5156-main-seed-chip';
        chip.className='mb5156-main-seed-chip';
        const initLocked=Boolean(window.rdNai?.getRefineSeedLock?.()||$('rd-nai-seedlock')?.getAttribute('aria-pressed')==='true');
-       chip.textContent=initLocked?'🔒':'🔓';
+       chip.dataset.lockSvg=String(initLocked);
+       chip.replaceChildren(mkSeedLockSvg(initLocked));
        chip.title='시드 고정 토글';
        chip.setAttribute('aria-label',initLocked?'시드 고정 해제':'현재 시드 고정');
        chip.classList.toggle('is-locked',initLocked);
@@ -7277,7 +7292,10 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      if(mainSeedChip){
       mainSeedChip.setAttribute('aria-pressed',String(lockedNow));
       mainSeedChip.classList.toggle('is-locked',lockedNow);
-      mainSeedChip.textContent=lockedNow?'🔒':'🔓';
+      if(mainSeedChip.dataset.lockSvg!==String(lockedNow)||!mainSeedChip.querySelector('svg')){
+       mainSeedChip.dataset.lockSvg=String(lockedNow);
+       mainSeedChip.replaceChildren(mkSeedLockSvg(lockedNow));
+      }
       mainSeedChip.title=lockedNow&&lockedSeedVal?('고정 시드: '+lockedSeedVal):'시드 고정 토글';
       mainSeedChip.setAttribute('aria-label',lockedNow?('시드 고정 해제 ('+lockedSeedVal+')'):'현재 시드 고정');
      }

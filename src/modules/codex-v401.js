@@ -4878,6 +4878,15 @@
     setTrayOpen(false,true);
     return true;
    };
+   dock._mb513UnfoldDock=()=>{
+    if(!document.body.classList.contains('mb513-dock-folded'))return false;
+    dock._mb513AbortSwipe?.();
+    document.body.classList.remove('mb513-dock-folded');
+    const mst=document.getElementById('rd-nai-modal')?.style;
+    if(mst){mst.removeProperty('--mb513-unfold-slot-h');mst.removeProperty('--mb513-folded-offset');}
+    syncGrabberState();
+    return true;
+   };
    let suppressGrabClick=false;
    const summary=button('',()=>{
     if(suppressGrabClick){suppressGrabClick=false;return;}
@@ -10265,6 +10274,17 @@ const customGroups=readTabCustomGroups(tabId);
     document.body.classList.remove('mb513-tray-expanded');
     const list=dock?.querySelector('.mb551-tray-list');
     if(list)list.hidden=true;
+    return true;
+   }
+   return false;
+  },
+  unfoldDock:()=>{
+   const dock=$('mb332-canvas-dock');
+   if(dock&&typeof dock._mb513UnfoldDock==='function')return dock._mb513UnfoldDock();
+   if(document.body.classList.contains('mb513-dock-folded')){
+    document.body.classList.remove('mb513-dock-folded');
+    const mst=$('rd-nai-modal')?.style;
+    if(mst){mst.removeProperty('--mb513-unfold-slot-h');mst.removeProperty('--mb513-folded-offset');}
     return true;
    }
    return false;
