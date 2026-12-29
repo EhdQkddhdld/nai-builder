@@ -5652,4 +5652,16 @@ body.rd-v30 .mb560-ai-picker-list button.mb560-ai-picker-item small{
   color:#94a3b8!important;
   white-space:normal!important;
 }
+/* Hide floating cart pill and compact footer while soft keyboard is open in quick-sheet search */
+body.rd-v30.mb52140-search-kbd .mb5207-cart-fab,
+body.rd-v30.mb313-keyboard .mb5207-cart-fab{
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+@media (max-width:839px), (max-height:540px){
+  body.rd-v30.mb52140-search-kbd #rd-nai-modal .rd-st-foot{
+    display:none!important;
+  }
+}
 </style>

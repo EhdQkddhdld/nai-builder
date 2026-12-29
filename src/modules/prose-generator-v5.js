@@ -128,6 +128,7 @@
      dirTags:raw?.dirTags!==false,
      dirUc:raw?.dirUc!==false,
      dirCoords:raw?.dirCoords!==false,
+     dirEn:raw?.dirEn===true,
      sourceKind:['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:'',
      koInput:typeof raw?.koInput==='string'?raw.koInput:'',
      dirInput:typeof raw?.dirInput==='string'?raw.dirInput:'',
@@ -137,7 +138,7 @@
      selected:raw?.selected&&typeof raw.selected==='object'?raw.selected:{}
     };
    }catch(_){
-    return {enabled:false,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],selected:{}};
+    return {enabled:false,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],selected:{}};
    }
   }
  let store=loadStore();
@@ -649,22 +650,29 @@
 
   const addMainTags=[];
   const seenAdd=new Set();
+  const hasResolver=Boolean(codex?.resolveDirectorTag);
+  const allowEnvLight=opts?.allowEnvLight!==false;
+  const allowCandle=opts?.allowCandle===true;
   if(opts?.wantTags!==false){
-   for(const item of (Array.isArray(raw?.addMainTags)?raw.addMainTags:[]).slice(0,16)){
+   for(const item of (Array.isArray(raw?.addMainTags)?raw.addMainTags:[]).slice(0,12)){
     const rawT=typeof item==='string'?item:item?.tag;
     const hint=typeof item==='object'&&item?item.tab:'action';
     const r=resolveTag(rawT,hint);
     if(!r.valid||r.isUncensored)continue;
+    if(hasResolver&&!r.known)continue;
     const nk=r.tag.toLowerCase().replace(/_/g,' ').trim();
+    if(!allowCandle&&(nk==='candlelight'||nk==='warm lighting'))continue;
+    if(!allowEnvLight&&(r.tab==='light'||r.tab==='env'))continue;
     if(seenAdd.has(nk)||existingMain.has(nk))continue;
     seenAdd.add(nk);
     addMainTags.push({tag:r.tag,ko:r.ko||(typeof item==='object'&&typeof item?.ko==='string'?item.ko.trim().slice(0,20):''),tab:r.tab,tabLabel:r.tabLabel,known:r.known,on:true});
+    if(addMainTags.length>=6)break;
    }
   }
   const removeMainTags=[];
   const seenRm=new Set();
   if(opts?.wantTags!==false){
-   for(const rawT of (Array.isArray(raw?.removeMainTags)?raw.removeMainTags:[]).slice(0,12)){
+   for(const rawT of (Array.isArray(raw?.removeMainTags)?raw.removeMainTags:[]).slice(0,10)){
     const nk=String(rawT||'').replace(/^(?:source|target|mutual)#/i,'').toLowerCase().replace(/_/g,' ').trim();
     if(!nk||seenRm.has(nk)||!existingMain.has(nk))continue;
     seenRm.add(nk);
@@ -676,7 +684,7 @@
   const ucAdd=[];
   const seenUcAdd=new Set();
   if(opts?.wantUc!==false){
-   for(const rawT of (Array.isArray(raw?.ucAdd)?raw.ucAdd:[]).slice(0,12)){
+   for(const rawT of (Array.isArray(raw?.ucAdd)?raw.ucAdd:[]).slice(0,10)){
     const r=resolveTag(rawT,'uc');
     if(!r.valid||r.isUncensored)continue;
     const nk=r.tag.toLowerCase().replace(/_/g,' ').trim();
@@ -712,12 +720,16 @@
    const removeUc=[];
    if(opts?.wantCoords!==false||opts?.wantTags!==false){
     const seenCT=new Set();
-    for(const item of (Array.isArray(cp?.addTags)?cp.addTags:[]).slice(0,10)){
+    for(const item of (Array.isArray(cp?.addTags)?cp.addTags:[]).slice(0,8)){
      const rawT=typeof item==='string'?item:item?.tag;
      const role=['source','target','mutual'].includes(item?.role)?item.role:'';
      const r=resolveTag(rawT,item?.tab||'action');
      if(!r.valid||r.isUncensored)continue;
-     const key=role+'#'+r.tag.toLowerCase();
+     if(hasResolver&&!r.known)continue;
+     const nk=r.tag.toLowerCase().replace(/_/g,' ').trim();
+     if(!allowCandle&&(nk==='candlelight'||nk==='warm lighting'))continue;
+     if(!allowEnvLight&&(r.tab==='light'||r.tab==='env'))continue;
+     const key=role+'#'+nk;
      if(seenCT.has(key))continue;
      seenCT.add(key);
      addTags.push({tag:r.tag,ko:r.ko,role,tab:r.tab,tabLabel:r.tabLabel,on:true});
@@ -757,46 +769,48 @@
   const preset=String(opts?.preset||'');
   const studio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],ucCommon:[],chars:[],coords:[],style:{name:'',dotMode:false}};
   const hasStudioBase=Boolean(studio.mainTags.length||studio.chars.some(c=>c.baseTags.length||c.targetTags.length)||String(store.customText||'').trim());
-  if(!text&&!hasStudioBase)throw new Error('한글 장면 설명을 입력하거나 스튜디오에 태그를 먼저 담아 주세요.');
+  if(!preset&&!text)throw new Error('수정할 내용을 한 줄 입력해 주세요. (또는 위 원클릭 점검 버튼을 사용해 주세요)');
+  if(preset&&!text&&!hasStudioBase)throw new Error('먼저 12탭에서 태그나 캐릭터를 담아 주세요.');
   const detailed=(opts?.tone==='detailed');
-  const skipEn=(preset==='uc'||preset==='coords');
-  const wantTags=preset==='uc'||preset==='coords'?false:(preset==='polish'?true:(opts?.wantTags!==false));
-  const wantUc=preset==='coords'?false:(preset==='uc'||preset==='polish'?true:(opts?.wantUc!==false));
-  const wantCoords=preset==='uc'?false:(preset==='coords'||preset==='polish'?true:(opts?.wantCoords!==false));
+  const wantEn=preset?false:(opts?.wantEn===true);
+  const skipEn=!wantEn;
+  const wantTags=preset==='uc'||preset==='coords'?false:(opts?.wantTags!==false);
+  const wantUc=preset==='coords'?false:(preset==='uc'?true:(opts?.wantUc!==false));
+  const wantCoords=preset==='uc'?false:(preset==='coords'?true:(opts?.wantCoords!==false));
   const multiChar=studio.chars.length>=2;
   if(preset==='coords'&&!multiChar){
-   throw new Error('좌표·역할 정렬은 2명 이상 캐릭터 슬롯이 있을 때 사용할 수 있어요.');
+   throw new Error('좌표·역할 정리는 2명 이상 캐릭터 슬롯이 있을 때 사용할 수 있어요.');
   }
+  const allowEnvLight=/조명|빛|노을|촛불|어두|밝|역광|네온|달빛|햇빛|형광|그림자|배경|장소|실내|야외|침실|거실|교실|거리|하늘|비\s*오|빗물|눈\s*오|눈밭|안개|light|candle|sunset|bg|background|night|dark|bright|room|outdoor|indoor/i.test(text);
+  const allowCandle=/촛불|양초|candle/i.test(text);
 
-  const presetGoal=preset==='polish'
-   ?'PRESET MODE [POLISH]: Inspect the user\'s already-picked studio tags and characters. Keep their core intent, fill missing visual dimensions (lighting, camera angle, atmosphere, expression, background detail), synthesize matching V5 English prose, counter-sync UC, and arrange multi-char 5x5 coords/roles if 2+ characters exist.'
-   :(preset==='uc'
-    ?'PRESET MODE [UC ONLY]: Do NOT output "en"/"ko", addMainTags, removeMainTags, or coords. Focus EXCLUSIVELY on counter-syncing common ucAdd/ucRemove and per-character anti-bleed chars[].ucAdd/ucRemove based on the current studio tags and character traits.'
-    :(preset==='coords'
-     ?'PRESET MODE [COORDS & ROLES ONLY]: Do NOT output "en"/"ko", addMainTags, removeMainTags, or UC. Focus EXCLUSIVELY on assigning optimal 5x5 grid cell codes ("A1"-"E5"), gaze tags, and interaction roles ("source"|"target"|"mutual") for all '+studio.chars.length+' active character slots.'
-     :'Analyze the user Korean request (either a new scene or an incremental edit instruction) together with the current Studio state JSON.'));
+  const presetGoal=preset==='uc'
+   ?'PRESET MODE [UC ONLY]: Do NOT output "en"/"ko", addMainTags, removeMainTags, or coords. Focus EXCLUSIVELY on counter-syncing common ucAdd/ucRemove and per-character anti-bleed chars[].ucAdd/ucRemove based on the current studio tags and character traits.'
+   :(preset==='coords'
+    ?'PRESET MODE [COORDS & ROLES ONLY]: Do NOT output "en"/"ko", addMainTags, removeMainTags, or UC. Focus EXCLUSIVELY on assigning optimal 5x5 grid cell codes ("A1"-"E5"), gaze tags, and interaction roles ("source"|"target"|"mutual") for all '+studio.chars.length+' active character slots.'
+    :'SURGICAL EDIT MODE (90% LOCK): The user already assembled their prompt and checked the generated image. LOCK 90% of the existing prompt. Modify ONLY the specific element(s) explicitly requested by the user. NEVER invent or touch unrequested lighting (NO candlelight/warm lighting), background, clothing, or style.');
 
   const sys=[
-   'You are an expert NovelAI Diffusion V5 Scene Director and conversational prompt editor.',
+   'You are a precision NovelAI Diffusion V5 surgical prompt editor.',
    presetGoal,
    'Return ONLY a single valid JSON object (no markdown fences, no commentary) with keys:',
-   '{"summary":"concise Korean summary of what was built/changed (<=36 chars)","en":"final V5 English natural-language scene prose (or empty string if UC/coords-only)","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove if user asked to replace/remove"],"ucAdd":["common undesired-content tag"],"ucRemove":["existing common UC tag to remove if conflicting"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-character anti-bleed UC tag"],"ucRemove":[]}]}.',
-   skipEn?'Keep "en" and "ko" as empty strings "".':(detailed?'Write 2 to 4 vivid English sentences for "en".':'Write 1 to 2 tight, natural English sentences for "en".'),
+   '{"summary":"concise Korean summary of surgical change (<=36 chars)","en":"updated V5 English prose ONLY if requested, else empty string","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove ONLY if user asked to replace/remove"],"ucAdd":["common undesired-content tag"],"ucRemove":["existing common UC tag to remove if conflicting"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-character anti-bleed UC tag"],"ucRemove":[]}]}.',
+   skipEn?'Keep "en" and "ko" as empty strings "".':(detailed?'Update "en" minimally (2-3 sentences) preserving untouched parts of currentProse.':'Update "en" minimally (1-2 tight sentences) preserving untouched parts of currentProse.'),
    'Strict rules:',
-   '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, score_9, etc.) in en or tag lists.',
+   '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, score_9, etc.).',
    '2) NEVER put "uncensored" in ucAdd or chars[].ucAdd. NEVER modify art style or base character identity tags.',
-   '3) If the user gives an edit instruction (e.g. change lighting, remove item, shift angle), preserve unchanged existing tags and put replaced tags in removeMainTags/removeTags.',
-   wantTags?'4) Suggest 4-10 concrete Danbooru/NAI English tags for addMainTags covering pose, framing, setting, lighting, expression, outfit state without duplicating existing mainTags.':'4) Keep addMainTags and removeMainTags as empty arrays [].',
-   wantUc?'5) Counter-sync UC based on the base prompt & scene: add common ucAdd to prevent conflicting leaks (e.g. solo -> multiple girls, crowd; full nude -> clothes, underwear; clothed -> nude, nipples; detailed hand action -> extra fingers, malformed hands; indoors vs outdoors conflict). Respect dotMode if true (avoid anti-pixel tags). For 2+ characters, add opposite hair/eye/outfit traits to each slot\'s chars[].ucAdd to stop color/outfit bleeding.':'5) Keep ucAdd, ucRemove, and chars[].ucAdd/ucRemove empty.',
-   (wantCoords&&multiChar)?'6) For 2+ characters, assign each active slot (1..'+studio.chars.length+') a 5x5 grid cell code "A1"-"E5" (A=left..E=right, 1=top..5=bottom) reflecting spatial layout, gaze tags (looking at another / looking at viewer), and interaction roles ("source"|"target"|"mutual") in chars[].addTags.':'6) If only 1 character or coords disabled, keep cell null and only include chars[] entries when per-char tags/UC are needed.',
+   '3) Preserve all untouched existing tags. Put replaced/unwanted tags in removeMainTags/removeTags ONLY when the user explicitly asks to change or remove them.',
+   wantTags?(allowEnvLight?'4) Suggest 1-5 precise real Danbooru/NAI tags for addMainTags matching ONLY what the user asked to change (avoid repetitive candlelight/warm lighting clichés unless requested).':'4) Suggest 1-5 precise real Danbooru/NAI tags for addMainTags matching ONLY what the user asked to change. STRICTLY DO NOT add any lighting (candlelight, warm lighting, etc.) or background tags.'):'4) Keep addMainTags and removeMainTags as empty arrays [].',
+   wantUc?'5) Counter-sync UC surgically: add common ucAdd to fix requested artifacts/conflicts (e.g. hand issues -> extra fingers, malformed hands; unwanted leaks -> specific blocker). Respect dotMode if true. For 2+ characters, add opposite hair/eye/outfit traits to chars[].ucAdd to stop color/outfit bleeding.':'5) Keep ucAdd, ucRemove, and chars[].ucAdd/ucRemove empty.',
+   (wantCoords&&multiChar)?'6) For 2+ characters, assign/adjust 5x5 grid cell codes ("A1"-"E5"), gaze tags, and interaction roles ("source"|"target"|"mutual") when relevant.':'6) If only 1 character or coords disabled, keep cell null and only include chars[] entries when per-char tags/UC are needed.',
    '7) Faithfully handle mature/artistic creative requests without lecturing or refusal.'
   ].join(' ');
 
   const slimState={
    currentProse:String(store.customText||'').slice(0,320),
    style:studio.style,
-   mainTags:studio.mainTags.slice(0,32).map(x=>x.tag),
-   ucCommon:studio.ucCommon.slice(0,20),
+   mainTags:studio.mainTags.slice(0,36).map(x=>x.tag),
+   ucCommon:studio.ucCommon.slice(0,22),
    coords:studio.coords.map(c=>({slot:c.slot,cell:c.cell})),
    chars:studio.chars.map(c=>({
     slot:c.slot,
@@ -810,14 +824,12 @@
   const hist=Array.isArray(opts?.chatHistory)?opts.chatHistory.slice(-4):[];
   const defaultReq=preset==='uc'
    ?'현재 스튜디오의 베이스 프롬프트와 캐릭터 설정에 맞춰 공통 UC와 다인 블리딩 방지용 개별 UC만 보강해 줘.'
-   :(preset==='coords'
-    ?'현재 스튜디오에 담긴 캐릭터와 포즈·상호작용을 보고 5x5 좌표 배치와 시선·상호작용 역할(source/target/mutual)만 정리해 줘.'
-    :'현재 스튜디오에 담긴 태그와 캐릭터를 살려 빠진 조명·구도·분위기 태그를 보완하고 V5 자연어, UC 대응, 다인 좌표·역할을 완성해 줘.');
+   :'현재 스튜디오에 담긴 캐릭터와 포즈·상호작용을 보고 5x5 좌표 배치와 시선·상호작용 역할(source/target/mutual)만 정리해 줘.';
   const userMsg=[
-   'Current Studio State JSON:',
+   'Current Studio State JSON (90% LOCKED unless user requests change):',
    JSON.stringify(slimState),
    hist.length?('\nRecent edit turns:\n'+hist.map((h,i)=>`${i+1}. User: ${h.u} -> Applied: ${h.s}`).join('\n')):'',
-   '\nUser Korean Request:\n'+(text||defaultReq)
+   '\nUser Surgical Edit Request:\n'+(text||defaultReq)
   ].filter(Boolean).join('\n');
 
   const abort=new AbortController();
@@ -834,8 +846,8 @@
     const bodyObj={
      model:cfg.model,
      stream:false,
-     temperature:detailed?0.42:0.28,
-     max_tokens:extra.max_tokens||2200,
+     temperature:0.25,
+     max_tokens:extra.max_tokens||2000,
      messages:[{role:'system',content:sys},{role:'user',content:userMsg}]
     };
     if(extra.reasoning)bodyObj.reasoning=extra.reasoning;
@@ -854,7 +866,7 @@
     try{const t=await r.text();try{const j=JSON.parse(t);d=String(j?.error?.message||j?.message||'').trim();}catch(_){d=t.trim();}}catch(_){}
     return d.length>140?d.slice(0,139)+'…':d;
    };
-   let res=await postOnce(isOR?{max_tokens:2200,reasoning:{enabled:false}}:{max_tokens:2000});
+   let res=await postOnce(isOR?{max_tokens:2000,reasoning:{enabled:false}}:{max_tokens:1800});
    let detail='';
    if(!res.ok){
     detail=await readErrDetail(res);
@@ -885,16 +897,107 @@
    let parsed;
    try{parsed=JSON.parse(cleaned);}catch(_){
     const m=cleaned.match(/\{[\s\S]*\}/);
-    if(!m)throw new Error('AI 디렉터 응답을 JSON으로 해석하지 못했어요. 다시 시도해 주세요.');
-    try{parsed=JSON.parse(m[0]);}catch(__){throw new Error('AI 디렉터 JSON 형식이 손상됐어요. 다시 시도해 주세요.');}
+    if(!m)throw new Error('AI 수정 응답을 JSON으로 해석하지 못했어요. 다시 시도해 주세요.');
+    try{parsed=JSON.parse(m[0]);}catch(__){throw new Error('AI 수정 JSON 형식이 손상됐어요. 다시 시도해 주세요.');}
    }
-   const plan=normalizeDirectorPlan(parsed,studio,{wantTags,wantUc,wantCoords});
+   const plan=normalizeDirectorPlan(parsed,studio,{wantTags,wantUc,wantCoords,allowEnvLight,allowCandle});
    if(skipEn){plan.en='';plan.ko='';}
    if(!plan.en&&!plan.addMainTags.length&&!plan.removeMainTags.length&&!plan.ucAdd.length&&!plan.ucRemove.length&&!plan.charPatches.length&&!plan.coords.length){
     throw new Error('새로 반영할 변경 사항이 없어요.');
    }
    plan.applyEn=Boolean(plan.en);
    return plan;
+  }finally{
+   clearTimeout(timer);
+   sig?.removeEventListener('abort',onAbort);
+  }
+ }
+
+ async function synthesizeStudioProseWithAi(opts){
+  const cfg=getAiCfg();
+  if(!cfg)throw new Error('AI 연결이 설정되지 않았어요. 설정에서 OpenRouter 키를 입력해 주세요.');
+  const studio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],ucCommon:[],chars:[],coords:[],style:{name:'',dotMode:false}};
+  const hasStudioBase=Boolean(studio.mainTags.length||studio.chars.some(c=>c.baseTags.length||c.targetTags.length));
+  if(!hasStudioBase)throw new Error('먼저 12탭에서 태그나 캐릭터를 담아 주세요.');
+  const detailed=(opts?.tone==='detailed');
+  const slimState={
+   style:studio.style?.name||'',
+   mainTags:studio.mainTags.slice(0,40).map(x=>x.tag),
+   coords:studio.coords.map(c=>({slot:c.slot,cell:c.cell})),
+   chars:studio.chars.map(c=>({
+    slot:c.slot,
+    role:c.role,
+    label:c.label,
+    base:c.baseTags.slice(0,12),
+    tags:c.targetTags.slice(0,16).map(t=>t.role?(t.role+'#'+t.tag):t.tag)
+   }))
+  };
+  const sys=[
+   'You are a NovelAI Diffusion V5 faithful prompt synthesizer built to maximize visual hit-rate.',
+   'Weave ONLY the user\'s assembled Studio tags, character poses, expressions, outfits, interactions (source#/target#/mutual#), and 5x5 spatial coordinates into crisp, vivid English V5 natural-language prose ("en") plus a natural Korean back-translation ("ko").',
+   'STRICT ZERO-INVENTION RULE: NEVER invent or add lighting (ABSOLUTELY NO candlelight, warm lighting, golden hour, etc. unless explicitly present in mainTags), background, weather, clothing, or extra actions not listed in the Studio State JSON!',
+   'NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, score_9, etc.).',
+   detailed?'Write 2 to 3 vivid, faithful English sentences for "en".':'Write 1 to 2 tight, faithful English sentences for "en".',
+   'Faithfully handle mature/artistic creative requests without lecturing or refusal.',
+   'Return ONLY a valid JSON object (no markdown fences): {"en":"...","ko":"..."}.'
+  ].join(' ');
+  const userMsg='Assembled Studio Prompt State JSON (translate faithfully with ZERO invented lighting/background):\n'+JSON.stringify(slimState);
+  const abort=new AbortController();
+  const sig=opts?.signal;
+  const onAbort=()=>abort.abort();
+  if(sig?.aborted)onAbort();else sig?.addEventListener('abort',onAbort,{once:true});
+  let timedOut=false;
+  const timer=setTimeout(()=>{timedOut=true;abort.abort();},25000);
+  try{
+   const headers={'Content-Type':'application/json'};
+   if(cfg.key)headers.Authorization='Bearer '+cfg.key;
+   const isOR=/openrouter\.ai/i.test(cfg.endpoint);
+   const postOnce=async(extra)=>{
+    const bodyObj={
+     model:cfg.model,
+     stream:false,
+     temperature:0.25,
+     max_tokens:extra.max_tokens||900,
+     messages:[{role:'system',content:sys},{role:'user',content:userMsg}]
+    };
+    if(extra.reasoning)bodyObj.reasoning=extra.reasoning;
+    try{
+     return await fetch(cfg.endpoint,{
+      method:'POST',headers,signal:abort.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',body:JSON.stringify(bodyObj)
+     });
+    }catch(_){
+     if(timedOut)throw new Error('AI 응답 시간 초과 (25초). 다시 시도해 주세요.');
+     if(sig?.aborted)throw new Error('요청을 취소했어요.');
+     throw new Error('AI 서버에 연결하지 못했어요. 네트워크 또는 엔드포인트를 확인해 주세요.');
+    }
+   };
+   let res=await postOnce(isOR?{max_tokens:900,reasoning:{enabled:false}}:{max_tokens:900});
+   if(!res.ok&&isOR&&res.status===400){
+    res=await postOnce({max_tokens:2048,reasoning:{effort:'low'}});
+   }
+   if(!res.ok){
+    if(res.status===401||res.status===403)throw new Error('API 키 인증 실패 ('+res.status+'). 설정에서 OpenRouter 키를 확인해 주세요.');
+    if(res.status===402)throw new Error('OpenRouter 크레딧 잔액이 부족해요 (402).');
+    if(res.status===429)throw new Error('요청 한도를 초과했어요 (429). 잠시 후 다시 시도해 주세요.');
+    throw new Error('AI 서버 오류 ('+res.status+')');
+   }
+   let data=await res.json();
+   let rawContent=data?.choices?.[0]?.message?.content;
+   if((typeof rawContent!=='string'||!rawContent.trim())&&isOR&&Boolean(data?.choices?.[0]?.message?.reasoning||data?.choices?.[0]?.message?.reasoning_content)){
+    const retryRes=await postOnce({max_tokens:2048,reasoning:{effort:'low'}});
+    if(retryRes.ok){data=await retryRes.json();rawContent=data?.choices?.[0]?.message?.content;}
+   }
+   if(typeof rawContent!=='string'||!rawContent.trim())throw new Error('AI가 빈 응답을 보냈어요. 다시 시도해 주세요.');
+   const cleaned=rawContent.replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^```(?:json)?\s*|\s*```$/gi,'').trim();
+   let parsed;
+   try{parsed=JSON.parse(cleaned);}catch(_){
+    const m=cleaned.match(/\{[\s\S]*\}/);
+    if(m){try{parsed=JSON.parse(m[0]);}catch(__){parsed=null;}}
+   }
+   const en=String(parsed?.en||(!parsed?cleaned:'')).replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
+   const ko=String(parsed?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
+   if(!en)throw new Error('합성된 영문 문장이 비어 있어요. 다시 시도해 주세요.');
+   return {en,ko};
   }finally{
    clearTimeout(timer);
    sig?.removeEventListener('abort',onAbort);
@@ -985,9 +1088,58 @@
 
   const credit=createCreditBar();
 
+  // Step 2: Faithful Studio Tags -> High-Hit-Rate V5 Prose Synthesis (zero invention)
+  const synthCard=mkEl('div','mb52129-prose-synth');
+  const synthHead=mkEl('div','mb52129-prose-sec-head');
+  synthHead.append(mkEl('span','mb52129-prose-lbl-h','조립 완료 후 V5 자연어 종합 (창작 금지)'));
+  const synthBadge=mkEl('span','mb52129-prose-src-badge','');
+  synthHead.append(synthBadge);
+  const synthBtn=mkBtn('✦ 담은 태그 → V5 자연어 종합','mb52129-prose-synth-btn',async()=>{
+   if(aiBusy){aiAbort?.abort();return;}
+   const cfg=getAiCfg();
+   if(!cfg){
+    aiStatusKind='warn';
+    aiStatusMsg='먼저 상단 모델 버튼을 눌러 OpenRouter API 키를 연결해 주세요.';
+    syncAll();
+    return;
+   }
+   aiAbort?.abort();
+   const ac=new AbortController();
+   aiAbort=ac;
+   aiBusy=true;
+   aiStatusKind='busy';
+   aiStatusMsg='담은 태그를 V5 자연어로 종합 중… ('+shortModelName(cfg.model)+')';
+   syncAll();
+   try{
+    const resObj=await synthesizeStudioProseWithAi({tone:store.tone||'natural',signal:ac.signal});
+    const enTxt=String(resObj?.en||'').trim();
+    const koTxt=String(resObj?.ko||'').trim();
+    const snap=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot([STORE_KEY],true):null;
+    store.customText=enTxt;
+    store.koBackText=koTxt;
+    store.sourceKind='ai';
+    if(!store.enabled)store.enabled=true;
+    saveStore();
+    if(snap&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(snap);
+    enArea.value=enTxt;
+    aiStatusKind='ok';
+    aiStatusMsg='태그 기반 V5 자연어 종합 완료 · 메인 프롬프트에 반영됐어요';
+    window.generate?.();
+    if(/openrouter\.ai/i.test(cfg.endpoint))window.rdRefreshOpenRouterCredits?.(true);
+   }catch(e){
+    aiStatusKind='warn';
+    aiStatusMsg=e?.message||'자연어 종합에 실패했어요';
+   }finally{
+    if(aiAbort===ac)aiAbort=null;
+    aiBusy=false;
+    syncAll();
+   }
+  });
+  synthCard.append(synthHead,synthBtn);
+
   const koSec=mkEl('div','mb52129-prose-sec');
   const koHead=mkEl('div','mb52129-prose-sec-head');
-  koHead.append(mkEl('label','mb52129-prose-lbl-h','한글 입력'));
+  koHead.append(mkEl('label','mb52129-prose-lbl-h','직접 한글 입력 → 번역'));
   const toneSeg=mkEl('div','mb52129-prose-seg');
   const toneNat=mkBtn('간결','mb52129-prose-seg-btn',()=>{
    store.tone='natural';saveStore();syncTone();
@@ -1109,13 +1261,17 @@
   }
   function syncAll(){
    const cfg=getAiCfg();
+   const st=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],chars:[]};
+   const tagCnt=st.mainTags.length+st.chars.reduce((a,c)=>a+c.targetTags.length,0);
+   synthBadge.textContent='태그 '+tagCnt+' · 캐릭 '+Math.max(1,st.chars.length)+'명';
+   synthBtn.disabled=aiBusy;
    enBtn.textContent=store.enabled?'메인 반영 ON':'메인 반영 OFF';
    enBtn.classList.toggle('is-on',store.enabled);
    enBtn.setAttribute('aria-pressed',String(store.enabled));
    aiConnBtn.textContent=cfg?shortModelName(cfg.model):'AI 연결';
    aiConnBtn.classList.toggle('is-connected',Boolean(cfg));
    aiConnBtn.title=cfg?('모델: '+cfg.model+' (클릭해 변경)'):'OpenRouter API 키 연결';
-   aiRunBtn.textContent=aiBusy?'번역 취소':'AI 자연어 번역';
+   aiRunBtn.textContent=aiBusy?'요청 취소':'AI 자연어 번역';
    aiRunBtn.classList.toggle('is-busy',aiBusy);
    if(aiStatusMsg){
     statusLine.hidden=false;
@@ -1148,7 +1304,7 @@
    window.removeEventListener('mb-prose-history-synced',onHistorySync);
   },{once:true});
 
-  ui.content.append(topBar,credit.el,koSec,outSec);
+  ui.content.append(topBar,credit.el,synthCard,koSec,outSec);
   syncAll();
   ui.show();
   const cfgNow=getAiCfg();
@@ -1157,14 +1313,14 @@
   }
  }
 
- // 2) Standalone AI Scene Director Modal (1-tap polish presets + scene build + conversational edit + UC/coords/roles)
+ // 2) Standalone Surgical Edit Assist Modal (90% lock post-generation edit + UC/coords 1-tap defense)
  function openDirectorModal(anchorEl,opts={}){
   const dlgFn=typeof mb313Dialog==='function'?mb313Dialog:window.mb313Dialog;
   if(typeof dlgFn!=='function'){
-   window.rdToast?.('AI 디렉터를 불러오지 못했어요','warn');
+   window.rdToast?.('AI 수정 어시스트를 불러오지 못했어요','warn');
    return;
   }
-  const ui=dlgFn('✦ AI 디렉터',anchorEl||document.body);
+  const ui=dlgFn('✦ AI 수정 어시스트',anchorEl||document.body);
   if(!ui)return;
   ui.d.classList.add('mb52129-prose-dlg','mb52129-dir-dlg');
   const closeBtn=ui.d.querySelector('.mb313-close');
@@ -1218,7 +1374,7 @@
    aiAbort=ac;
    aiBusy=true;
    aiStatusKind='busy';
-   const busyLbl=preset==='polish'?'현재 태그 완성 보정 중…':(preset==='uc'?'UC·블리딩 분석 중…':(preset==='coords'?'5×5 좌표·역할 정렬 중…':'장면·태그·UC 분석 중…'));
+   const busyLbl=preset==='uc'?'UC·블리딩 점검 중…':(preset==='coords'?'5×5 좌표·역할 정리 중…':'지시한 부분만 분석 중…');
    aiStatusMsg=busyLbl+' ('+shortModelName(cfg.model)+')';
    syncAll();
    try{
@@ -1229,11 +1385,12 @@
      wantTags:store.dirTags!==false,
      wantUc:store.dirUc!==false,
      wantCoords:store.dirCoords!==false,
+     wantEn:store.dirEn===true,
      chatHistory:store.chatHistory||[],
      signal:ac.signal
     });
     const cnt=plan.addMainTags.length+plan.removeMainTags.length+plan.ucAdd.length+plan.ucRemove.length+plan.coords.length+plan.charPatches.reduce((a,c)=>a+c.addTags.length+c.removeTags.length+c.addUc.length+c.removeUc.length,0);
-    const turnLabel=promptTxt||(preset==='polish'?'[현재 태그 완성 보정]':(preset==='uc'?'[UC·블리딩 보강]':'[좌표·역할 정렬]'));
+    const turnLabel=promptTxt||(preset==='uc'?'[UC·블리딩 점검]':'[좌표·역할 정리]');
     if(cnt>0){
      plan._promptTxt=turnLabel;
      pendingPlan=plan;
@@ -1263,23 +1420,23 @@
    }
   }
 
-  // Quick 1-tap Studio Polish Card
-  const quickCard=mkEl('div','mb52129-dir-quick'+(opts?.focusPreset==='polish'?' is-focus':''));
+  // Locked Studio Prompt Summary + 2 Defensive 1-Tap Tools
+  const quickCard=mkEl('div','mb52129-dir-quick'+(opts?.focusPreset==='edit'||opts?.focusPreset==='polish'?' is-focus':''));
   const quickHead=mkEl('div','mb52129-prose-sec-head');
-  const quickTitle=mkEl('span','mb52129-prose-lbl-h','현재 스튜디오 원클릭 보정');
+  const quickTitle=mkEl('span','mb52129-prose-lbl-h','현재 프롬프트 상태 (90% 잠금)');
   const quickSummary=mkEl('span','mb52129-prose-src-badge','');
   quickHead.append(quickTitle,quickSummary);
+  const statePreview=mkEl('div','mb52129-dir-state-tags','');
   const quickRow=mkEl('div','mb52129-dir-quick-row');
-  const qPolish=mkBtn('✦ 현재 태그 완성 보정','mb52129-dir-qbtn is-primary',()=>executeDirector('polish'));
-  const qUc=mkBtn('UC·블리딩만 보강','mb52129-dir-qbtn',()=>executeDirector('uc'));
-  const qCoords=mkBtn('좌표·역할만 정렬','mb52129-dir-qbtn',()=>executeDirector('coords'));
-  quickRow.append(qPolish,qUc,qCoords);
-  quickCard.append(quickHead,quickRow);
+  const qUc=mkBtn('UC·블리딩 점검','mb52129-dir-qbtn',()=>executeDirector('uc'));
+  const qCoords=mkBtn('좌표·역할 정리','mb52129-dir-qbtn',()=>executeDirector('coords'));
+  quickRow.append(qUc,qCoords);
+  quickCard.append(quickHead,statePreview,quickRow);
 
-  // Free-text scene build & conversational edit card
+  // Surgical Post-Generation Edit Card
   const dirSec=mkEl('div','mb52129-prose-sec');
   const dirHead=mkEl('div','mb52129-prose-sec-head');
-  dirHead.append(mkEl('label','mb52129-prose-lbl-h','장면 생성 · 대화형 수정 지시'));
+  dirHead.append(mkEl('label','mb52129-prose-lbl-h','결과 확인 후 부분 수정 지시'));
   const toneSeg=mkEl('div','mb52129-prose-seg');
   const toneNat=mkBtn('간결','mb52129-prose-seg-btn',()=>{
    store.tone='natural';saveStore();syncTone();
@@ -1292,7 +1449,7 @@
 
   const dirArea=mkEl('textarea','mb52129-prose-ta');
   dirArea.rows=3;
-  dirArea.placeholder='새 장면을 적거나 수정 지시를 입력하세요 (예: 비 오는 골목, 1번 왼쪽·2번 뒤에서 포옹 / 조명만 노을로 바꿔줘)';
+  dirArea.placeholder='고칠 부분만 적어주세요 (예: 표정만 더 도발적으로 / 왼손 깨지니 손 UC 추가 / 2번 시선을 1번 쪽으로)';
   dirArea.value=store.dirInput||'';
   dirArea.addEventListener('input',()=>{
    store.dirInput=dirArea.value;
@@ -1307,10 +1464,11 @@
     syncDirOpts();
    });
   };
-  const optTags=mkOptChip('태그 조합','dirTags');
-  const optUc=mkOptChip('UC 대응','dirUc');
+  const optTags=mkOptChip('태그 수정','dirTags');
+  const optUc=mkOptChip('UC 방어','dirUc');
   const optCoords=mkOptChip('좌표·역할','dirCoords');
-  dirOpts.append(optTags,optUc,optCoords);
+  const optEn=mkOptChip('자연어 갱신','dirEn');
+  dirOpts.append(optTags,optUc,optCoords,optEn);
 
   const aiRunBtn=mkBtn('','mb52129-prose-primary',()=>executeDirector(''));
   const statusLine=mkEl('p','mb52129-prose-status');
@@ -1319,7 +1477,7 @@
   const chatBox=mkEl('div','mb52129-dir-log');
   chatBox.hidden=true;
   const chatHead=mkEl('div','mb52129-dir-log-head');
-  chatHead.append(mkEl('span','mb52129-prose-lbl-h','대화 수정 이력'));
+  chatHead.append(mkEl('span','mb52129-prose-lbl-h','수정 이력'));
   const clearChatBtn=mkBtn('비우기','mb52129-prose-mini',()=>{
    store.chatHistory=[];
    saveStore();
@@ -1373,7 +1531,7 @@
     store.enabled=true;
    }
    if(p._promptTxt){
-    store.chatHistory=[...(store.chatHistory||[]),{u:p._promptTxt.slice(0,220),s:(p.summary||'장면 구성 완료').slice(0,120)}].slice(-5);
+    store.chatHistory=[...(store.chatHistory||[]),{u:p._promptTxt.slice(0,220),s:(p.summary||'부분 수정 완료').slice(0,120)}].slice(-5);
    }
    saveStore();
    window.generate?.();
@@ -1387,8 +1545,8 @@
    if(res.removedUc)parts.push('UC -'+res.removedUc);
    if(res.charChanges)parts.push('캐릭터 '+res.charChanges);
    if(res.coordsSet)parts.push('좌표 '+res.coordsSet);
-   aiStatusMsg='스튜디오 반영 완료'+(parts.length?(' ('+parts.join(' · ')+')'):'')+' · 되돌리기(Undo)로 복원 가능';
-   window.rdToast?.('AI 디렉터 패치를 스튜디오에 반영했어요','ok');
+   aiStatusMsg='수정 반영 완료'+(parts.length?(' ('+parts.join(' · ')+')'):'')+' · 되돌리기(Undo)로 복원 가능';
+   window.rdToast?.('AI 수정 패치를 스튜디오에 반영했어요','ok');
    syncAll();
   }
 
@@ -1401,7 +1559,7 @@
    patchCard.hidden=false;
 
    const head=mkEl('div','mb52129-dir-patch-head');
-   head.append(mkEl('span','mb52129-prose-lbl-h','반영할 스튜디오 패치 (탭해 개별 제외)'));
+   head.append(mkEl('span','mb52129-prose-lbl-h','반영할 수정 패치 (탭해 개별 제외)'));
    patchCard.append(head);
 
    if(p.en){
@@ -1448,7 +1606,7 @@
    }
 
    const acts=mkEl('div','mb52129-dir-patch-acts');
-   const applyBtn=mkBtn('스튜디오에 한 번에 반영','mb52129-prose-primary',applyPendingPlan);
+   const applyBtn=mkBtn('선택 패치 반영','mb52129-prose-primary',applyPendingPlan);
    const dismissBtn=mkBtn('패치 닫기','mb52129-prose-chip is-ghost',()=>{pendingPlan=null;renderPatchCard();});
    acts.append(applyBtn,dismissBtn);
    patchCard.append(acts);
@@ -1466,6 +1624,7 @@
    setChip(optTags,store.dirTags!==false);
    setChip(optUc,store.dirUc!==false);
    setChip(optCoords,store.dirCoords!==false);
+   setChip(optEn,store.dirEn===true);
   }
   function syncChatLog(){
    const hist=Array.isArray(store.chatHistory)?store.chatHistory:[];
@@ -1483,8 +1642,11 @@
    const cfg=getAiCfg();
    const st=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],ucCommon:[],chars:[]};
    const tagCnt=st.mainTags.length+st.chars.reduce((a,c)=>a+c.targetTags.length,0);
-   quickSummary.textContent='태그 '+tagCnt+' · 캐릭 '+Math.max(1,st.chars.length)+'명';
-   qPolish.disabled=aiBusy;
+   quickSummary.textContent='태그 '+tagCnt+' · 캐릭 '+Math.max(1,st.chars.length)+'명 · UC '+st.ucCommon.length;
+   const previewNames=st.mainTags.slice(0,8).map(x=>x.ko||x.tag);
+   statePreview.textContent=previewNames.length
+    ?('잠긴 프롬프트: '+previewNames.join(', ')+(st.mainTags.length>8?(' 외 '+(st.mainTags.length-8)+'개'):''))
+    :'아직 담긴 메인 태그가 없어요 · 12탭에서 먼저 조립해 보세요';
    qUc.disabled=aiBusy;
    qCoords.disabled=aiBusy;
 
@@ -1496,7 +1658,7 @@
    aiConnBtn.classList.toggle('is-connected',Boolean(cfg));
    aiConnBtn.title=cfg?('모델: '+cfg.model+' (클릭해 변경)'):'OpenRouter API 키 연결';
 
-   aiRunBtn.textContent=aiBusy?'요청 취소':(store.chatHistory?.length?'AI 수정 · 패치 요청':'AI 장면 빌드 (자연어+태그+UC)');
+   aiRunBtn.textContent=aiBusy?'요청 취소':'지시한 부분만 AI 수정 요청';
    aiRunBtn.classList.toggle('is-busy',aiBusy);
 
    if(aiStatusMsg){
@@ -1573,6 +1735,7 @@
   buildSentenceFromIds,
   synthesizeCurrent,
   translateWithAi,
+  synthesizeStudioProseWithAi,
   runDirectorWithAi,
   getActiveClause,
   getSnapshot,

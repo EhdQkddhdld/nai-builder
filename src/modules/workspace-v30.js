@@ -4858,6 +4858,8 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
   const kbdCompact=(vvH<=500)||(Boolean(window.visualViewport)&&vvH<innerHeight*0.78)||Boolean(window.__rdAndroidIme);
   /* v5.14.2: Do not collapse/jump quick-sheet layout when focusing search input with soft keyboard */
   B.classList.toggle('mb313-keyboard',editing&&shrunk&&!inQuickSearch);
+  B.classList.toggle('mb52140-search-kbd',editing&&inQuickSearch);
+  if(!(editing&&inQuickSearch))quickSearchAnchor=null;
   B.classList.toggle('mb5103-kbd-compact',kbdCompact&&!inQuickSearch);
   if(kbdCompact&&!inQuickSearch)B.setAttribute('data-kbd-compact','1');else B.removeAttribute('data-kbd-compact');
   const qSheet=document.getElementById('mb332-quick-sheet');
@@ -4870,28 +4872,42 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
    if(kbdCompact)dlg.setAttribute('data-kbd-compact','1');else dlg.removeAttribute('data-kbd-compact');
   }
  };
+ let quickSearchAnchor=null;
+ const cancelQuickAnchor=()=>{quickSearchAnchor=null;};
+ const keepQuickSearchSteady=()=>{
+  if(!quickSearchAnchor)return;
+  if(Date.now()>quickSearchAnchor.until){quickSearchAnchor=null;return;}
+  const {stBody,qBody,savedWinY,savedStY,savedQbY}=quickSearchAnchor;
+  if((window.scrollY||0)!==savedWinY)window.scrollTo(0,savedWinY);
+  if(stBody&&stBody.isConnected&&Math.abs(stBody.scrollTop-savedStY)>2)stBody.scrollTop=savedStY;
+  if(qBody&&qBody.isConnected&&Math.abs(qBody.scrollTop-savedQbY)>2)qBody.scrollTop=savedQbY;
+ };
  window.__rdSyncKeyboard=keyboardLayout;
- window.visualViewport?.addEventListener('resize',keyboardLayout);
+ window.visualViewport?.addEventListener('resize',()=>{keyboardLayout();keepQuickSearchSteady();});
  window.visualViewport?.addEventListener('scroll',keyboardLayout,{passive:true});
  document.addEventListener('focusin',e=>{
   const t=e.target;
   if(t?.closest?.('#mb332-quick-sheet')&&t?.matches?.('input[type=search],.mb510-search-inp,#mb336-qsearch,.mb336-qsearch')){
    const stBody=document.querySelector('#rd-nai-modal .rd-st-body');
    const qBody=document.querySelector('#mb332-quick-sheet .mb332-qbody');
-   const savedWinY=window.scrollY||0;
-   const savedStY=stBody?stBody.scrollTop:0;
-   const savedQbY=qBody?qBody.scrollTop:0;
-   const keepSteady=()=>{
-    if((window.scrollY||0)!==savedWinY)window.scrollTo(0,savedWinY);
-    if(stBody&&Math.abs(stBody.scrollTop-savedStY)>2)stBody.scrollTop=savedStY;
-    if(qBody&&Math.abs(qBody.scrollTop-savedQbY)>2)qBody.scrollTop=savedQbY;
+   quickSearchAnchor={
+    stBody,qBody,
+    savedWinY:window.scrollY||0,
+    savedStY:stBody?stBody.scrollTop:0,
+    savedQbY:qBody?qBody.scrollTop:0,
+    until:Date.now()+480
    };
-   requestAnimationFrame(keepSteady);
-   setTimeout(keepSteady,120);
-   setTimeout(keepSteady,280);
+   if(qBody){
+    qBody.addEventListener('touchstart',cancelQuickAnchor,{once:true,passive:true});
+    qBody.addEventListener('wheel',cancelQuickAnchor,{once:true,passive:true});
+   }
+   requestAnimationFrame(keepQuickSearchSteady);
+   setTimeout(keepQuickSearchSteady,120);
+   setTimeout(keepQuickSearchSteady,280);
+   setTimeout(keepQuickSearchSteady,440);
   }
   keyboardLayout();
- });document.addEventListener('focusout',()=>requestAnimationFrame(keyboardLayout));
+ });document.addEventListener('focusout',()=>{quickSearchAnchor=null;requestAnimationFrame(keyboardLayout);});
  let foldResizeTimer=0;
  const captureScrollAnchors=()=>{
   const anchors=[];
@@ -6057,6 +6073,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      }
      if(!mb332ActiveTool||mb332ActiveTool==='refine'){
       mb332Dock.hidden=false;mb332Dock.style.removeProperty('display');mb332Sheet.hidden=true;mb332Sheet.replaceChildren();
+      window.__rdSyncKeyboard?.();
       mb332SyncDockLabels();
       if(opts.highlightTool){
        const tile=mb332Dock.querySelector('[data-tool="'+CSS.escape(String(opts.highlightTool))+'"]');
@@ -6069,6 +6086,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      mb332Dock.style.setProperty('display','none','important');
      mb332Sheet.hidden=false;
      mb332Sheet.replaceChildren();
+     window.__rdSyncKeyboard?.();
      const meta=mb332Tools.find(x=>x.id===mb332ActiveTool);
      const curIdx=mb332Tools.indexOf(meta);
      const prev=curIdx>0?mb332Tools[curIdx-1]:null;
