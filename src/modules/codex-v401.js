@@ -145,21 +145,8 @@
   return true;
  }
  const priorUndo=window.undoLast;
- window.undoLast=async function(...args){
-  const snap=undoStack.at(-1);
-  const st=snap?.storage;
-  const keys=(st&&!Array.isArray(st)&&st.multi&&Array.isArray(st.entries))?st.entries.map(([k])=>k):(Array.isArray(st)&&st[0]?[st[0]]:[]);
-  if(keys.includes(HIDDEN_KEY)&&keys.length===1){
-   const before=hidden;
-   try{hidden=snap.storage[1]?parseHidden(snap.storage[1]):emptyHidden();}catch(_){hidden=emptyHidden();}
-   try{await priorUndo(...args);}finally{
-    hidden=undoStack.at(-1)===snap?before:readHidden();
-    syncActiveRefineTagsFromStorage();refreshBuiltins();document.querySelector('.wave-undo')?.remove();
-   }
-   return;
-  }
-  await priorUndo(...args);
-  if(undoStack.at(-1)===snap)return;
+ const priorRedo=window.redoLast;
+ const syncAfterHistoryStep=(snap,keys)=>{
   if(keys.includes(CUSTOM_ACTIVE_KEY)){
    window.withUndoSuppressed(syncCustomChipsAfterUndo);
   }
@@ -178,7 +165,32 @@
   }else if(keys.includes('rd_v5_prose_studio_v1')){
    try{window.generate?.();}catch(_){}
   }
+  window.rdSyncAiToolbar?.();
  };
+ const runHistoryWithCodex=async(stack,priorFn,args)=>{
+  const snap=stack.at(-1);
+  if(!snap)return false;
+  const st=snap?.storage;
+  const keys=(st&&!Array.isArray(st)&&st.multi&&Array.isArray(st.entries))?st.entries.map(([k])=>k):(Array.isArray(st)&&st[0]?[st[0]]:[]);
+  if(keys.includes(HIDDEN_KEY)&&keys.length===1){
+   const before=hidden;
+   const rawHidden=Array.isArray(st)?st[1]:st?.entries?.[0]?.[1];
+   try{hidden=rawHidden?parseHidden(rawHidden):emptyHidden();}catch(_){hidden=emptyHidden();}
+   try{return await priorFn(...args);}finally{
+    hidden=stack.at(-1)===snap?before:readHidden();
+    syncActiveRefineTagsFromStorage();refreshBuiltins();document.querySelector('.wave-undo')?.remove();
+    window.rdSyncAiToolbar?.();
+   }
+  }
+  const ok=await priorFn(...args);
+  if(stack.at(-1)===snap)return false;
+  syncAfterHistoryStep(snap,keys);
+  return ok!==false;
+ };
+ window.undoLast=async function(...args){return runHistoryWithCodex(undoStack,priorUndo,args);};
+ if(typeof priorRedo==='function'){
+  window.redoLast=async function(...args){return runHistoryWithCodex(redoStack,priorRedo,args);};
+ }
  // Include the key in ZIP rollback snapshots and plain JSON, leaving old imports untouched.
  const collectOriginal=collectBackupSettings,restoreOriginal=restoreBackup;
  collectBackupSettings=async function(...args){
@@ -10320,7 +10332,8 @@ const customGroups=readTabCustomGroups(tabId);
    return {mainTags,ucCommon,chars,coords,hasImage:Boolean(document.getElementById('rd-nai-img')),style:{name:styleName,dotMode}};
   },
   resolveDirectorTag:(rawTag,fallbackTab='action')=>{
-   const clean=String(rawTag||'').replace(/^(?:source|target|mutual)#/i,'').trim();
+   const stripWt=s=>{let t=String(s||'').trim().replace(/^(?:source|target|mutual)#/i,'').trim();const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);if(m)t=m[1].trim();return t.replace(/^(?:source|target|mutual)#/i,'').trim();};
+   const clean=stripWt(rawTag);
    if(!clean||!/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(clean)){
     return {valid:false,tag:'',ko:'',tab:'',tabLabel:'',known:false};
    }
@@ -10340,20 +10353,22 @@ const customGroups=readTabCustomGroups(tabId);
    };
   },
   applyDirectorPatch:(patch)=>{
-   if(!patch||typeof patch!=='object')return {totalChanges:0};
+   if(!patch||typeof patch!=='object')return {totalChanges:0,appliedWeights:[]};
+   const stripWt=s=>{let t=String(s||'').trim().replace(/^(?:source|target|mutual)#/i,'').trim();const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);if(m)t=m[1].trim();return t.replace(/^(?:source|target|mutual)#/i,'').trim();};
    const prevCoords=window.rdNai?.getCoordCells?.()||[];
    const snap=typeof captureUndoSnapshot==='function'?captureUndoSnapshot([TAB_TAGS_KEY,CAST_SLOTS_KEY,'rd_v5_prose_studio_v1'],true):null;
    if(snap&&Array.isArray(patch.coords)&&patch.coords.length)snap._mbPrevCoords=prevCoords;
    let addedMain=0,removedMain=0,addedUc=0,removedUc=0,charChanges=0,coordsSet=0,weightsAdjusted=0,weightTouchedSlot=false;
+   const appliedWeights=[];
    const rmMain=Array.isArray(patch.removeMainTags)?patch.removeMainTags:[];
    for(const raw of rmMain){
-    const nk=normKey(String(raw||'').replace(/^(?:source|target|mutual)#/i,''));
+    const nk=normKey(stripWt(raw));
     if(!nk)continue;
     for(const tid of TAB_TAG_IDS){
      if(tid==='uc'||tid==='all')continue;
      const arr=state.tabTags?.[tid];
      if(!Array.isArray(arr))continue;
-     const i=arr.findIndex(x=>normKey(x.tag)===nk);
+     const i=arr.findIndex(x=>normKey(stripWt(x.tag))===nk);
      if(i>=0){arr.splice(i,1);removedMain++;}
     }
    }
@@ -10364,7 +10379,7 @@ const customGroups=readTabCustomGroups(tabId);
     const r=window.rdMb401Codex.resolveDirectorTag(raw,hintTab);
     if(!r.valid)continue;
     const arr=state.tabTags[r.tab]||(state.tabTags[r.tab]=[]);
-    if(!arr.some(x=>normKey(x.tag)===normKey(r.tag))){
+    if(!arr.some(x=>normKey(stripWt(x.tag))===normKey(r.tag))){
      arr.push({tag:r.tag,weight:1});
      rememberTag(r.tag);
      addedMain++;
@@ -10373,16 +10388,16 @@ const customGroups=readTabCustomGroups(tabId);
    const rmUc=Array.isArray(patch.removeUcCommon)?patch.removeUcCommon:[];
    if(!Array.isArray(state.tabTags.uc))state.tabTags.uc=[];
    for(const raw of rmUc){
-    const nk=normKey(raw);
+    const nk=normKey(stripWt(raw));
     if(!nk)continue;
-    const i=state.tabTags.uc.findIndex(x=>normKey(x.tag)===nk);
+    const i=state.tabTags.uc.findIndex(x=>normKey(stripWt(x.tag))===nk);
     if(i>=0){state.tabTags.uc.splice(i,1);removedUc++;}
    }
    const addUc=Array.isArray(patch.addUcCommon)?patch.addUcCommon:[];
    for(const raw of addUc){
     const r=window.rdMb401Codex.resolveDirectorTag(raw,'uc');
     if(!r.valid||r.isUncensored)continue;
-    if(!state.tabTags.uc.some(x=>normKey(x.tag)===normKey(r.tag))){
+    if(!state.tabTags.uc.some(x=>normKey(stripWt(x.tag))===normKey(r.tag))){
      state.tabTags.uc.push({tag:r.tag,weight:1});
      rememberTag(r.tag);
      addedUc++;
@@ -10396,12 +10411,12 @@ const customGroups=readTabCustomGroups(tabId);
     if(!sl.targets)sl.targets={};
     if(!Array.isArray(sl.ucTags))sl.ucTags=[];
     for(const raw of (Array.isArray(cp.removeTags)?cp.removeTags:[])){
-     const nk=normKey(String(raw||'').replace(/^(?:source|target|mutual)#/i,''));
+     const nk=normKey(stripWt(raw));
      if(!nk)continue;
      for(const tid of personTabs){
       const arr=sl.targets[tid];
       if(!Array.isArray(arr))continue;
-      const i=arr.findIndex(x=>normKey(x.tag)===nk);
+      const i=arr.findIndex(x=>normKey(stripWt(x.tag))===nk);
       if(i>=0){arr.splice(i,1);charChanges++;}
      }
     }
@@ -10412,7 +10427,7 @@ const customGroups=readTabCustomGroups(tabId);
      if(!r.valid)continue;
      const dstTab=personTabs.includes(r.tab)?r.tab:'action';
      const arr=sl.targets[dstTab]||(sl.targets[dstTab]=[]);
-     const existing=arr.find(x=>normKey(x.tag)===normKey(r.tag));
+     const existing=arr.find(x=>normKey(stripWt(x.tag))===normKey(r.tag));
      if(existing){
       if(role&&existing.role!==role){existing.role=role;existing.rolePrefix=role+'#';charChanges++;}
      }else{
@@ -10424,15 +10439,15 @@ const customGroups=readTabCustomGroups(tabId);
      }
     }
     for(const raw of (Array.isArray(cp.removeUc)?cp.removeUc:[])){
-     const nk=normKey(raw);
+     const nk=normKey(stripWt(raw));
      if(!nk)continue;
-     const i=sl.ucTags.findIndex(x=>normKey(x.tag)===nk);
+     const i=sl.ucTags.findIndex(x=>normKey(stripWt(x.tag))===nk);
      if(i>=0){sl.ucTags.splice(i,1);charChanges++;}
     }
     for(const raw of (Array.isArray(cp.addUc)?cp.addUc:[])){
      const r=window.rdMb401Codex.resolveDirectorTag(raw,'uc');
      if(!r.valid||r.isUncensored)continue;
-     if(!sl.ucTags.some(x=>normKey(x.tag)===normKey(r.tag))){
+     if(!sl.ucTags.some(x=>normKey(stripWt(x.tag))===normKey(r.tag))){
       sl.ucTags.push({tag:r.tag,weight:1});
       rememberTag(r.tag);
       charChanges++;
@@ -10443,31 +10458,42 @@ const customGroups=readTabCustomGroups(tabId);
     coordsSet=window.rdNai?.setCoordCells?.(patch.coords)||0;
    }
    for(const wItem of (Array.isArray(patch.adjustWeights)?patch.adjustWeights:[])){
-    const nk=normKey(String(wItem?.tag||'').replace(/^(?:source|target|mutual)#/i,''));
+    const nk=normKey(stripWt(wItem?.tag));
     if(!nk)continue;
-    const applyW=(arr,isSlot)=>{
+    const applyW=(arr,isSlot,slotNum)=>{
      if(!Array.isArray(arr))return false;
-     const hit=arr.find(x=>x&&normKey(String(x.tag||'').replace(/^(?:source|target|mutual)#/i,''))===nk);
+     const hit=arr.find(x=>x&&normKey(stripWt(x.tag))===nk);
      if(!hit)return false;
-     const curW=Number.isFinite(Number(hit.weight))?Number(hit.weight):1;
+     const inlineM=String(hit.tag||'').trim().match(/^([+-]?\d+(?:\.\d+)?)::([\s\S]+?)(?:,\s*)?::$/);
+     let curW=Number.isFinite(Number(hit.weight))?Number(hit.weight):1;
+     if(inlineM&&Math.abs(curW-1)<0.005){
+      const parsedW=Number(inlineM[1]);
+      if(Number.isFinite(parsedW))curW=parsedW;
+     }
      const nextW=(wItem.weight!==null&&wItem.weight!==undefined&&Number.isFinite(Number(wItem.weight)))?setLiveWeight(Number(wItem.weight)):setLiveWeight(curW+Number(wItem.delta||0));
      if(Math.abs(nextW-curW)<0.005)return false;
+     if(inlineM)hit.tag=inlineM[2].trim();
      hit.weight=nextW;
      weightsAdjusted++;
      if(isSlot)weightTouchedSlot=true;
+     const bare=stripWt(hit.tag);
+     appliedWeights.push({tag:bare,ko:getKoForTag(bare)||'',prevW:curW,nextW,slot:slotNum});
      return true;
     };
     let done=false;
     const sIdx=(parseInt(wItem?.slot,10)||0)-1;
     if(sIdx>=0&&sIdx<castSlots.length){
      const sl=castSlots[sIdx];
-     for(const tid of personTabs){if(applyW(sl.targets?.[tid],true)){done=true;break;}}
-     if(!done)done=applyW(sl.tags,true);
+     for(const tid of personTabs){if(applyW(sl.targets?.[tid],true,sIdx+1)){done=true;break;}}
+     if(!done)done=applyW(sl.tags,true,sIdx+1);
+     if(!done){for(const tid of TAB_TAG_IDS){if(tid==='uc'||tid==='all')continue;if(applyW(state.tabTags?.[tid],false,null)){done=true;break;}}}
     }else{
-     for(const tid of TAB_TAG_IDS){if(tid==='uc'||tid==='all')continue;if(applyW(state.tabTags?.[tid],false)){done=true;break;}}
+     for(const tid of TAB_TAG_IDS){if(tid==='uc'||tid==='all')continue;if(applyW(state.tabTags?.[tid],false,null)){done=true;break;}}
      if(!done){
-      for(const sl of castSlots){
-       for(const tid of personTabs){if(applyW(sl.targets?.[tid],true)){done=true;break;}}
+      for(let ci=0;ci<castSlots.length;ci++){
+       const sl=castSlots[ci];
+       for(const tid of personTabs){if(applyW(sl.targets?.[tid],true,ci+1)){done=true;break;}}
+       if(!done)done=applyW(sl.tags,true,ci+1);
        if(done)break;
       }
      }
@@ -10485,7 +10511,7 @@ const customGroups=readTabCustomGroups(tabId);
     window.rdFlowSyncStudioBadges?.();
     if(!patch.deferGenerate)window.generate?.();
    }
-   return {addedMain,removedMain,addedUc,removedUc,charChanges,coordsSet,weightsAdjusted,totalChanges};
+   return {addedMain,removedMain,addedUc,removedUc,charChanges,coordsSet,weightsAdjusted,appliedWeights,totalChanges};
   }
  };
  const restoreCast=()=>{

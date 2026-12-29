@@ -423,15 +423,22 @@
   };
  }
 
+ function stripWeightWrapper(s){
+  let t=String(s||'').trim().replace(/^(?:source|target|mutual)#/i,'').trim();
+  const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);
+  if(m)t=m[1].trim();
+  return t.replace(/^(?:source|target|mutual)#/i,'').trim();
+ }
+
  function normalizeUnifiedPlan(raw,studioState,opts={}){
   const codex=window.rdMb401Codex;
   const codexLoaded=typeof codex?.isCodexLoaded==='function'?codex.isCodexLoaded():true;
   const resolveTag=(t,hint)=>{
    if(codex?.resolveDirectorTag)return codex.resolveDirectorTag(t,hint);
-   const c=String(t||'').replace(/^(?:source|target|mutual)#/i,'').trim().toLowerCase();
+   const c=stripWeightWrapper(t).toLowerCase();
    return {valid:/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(c),tag:c,ko:'',tab:hint||'action',tabLabel:'',known:false,isUncensored:c==='uncensored'};
   };
-  const normK=s=>String(s||'').replace(/^(?:source|target|mutual)#/i,'').toLowerCase().replace(/_/g,' ').trim();
+  const normK=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
   const existingMain=new Set((studioState?.mainTags||[]).map(x=>normK(x.tag)));
   const existingUc=new Set((studioState?.ucCommon||[]).map(x=>normK(x)));
   const charCount=Math.max(1,Array.isArray(studioState?.chars)?studioState.chars.length:1);
@@ -477,22 +484,23 @@
   const adjustWeights=[],seenWt=new Set();
   if(opts.wantTags!==false){
    for(const w of (Array.isArray(raw?.adjustWeights)?raw.adjustWeights:[]).slice(0,8)){
-    const rawT=typeof w?.tag==='string'?w.tag:'';
+    const rawT=typeof w?.tag==='string'?stripWeightWrapper(w.tag):'';
     const nk=normK(rawT);
-    if(!nk||seenWt.has(nk))continue;
-    const delta=Number(w?.delta);
-    const targetW=w?.weight!==undefined&&w?.weight!==null?Number(w.weight):NaN;
-    if(!Number.isFinite(delta)&&!Number.isFinite(targetW))continue;
-    if(Number.isFinite(delta)&&Math.abs(delta)<0.04)continue;
     const slotNum=parseInt(w?.slot,10);
     const slot=Number.isInteger(slotNum)&&slotNum>=1&&slotNum<=charCount?slotNum:null;
-    seenWt.add(nk);
+    const wtKey=(slot||0)+'#'+nk;
+    if(!nk||seenWt.has(wtKey))continue;
+    const delta=(w?.delta!==undefined&&w?.delta!==null&&w?.delta!=='')?Number(w.delta):NaN;
+    const targetW=(w?.weight!==undefined&&w?.weight!==null&&w?.weight!=='')?Number(w.weight):NaN;
+    if(!Number.isFinite(delta)&&!Number.isFinite(targetW))continue;
+    if(!Number.isFinite(targetW)&&Math.abs(delta)<0.04)continue;
+    seenWt.add(wtKey);
     const r=resolveTag(rawT,'action');
     adjustWeights.push({
      tag:r.valid?r.tag:nk,
      ko:r.ko||'',
-     delta:Number.isFinite(delta)?Math.max(-1.0,Math.min(1.0,Math.round(delta*20)/20)):0,
-     weight:Number.isFinite(targetW)?Math.max(-2.0,Math.min(2.5,Math.round(targetW*20)/20)):null,
+     delta:Number.isFinite(delta)?Math.max(-1.5,Math.min(1.5,Math.round(delta*20)/20)):0,
+     weight:Number.isFinite(targetW)?Math.max(-2.0,Math.min(3.0,Math.round(targetW*20)/20)):null,
      slot,
      on:true
     });
@@ -613,11 +621,11 @@
    'You are the integrated NovelAI Diffusion V5 AI Assistant inside NAI Builder.',
    modeDirective,
    'Return ONLY a single valid JSON object (no markdown fences, no commentary):',
-   '{"summary":"concise Korean summary (<=36 chars)","en":"updated V5 English prose ONLY when prose helps or user asked, else empty string","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove ONLY if replaced/unwanted"],"adjustWeights":[{"tag":"existing tag","delta":0.2,"slot":null}],"ucAdd":["common UC tag"],"ucRemove":["existing common UC tag"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"followUpChips":["2-3 short Korean next-step button labels (<=14 chars each)"]}.',
+   '{"summary":"concise Korean summary (<=36 chars)","en":"updated V5 English prose ONLY when prose helps or user asked, else empty string","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove ONLY if replaced/unwanted"],"adjustWeights":[{"tag":"bare english tag without 1.25:: wrapper","delta":0.3,"weight":null,"slot":null}],"ucAdd":["common UC tag"],"ucRemove":["existing common UC tag"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"followUpChips":["2-3 short Korean next-step button labels (<=14 chars each)"]}.',
    'Strict NAI V5 rules:',
    '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, score_9) and NEVER modify art style or base character identity.',
    '2) NEVER put "uncensored" in ucAdd or chars[].ucAdd.',
-   '3) STRENGTH CHANGES: When the user says "더 세게/강하게/약하게/줄여줘", prefer adjustWeights on existing tags (delta +0.15~+0.35 or -0.15~-0.35) instead of spamming synonym tags.',
+   '3) STRENGTH CHANGES: When the user says "더 세게/강하게/약하게/줄여줘/2배", prefer adjustWeights on existing tags instead of spamming synonym tags. ALWAYS write the bare English tag in "tag" WITHOUT any "1.25::...::" weight wrapper (e.g. "blush", NEVER "1.25::blush::"). For normal boosts use delta +0.20~+0.40; for strong requests like "2배/확 세게/최대로" use delta +0.50~+1.00 or explicit target "weight" (e.g. 2.0~2.5).',
    '4) NEGATIVE PHRASING: Never write "no people" or "without hat" in positive prose. Convert to positive visual state ("empty street", "bare head") and/or add the unwanted element to ucAdd.',
    '5) MULTI-CHAR CLARITY: When 2+ same-gender characters exist, disambiguate them in "en" using their hair/outfit traits from chars[].identity instead of ambiguous "she/her".',
    intents.allowEnvLight?'6) Avoid repetitive candlelight/warm lighting clichés unless requested.':'6) STRICTLY DO NOT add or alter lighting (no candlelight/warm lighting) or background tags.',
@@ -717,8 +725,13 @@
  }
 
  /* Apply unified plan immediately with full Undo support */
- function commitUnifiedPlan(plan,turnLabel){
+ function commitUnifiedPlan(plan,turnLabel,opts={}){
   const applyEn=Boolean(plan.en&&plan.applyEn!==false);
+  const prevDirInput=store.dirInput;
+  if(opts.clearInput&&store.dirInput){
+   store.dirInput='';
+   saveStore();
+  }
   const payload={
    addMainTags:plan.addMainTags.filter(x=>x.on).map(x=>({tag:x.tag,tab:x.tab})),
    removeMainTags:plan.removeMainTags.filter(x=>x.on).map(x=>x.tag),
@@ -736,9 +749,15 @@
    forceUndo:applyEn,
    deferGenerate:true
   };
-  const res=window.rdMb401Codex?.applyDirectorPatch?.(payload)||{totalChanges:0};
+  const res=window.rdMb401Codex?.applyDirectorPatch?.(payload)||{totalChanges:0,appliedWeights:[]};
   const didAnything=res.totalChanges>0||applyEn;
-  if(!didAnything)return {ok:false,res};
+  if(!didAnything){
+   if(opts.clearInput&&store.dirInput!==prevDirInput){
+    store.dirInput=prevDirInput;
+    saveStore();
+   }
+   return {ok:false,res};
+  }
 
   if(applyEn){
    store.customText=plan.en;
@@ -750,9 +769,9 @@
   const diff=[];
   for(const x of plan.addMainTags)diff.push({kind:'add',text:'+'+(x.ko||x.tag)});
   for(const x of plan.removeMainTags)diff.push({kind:'rem',text:'-'+(x.ko||x.tag)});
-  for(const w of plan.adjustWeights){
-   const dStr=w.weight!==null?w.weight.toFixed(2):((w.delta>=0?'+':'')+w.delta.toFixed(2));
-   diff.push({kind:'wt',text:(w.ko||w.tag)+' '+dStr});
+  for(const w of (Array.isArray(res.appliedWeights)?res.appliedWeights:[])){
+   const pref=w.slot?('캐릭'+w.slot+' '):'';
+   diff.push({kind:'wt',text:pref+(w.ko||w.tag)+' '+Number(w.prevW).toFixed(2)+'→'+Number(w.nextW).toFixed(2)});
   }
   for(const x of plan.ucAdd)diff.push({kind:'uc',text:'+UC '+(x.ko||x.tag)});
   for(const x of plan.ucRemove)diff.push({kind:'rem',text:'-UC '+x.tag});
@@ -812,6 +831,9 @@
   }else if(kind==='undo'){
    add('path',{d:'M9 14 4 9l5-5'});
    add('path',{d:'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'});
+  }else if(kind==='redo'){
+   add('path',{d:'M15 14l5-5-5-5'});
+   add('path',{d:'M20 9H9.5a5.5 5.5 0 0 0 0 11H13'});
   }else if(kind==='prose'){
    add('path',{d:'M4 7V5h16v2'});
    add('path',{d:'M12 5v14'});
@@ -936,7 +958,13 @@
 
  let lastSeedLocked=null;
  function syncAiToolbarSeed(){
-  if(!dockRefs?.seedBtn)return;
+  if(!dockRefs)return;
+  if(dockRefs.undoBtn||dockRefs.redoBtn){
+   const cnt=window.rdUndoRedoCounts?.()||{undo:0,redo:0};
+   if(dockRefs.undoBtn)dockRefs.undoBtn.disabled=cnt.undo<=0;
+   if(dockRefs.redoBtn)dockRefs.redoBtn.disabled=cnt.redo<=0;
+  }
+  if(!dockRefs.seedBtn)return;
   const locked=Boolean(window.rdNai?.getRefineSeedLock?.()||document.getElementById('rd-nai-seedlock')?.getAttribute('aria-pressed')==='true');
   const seedVal=String(window.rdNai?.getLockedSeed?.()||document.getElementById('rd-nai-seed')?.value||'').trim();
   if(lastSeedLocked!==locked){
@@ -962,7 +990,7 @@
   dockEl.setAttribute('aria-label','AI 채팅');
   dockEl.hidden=true;
 
-  /* Mode-B 6-icon square toolbar aligned with 12-tab #mb315-hist-bar: [Undo][Prose][Doc][AutoGen] ... [Seed][Clear] */
+  /* Mode-B 7-icon square toolbar aligned left-to-right: [Undo][Redo][Prose][Doc][Seed][AutoGen][Clear] */
   const toolbar=mkEl('div','mb52144-ai-toolbar');
   toolbar.id='mb52144-ai-toolbar';
   toolbar.setAttribute('role','toolbar');
@@ -970,7 +998,8 @@
 
   const undoBtn=mkBtn('','mb52144-tb-btn is-ico',async()=>{
    if(typeof window.undoLast==='function'){
-    await window.undoLast();
+    const ok=await window.undoLast();
+    if(!ok)return;
     window.rdSyncCoordBadges?.();
     window.rdSyncCanvasDock?.();
     window.rdToast?.('직전 변경을 되돌렸어요','ok');
@@ -980,6 +1009,20 @@
   undoBtn.append(mkToolbarSvg('undo',18));
   undoBtn.setAttribute('aria-label','되돌리기');
   undoBtn.title='되돌리기';
+
+  const redoBtn=mkBtn('','mb52144-tb-btn is-ico',async()=>{
+   if(typeof window.redoLast==='function'){
+    const ok=await window.redoLast();
+    if(!ok)return;
+    window.rdSyncCoordBadges?.();
+    window.rdSyncCanvasDock?.();
+    window.rdToast?.('되돌린 변경을 다시 적용했어요','ok');
+    paintAssistDock();
+   }
+  });
+  redoBtn.append(mkToolbarSvg('redo',18));
+  redoBtn.setAttribute('aria-label','앞으로 되돌리기');
+  redoBtn.title='앞으로 되돌리기';
 
   const proseBtn=mkBtn('','mb52144-tb-btn is-ico',()=>{
    const snap=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot([STORE_KEY],true):null;
@@ -1003,16 +1046,6 @@
   docBtn.setAttribute('aria-label','자연어 원문·번역 보기');
   docBtn.title='자연어 원문·번역 보기';
 
-  const autoBtn=mkBtn('','mb52144-tb-btn is-ico',()=>{
-   store.autoGen=!store.autoGen;
-   saveStore();
-   paintAssistDock();
-   window.rdToast?.(store.autoGen?'자동생성 ON · AI 반영 직후 바로 생성해요':'자동생성 OFF','ok');
-  });
-  autoBtn.append(mkToolbarSvg('auto',18));
-  autoBtn.setAttribute('aria-label','자동생성 ON/OFF');
-  autoBtn.title='자동생성 ON/OFF';
-
   const seedBtn=mkBtn('','mb52144-tb-btn is-ico mb52145-tb-seed',()=>{
    const api=window.rdNai;
    if(!api?.setUnifiedSeedLock)return;
@@ -1025,11 +1058,27 @@
   });
   lastSeedLocked=null;
 
+  const autoBtn=mkBtn('','mb52144-tb-btn is-ico',()=>{
+   store.autoGen=!store.autoGen;
+   saveStore();
+   paintAssistDock();
+   window.rdToast?.(store.autoGen?'자동생성 ON · AI 반영 직후 바로 생성해요':'자동생성 OFF','ok');
+  });
+  autoBtn.append(mkToolbarSvg('auto',18));
+  autoBtn.setAttribute('aria-label','자동생성 ON/OFF');
+  autoBtn.title='자동생성 ON/OFF';
+
   const clearBtn=mkBtn('','mb52144-tb-btn is-ico is-danger',()=>{
+   if(!store.chatLog?.length&&!store.chatHistory?.length&&!String(store.dirInput||'').trim()){
+    window.rdToast?.('비울 채팅 기록이 없어요','warn');
+    return;
+   }
    dockAbort?.abort();
+   const snap=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot([STORE_KEY],true):null;
    store.chatLog=[];store.chatHistory=[];store.dirInput='';
    dockStatusMsg='';dockStatusKind='muted';
    saveStore();
+   if(snap&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(snap);
    paintAssistDock();
    window.rdToast?.('채팅 기록을 비웠어요','ok');
   });
@@ -1037,7 +1086,7 @@
   clearBtn.setAttribute('aria-label','채팅 비우기');
   clearBtn.title='채팅 비우기';
 
-  toolbar.append(undoBtn,proseBtn,docBtn,autoBtn,seedBtn,clearBtn);
+  toolbar.append(undoBtn,redoBtn,proseBtn,docBtn,seedBtn,autoBtn,clearBtn);
 
   /* Bordered chat container below the flush toolbar */
   const chatBox=mkEl('div','mb52145-chat-box');
@@ -1122,7 +1171,7 @@
   dockEl.append(toolbar,chatBox);
   wrap.append(dockEl);
 
-  dockRefs={toolbar,undoBtn,proseBtn,docBtn,autoBtn,seedBtn,clearBtn,chatBox,prosePanel,proseTok,proseTa,proseKoLine,stream,statusRow,statusEl,cancelBtn,keyBtn};
+  dockRefs={toolbar,undoBtn,redoBtn,proseBtn,docBtn,seedBtn,autoBtn,clearBtn,chatBox,prosePanel,proseTok,proseTa,proseKoLine,stream,statusRow,statusEl,cancelBtn,keyBtn};
   syncAiToolbarSeed();
   return dockEl;
  }
@@ -1173,10 +1222,11 @@
    }else{
     const plan=await runUnifiedAssistWithAi(text,{preset,signal:ac.signal});
     const turnLbl=opts.chipLabel||text||(preset==='uc'?'[UC 방어]':'[좌표 정리]');
-    const committed=commitUnifiedPlan(plan,turnLbl);
+    const clearInput=Boolean(!preset&&!opts.chipLabel);
+    const committed=commitUnifiedPlan(plan,turnLbl,{clearInput});
     if(!committed.ok)throw new Error('새로 반영할 변경 사항이 없어요.');
-    if(!preset&&!opts.chipLabel&&barRefs?.inp){
-     barRefs.inp.value='';store.dirInput='';saveStore();
+    if(clearInput&&barRefs?.inp){
+     barRefs.inp.value='';
      if(document.activeElement===barRefs.inp)barRefs.inp.blur();
     }
     dockStatusKind='ok';

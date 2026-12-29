@@ -10556,13 +10556,15 @@ function captureUndoSnapshot(storageKey=null,viewOnly=false){
       artistMixerSlots:artistMixerSlots.map(slot=>({...slot})),artistMixerLastPool,artistMixerQuickCursor},
     sequence:cloneSequenceState(),projectId:typeof window.rdProjectId==="function"?window.rdProjectId():"",manualEdits:typeof exportManualEdits==="function"?exportManualEdits():null,copiedKeys:typeof exportCopiedKeys==="function"?exportCopiedKeys():null,viewOnly};
 }
-function pushUndoSnapshot(snap){
+function pushUndoSnapshot(snap,fromRedo=false){
   if(!snap||ignoreUndo)return;
   clearTrayUndoNotice();
+  if(!fromRedo)redoStack.length=0;
   undoStack.push(snap);
   window.rdV28UndoChanged?.();
   if(undoStack.length>15)undoStack.shift();
   paintUndoButton();
+  window.rdSyncAiToolbar?.();
 }
 function writeStorageWithUndo(key,value,{remove=false,viewOnly=false}={}){
   const snap=captureUndoSnapshot(key,viewOnly);
@@ -10573,6 +10575,8 @@ function writeStorageWithUndo(key,value,{remove=false,viewOnly=false}={}){
   return ok;
 }
 let undoStack=[];
+let redoStack=[];
+window.rdUndoRedoCounts=function(){return {undo:undoStack.length,redo:redoStack.length};};
 let ignoreUndo=false,selectedPreset=0;
 window.withUndoSuppressed=function(fn){
   const prev=ignoreUndo;
@@ -10668,15 +10672,20 @@ function loadStandaloneState(state){
 }
 
 let undoBusy=false;
-window.undoLast=async function(){
-  if(undoBusy)return;
+async function applyHistoryStep(fromStack,toStack,isRedo){
+  if(undoBusy)return false;
   clearTrayUndoNotice();
-  if(!undoStack.length)return;
+  if(!fromStack.length)return false;
   undoBusy=true;
   try{
-  const snap=undoStack[undoStack.length-1];
+  const snap=fromStack[fromStack.length-1];
   const {state,storage,view,sequence,viewOnly}=snap;
-  if(snap.artistThumb){if(rd210ThumbWriting)return;try{await rd210WritePhoto(snap.artistThumb.key,snap.artistThumb.blob,false);}catch(e){window.rdToast?.(e.message,"warn");return;}const index=undoStack.indexOf(snap);if(index>=0)undoStack.splice(index,1);window.rdV28UndoChanged?.();paintUndoButton();return;}
+  if(snap.artistThumb){if(rd210ThumbWriting)return false;try{await rd210WritePhoto(snap.artistThumb.key,snap.artistThumb.blob,false);}catch(e){window.rdToast?.(e.message,"warn");return false;}const index=fromStack.indexOf(snap);if(index>=0)fromStack.splice(index,1);window.rdV28UndoChanged?.();paintUndoButton();window.rdSyncAiToolbar?.();return true;}
+  const storageKeys=(storage&&!Array.isArray(storage)&&storage.multi&&Array.isArray(storage.entries))?storage.entries.map(([k])=>k):(Array.isArray(storage)&&storage[0]?[storage[0]]:[]);
+  const counterSnap=captureUndoSnapshot(storageKeys.length>1?storageKeys:(storageKeys[0]||null),Boolean(viewOnly));
+  if(counterSnap&&Array.isArray(snap._mbPrevCoords)){
+    counterSnap._mbPrevCoords=window.rdNai?.getCoordCells?.()||[];
+  }
   const restoredKeys=[];
   if(storage){
     const pairs=(storage&&!Array.isArray(storage)&&storage.multi&&Array.isArray(storage.entries))?storage.entries:[storage];
@@ -10689,7 +10698,7 @@ window.undoLast=async function(){
           const [rk,rv]=prevVals[i];
           if(rv===null)safeRemoveStorage(rk,{silent:true});else safeSetStorage(rk,rv,{silent:true});
         }
-        return;
+        return false;
       }
       okCount++;
       restoredKeys.push(key);
@@ -10697,7 +10706,11 @@ window.undoLast=async function(){
     if(restoredKeys.includes("mb_refine_overrides_v1"))window.rdMb401Codex?.applyAllRefineOverrides();
     if(restoredKeys.some(k=>k==="mb_custom_chips_v1"||k==="mb_shot_overrides_v1"||k==="mb_refine_tag_overrides_v1"||k===PROMPT_OVERRIDES_KEY))window.rdMb401Codex?.syncCustomChipsAfterUndo?.();
   }
-  undoStack.pop();
+  fromStack.pop();
+  if(counterSnap){
+    toStack.push(counterSnap);
+    if(toStack.length>15)toStack.shift();
+  }
   window.rdV28UndoChanged?.();
   if(view){
     document.getElementById("pose-search").value=view.poseQuery||"";
@@ -10742,8 +10755,12 @@ window.undoLast=async function(){
   if(restoredKeys.includes(PROJECT_KEY))window.rdOnProjectsRestored?.();
   if(viewOnly){paintAutoRollToggle();paintCopybar();}
   paintUndoButton();
+  window.rdSyncAiToolbar?.();
+  return true;
   }finally{undoBusy=false;}
-};
+}
+window.undoLast=async function(){return applyHistoryStep(undoStack,redoStack,false);};
+window.redoLast=async function(){return applyHistoryStep(redoStack,undoStack,true);};
 
 const LEGACY_TOUCH_MAP = {
   "wrist grab":"torso grab", "pinned":"torso grab", "hand on another's shoulder":"torso grab",
