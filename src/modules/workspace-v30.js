@@ -1738,6 +1738,24 @@ function mb313Menu(trigger, initialTab='basic'){
   window.rdNai?.updateCost?.();
  });
  studioOptCard.append(makeOptRow('투명 배경','배경을 투명 PNG로 생성해요',transCb));
+ const proseOptCb=node('input','mb52154-opt-prose');proseOptCb.type='checkbox';
+ proseOptCb.checked=Boolean(window.MB_PROSE_V5?.isEnabled?.());
+ proseOptCb.addEventListener('change',()=>{
+  window.MB_PROSE_V5?.setEnabled?.(proseOptCb.checked,{toast:true});
+ });
+ studioOptCard.append(makeOptRow('자연어 프롬프트 반영','AI 채팅의 V5 자연어 문장을 프롬프트에 함께 반영해요',proseOptCb));
+ const autoGenOptCb=node('input','mb52154-opt-autogen');autoGenOptCb.type='checkbox';
+ autoGenOptCb.checked=Boolean(window.MB_PROSE_V5?.isAutoGen?.());
+ autoGenOptCb.addEventListener('change',()=>{
+  window.MB_PROSE_V5?.setAutoGen?.(autoGenOptCb.checked,{toast:true});
+ });
+ studioOptCard.append(makeOptRow('AI 반영 후 자동생성','AI 채팅 수정이 적용되면 곧바로 이미지를 생성해요',autoGenOptCb));
+ const onProseOptSync=()=>{
+  proseOptCb.checked=Boolean(window.MB_PROSE_V5?.isEnabled?.());
+  autoGenOptCb.checked=Boolean(window.MB_PROSE_V5?.isAutoGen?.());
+ };
+ window.addEventListener('mb-prose-history-synced',onProseOptSync);
+ ui.onCleanup(()=>window.removeEventListener('mb-prose-history-synced',onProseOptSync));
  basicPane.append(studioOptCard);
  /* v5.20.25: V5 정밀 레퍼런스(설정 제거)·2D 좌표 패드(스튜디오 캐릭터 탭 상단으로 이동) */
  const onRefChange=()=>queueMicrotask(syncStudioSize);
