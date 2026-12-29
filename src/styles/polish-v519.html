@@ -2792,7 +2792,9 @@ body.rd-v30 #mb315-hist-bar #mb52028-main-coord-chip.has-custom{
   color:#ffffff!important;
 }
 body.rd-v30.rd-theme-light #mb315-hist-bar #mb5156-main-seed-chip,
-body.rd-v30.rd-theme-light #mb315-hist-bar #mb52028-main-coord-chip{
+body.rd-v30.rd-theme-light #mb315-hist-bar #mb52028-main-coord-chip,
+body.rd-v30.rd-theme-light #mb315-hist-bar #mb52129-main-prose-chip,
+body.rd-v30.rd-theme-light #mb315-hist-bar #mb52129-main-director-chip{
   background:#f1f5f9!important;
   border-color:rgba(15,23,42,.16)!important;
   color:#1e293b!important;
@@ -3185,7 +3187,7 @@ body.rd-v30 #mb332-quick-sheet :is(.mb513-vsec-grid,.wave-char-grid) button.mb52
 }
 
 /* === v5.21.9: 메인 스튜디오 좌표/고정/비교/삭제 4개 버튼 44x44px 아이콘 전용 통일 === */
-body.rd-v30 #mb315-hist-bar .mb315-hist-acts > :is(#mb52028-main-coord-chip,#mb52129-main-prose-chip,#mb5156-main-seed-chip,#mb3372-hold-cmp,#mb315-hist-del){
+body.rd-v30 #mb315-hist-bar .mb315-hist-acts > :is(#mb52028-main-coord-chip,#mb52129-main-prose-chip,#mb52129-main-director-chip,#mb5156-main-seed-chip,#mb3372-hold-cmp,#mb315-hist-del){
   width:44px!important;
   min-width:44px!important;
   max-width:44px!important;
@@ -3203,7 +3205,7 @@ body.rd-v30 #mb315-hist-bar .mb315-hist-acts > :is(#mb52028-main-coord-chip,#mb5
   box-sizing:border-box!important;
   flex:0 0 44px!important;
 }
-body.rd-v30 #mb315-hist-bar .mb315-hist-acts > :is(#mb52028-main-coord-chip,#mb52129-main-prose-chip,#mb5156-main-seed-chip,#mb3372-hold-cmp,#mb315-hist-del) svg{
+body.rd-v30 #mb315-hist-bar .mb315-hist-acts > :is(#mb52028-main-coord-chip,#mb52129-main-prose-chip,#mb52129-main-director-chip,#mb5156-main-seed-chip,#mb3372-hold-cmp,#mb315-hist-del) svg{
   width:18px!important;
   height:18px!important;
   flex:0 0 18px!important;
@@ -5348,17 +5350,17 @@ body.rd-v30 dialog.mb52025-coord-dlg #mb338-coord-pad .mb52113-grid{
   background:transparent!important;
   padding:0!important;
 }
-body.rd-v30 #mb315-hist-bar #mb52129-main-prose-chip{
+body.rd-v30 #mb315-hist-bar :is(#mb52129-main-prose-chip,#mb52129-main-director-chip){
   background:rgba(255,255,255,.04)!important;
   border:1px solid rgba(164,180,232,.18)!important;
   color:#c2cae0!important;
 }
-body.rd-v30 #mb315-hist-bar #mb52129-main-prose-chip.is-active{
+body.rd-v30 #mb315-hist-bar :is(#mb52129-main-prose-chip,#mb52129-main-director-chip).is-active{
   background:rgba(99,102,241,.22)!important;
   border-color:rgba(129,140,248,.65)!important;
   color:#ffffff!important;
 }
-body.rd-v30 #mb315-hist-bar #mb52129-main-prose-chip .mb52129-prose-dot{
+body.rd-v30 #mb315-hist-bar :is(#mb52129-main-prose-chip,#mb52129-main-director-chip) .mb52129-prose-dot{
   top:7px!important;
   right:7px!important;
   width:6px!important;
@@ -5469,10 +5471,16 @@ body.rd-v30 #mb590-go-pill{
   border:1px solid rgba(164,180,232,.26)!important;
   background:#141826!important;
 }
-body.rd-v30 #mb315-hist-bar #mb52129-main-prose-chip.is-active{
+body.rd-v30 #mb315-hist-bar :is(#mb52129-main-prose-chip,#mb52129-main-director-chip).is-active{
   border-color:#8b96ff!important;
   background:rgba(99,102,241,.18)!important;
   box-shadow:0 0 0 1px rgba(139,150,255,.32),0 0 10px rgba(99,102,241,.42)!important;
+}
+body.rd-v30.rd-theme-light #mb315-hist-bar :is(#mb52129-main-prose-chip,#mb52129-main-director-chip).is-active{
+  border-color:#4f46e5!important;
+  background:rgba(99,102,241,.12)!important;
+  color:#1e1b4b!important;
+  box-shadow:0 0 0 1px rgba(79,70,229,.25),0 0 10px rgba(79,70,229,.22)!important;
 }
 body.rd-v30.rd-theme-light .mb314-auto-btn[aria-pressed="true"],
 body.rd-v30.rd-theme-light .mb314-ratio-btn[aria-pressed="true"],

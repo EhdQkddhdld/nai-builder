@@ -7176,8 +7176,21 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        if(cChip.parentNode===acts)acts.insertBefore(pChip,cChip);
        else acts.prepend(pChip);
       }
+      let dChip=$('mb52129-main-director-chip');
+      if(!dChip){
+       dChip=button('',()=>window.rdOpenAiDirectorModal?.(dChip));
+       dChip.id='mb52129-main-director-chip';
+       dChip.className='mb52028-main-coord-chip mb52129-main-prose-chip mb52129-main-dir-chip';
+       dChip.title='AI 디렉터';
+       dChip.setAttribute('aria-label','AI 디렉터 열기');
+      }
+      if(dChip.parentNode!==acts){
+       if(pChip.parentNode===acts)acts.insertBefore(dChip,pChip);
+       else acts.prepend(dChip);
+      }
       syncCoordBadges();
       window.rdSyncV5ProseBadge?.();
+      window.rdSyncAiDirectorBadge?.();
      };
      window.rdMountSeedInHistBar=mountSeedInHistBar;
      const mediaHost=stage.closest('.mb313-media');
