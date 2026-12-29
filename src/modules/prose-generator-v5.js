@@ -797,7 +797,34 @@
  /* ================= OPTION B: INLINE SPLIT MINI-CHAT DOCK + ALWAYS-ON 1-LINE BAR ================= */
  let dockEl=null,dockOpen=false,dockProseOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let dockRefs=null;
- let barEl=null,barRefs=null;
+ let barEl=null,barRefs=null,barLastOpen=null;
+
+ function mkToolbarSvg(kind,sz=17){
+  const NS='http://www.w3.org/2000/svg';
+  const s=document.createElementNS(NS,'svg');
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width',String(sz));s.setAttribute('height',String(sz));
+  s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');
+  s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
+  s.setAttribute('aria-hidden','true');
+  if(kind==='grid'){
+   for(const [x,y] of [[4,4],[14,4],[4,14],[14,14]]){
+    const rc=document.createElementNS(NS,'rect');
+    rc.setAttribute('x',String(x));rc.setAttribute('y',String(y));
+    rc.setAttribute('width','6');rc.setAttribute('height','6');rc.setAttribute('rx','1.5');
+    s.append(rc);
+   }
+  }else if(kind==='undo'){
+   const p1=document.createElementNS(NS,'path');p1.setAttribute('d','M9 14 4 9l5-5');
+   const p2=document.createElementNS(NS,'path');p2.setAttribute('d','M4 9h10.5a5.5 5.5 0 0 1 0 11H11');
+   s.append(p1,p2);
+  }else if(kind==='trash'){
+   const p1=document.createElementNS(NS,'path');p1.setAttribute('d','M3 6h18');
+   const p2=document.createElementNS(NS,'path');p2.setAttribute('d','M8 6V4h8v2');
+   const p3=document.createElementNS(NS,'path');p3.setAttribute('d','M6 6l1 14h10l1-14');
+   s.append(p1,p2,p3);
+  }
+  return s;
+ }
 
  function isAssistDockOpen(){
   return Boolean(dockOpen&&dockEl&&dockEl.isConnected&&!dockEl.hidden);
@@ -810,14 +837,16 @@
   const hasProse=Boolean(store.enabled&&getActiveClause());
   barEl.classList.toggle('is-open',openNow);
   barEl.classList.toggle('has-active',Boolean(openNow||hasChat||hasProse));
+  if(barLastOpen!==openNow){
+   barLastOpen=openNow;
+   barRefs.icoBtn.replaceChildren(openNow?mkToolbarSvg('grid',17):mkDirectorIconSvg(17));
+  }
   barRefs.icoBtn.setAttribute('aria-pressed',String(openNow));
   barRefs.icoBtn.setAttribute('aria-label',openNow?'12탭으로 돌아가기':'AI 채팅 열기');
   barRefs.icoBtn.title=openNow?'12탭으로 돌아가기':'AI 채팅 열기';
   if(document.activeElement!==barRefs.inp)barRefs.inp.value=store.dirInput||'';
   barRefs.inp.disabled=dockBusy;
-  barRefs.inp.placeholder=openNow?'그림 보며 1줄 지시 (예: 표정 더 수줍게, 조명 차갑게)':'AI에게 1줄 지시… (탭하면 채팅 열림)';
-  barRefs.sendBtn.textContent=dockBusy?'취소':'전송';
-  barRefs.sendBtn.classList.toggle('is-busy',dockBusy);
+  barRefs.inp.placeholder=dockBusy?'AI 분석 중…':(openNow?'1줄 지시 후 키보드 전송…':'AI에게 1줄 지시…');
  }
 
  function ensureAiChatBar(){
@@ -836,16 +865,26 @@
   barEl.setAttribute('role','region');
   barEl.setAttribute('aria-label','AI 1줄 채팅 입력');
 
-  const icoBtn=mkBtn('','mb52143-bar-ico',()=>{
-   toggleAssistDock(icoBtn);
-  });
-  icoBtn.append(mkDirectorIconSvg(17));
+  const form=mkEl('form','mb52144-bar-form');
+  form.setAttribute('action','javascript:void(0)');
 
   const inp=mkEl('input','mb52143-bar-inp');
   inp.type='text';
-  inp.placeholder='AI에게 1줄 지시… (탭하면 채팅 열림)';
+  inp.setAttribute('enterkeyhint','send');
+  inp.setAttribute('autocomplete','off');
+  inp.placeholder='AI에게 1줄 지시…';
   inp.setAttribute('aria-label','AI 어시스트 1줄 지시 입력');
   inp.value=store.dirInput||'';
+
+  let lastSubmitTs=0;
+  const submitBar=()=>{
+   const now=Date.now();
+   if(now-lastSubmitTs<150)return;
+   lastSubmitTs=now;
+   if(!isAssistDockOpen())openAssistDock(inp,{fromBarFocus:true});
+   if(String(inp.value||'').trim())runAssistRequest(inp.value);
+  };
+
   inp.addEventListener('focus',()=>{
    if(!isAssistDockOpen())openAssistDock(inp,{fromBarFocus:true});
   });
@@ -856,49 +895,25 @@
   inp.addEventListener('keydown',e=>{
    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){
     e.preventDefault();
-    if(!isAssistDockOpen())openAssistDock(inp,{fromBarFocus:true});
-    runAssistRequest(inp.value);
+    submitBar();
    }
   });
-
-  const sendBtn=mkBtn('전송','mb52143-bar-send',()=>{
-   if(dockBusy){dockAbort?.abort();return;}
-   if(!isAssistDockOpen())openAssistDock(sendBtn);
-   if(String(inp.value||'').trim()){
-    runAssistRequest(inp.value);
-   }else{
-    inp.focus();
-   }
+  form.addEventListener('submit',e=>{
+   e.preventDefault();
+   submitBar();
   });
+  form.append(inp);
 
-  barEl.append(icoBtn,inp,sendBtn);
+  const icoBtn=mkBtn('','mb52143-bar-ico',()=>{
+   toggleAssistDock(icoBtn);
+  });
+  barLastOpen=null;
+
+  barEl.append(form,icoBtn);
   foot.prepend(barEl);
-  barRefs={icoBtn,inp,sendBtn};
+  barRefs={form,icoBtn,inp};
   syncChatBar();
   return barEl;
- }
-
- function getDynamicQuickChips(){
-  const studio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],chars:[],hasImage:false};
-  const hasBase=Boolean(studio.mainTags.length||studio.chars.some(c=>c.targetTags.length)||String(store.customText||'').trim()||studio.hasImage);
-  if(!hasBase){
-   return [
-    {label:'감성 실내 초안',prompt:'창가 빛이 드는 실내에서 카메라를 바라보는 감성 초안으로 태그와 자연어 구성해 줘'},
-    {label:'역광 클로즈업',prompt:'부드러운 역광과 얕은 심도의 상반신 클로즈업으로 초안 구성해 줘'},
-    ...(studio.chars.length>=2?[{label:'2인 마주보기 세팅',prompt:'두 캐릭터가 가까이 마주 보며 교감하는 구도로 좌표와 상호작용까지 구성해 줘'}]:[{label:'야경 네온 무드',prompt:'비 내리는 밤 창가와 은은한 도시 야경 분위기로 초안 구성해 줘'}])
-   ];
-  }
-  const chips=[
-   {label:'표정 더 진하게',prompt:'현재 표정과 시선의 감정 강도를 조금 더 선명하고 진하게 보정해 줘'},
-   {label:'카메라 당기기',prompt:'인물이 더 돋보이도록 카메라 프레이밍을 한 단계 가깝게 당겨 줘'},
-   {label:'손·인체 UC 방어',preset:'uc'}
-  ];
-  if(studio.chars.length>=2){
-   chips.push({label:'좌표·시선 정리',preset:'coords'});
-  }else{
-   chips.push({label:'자연어 종합',action:'synth'});
-  }
-  return chips;
  }
 
  function triggerStudioGenerate(){
@@ -917,94 +932,82 @@
   dockEl=mkEl('section','mb52141-ai-dock');
   dockEl.id='mb52141-ai-dock';
   dockEl.setAttribute('data-rd-ephemeral','');
-  dockEl.setAttribute('aria-label','통합 AI 어시스트');
+  dockEl.setAttribute('aria-label','AI 채팅');
   dockEl.hidden=true;
 
-  /* 1. Compact Header: [12탭 | ✦ AI] + 자연어▾ + 자동생성 + 모델 + 비우기 */
-  const head=mkEl('div','mb52141-ai-head');
-  const seg=mkEl('div','mb52141-ai-seg');
-  seg.setAttribute('role','tablist');
-  const btn12=mkBtn('12탭','mb52141-seg-btn',()=>{closeAssistDock();});
-  btn12.setAttribute('role','tab');btn12.setAttribute('aria-selected','false');
-  const btnAi=mkBtn('✦ AI','mb52141-seg-btn is-active',()=>{});
-  btnAi.setAttribute('role','tab');btnAi.setAttribute('aria-selected','true');
-  seg.append(btn12,btnAi);
+  /* Mode-B slim 1-row toolbar directly below image stage: Undo | Prompt | Prose | AutoGen | Clear */
+  const toolbar=mkEl('div','mb52144-ai-toolbar');
+  toolbar.id='mb52144-ai-toolbar';
+  toolbar.setAttribute('role','toolbar');
+  toolbar.setAttribute('aria-label','AI 도구');
 
-  const headRight=mkEl('div','mb52141-ai-head-r');
-  const proseChip=mkBtn('자연어 ▾','mb52141-mini-pill',()=>{
-   dockProseOpen=!dockProseOpen;
-   paintAssistDock();
+  const undoBtn=mkBtn('','mb52144-tb-btn is-ico',async()=>{
+   if(typeof window.undoLast==='function'){
+    await window.undoLast();
+    window.rdSyncCoordBadges?.();
+    window.rdSyncCanvasDock?.();
+    window.rdToast?.('직전 변경을 되돌렸어요','ok');
+    paintAssistDock();
+   }
   });
-  const autoBtn=mkBtn('자동생성','mb52141-mini-pill',()=>{
+  undoBtn.append(mkToolbarSvg('undo',17));
+  undoBtn.setAttribute('aria-label','되돌리기');
+  undoBtn.title='되돌리기';
+
+  const promptBtn=mkBtn('프롬프트','mb52144-tb-btn',()=>{
+   window.rdShowStudioPrompt?.();
+  });
+  promptBtn.setAttribute('aria-label','완성 프롬프트 보기');
+
+  const proseBtn=mkBtn('자연어','mb52144-tb-btn',()=>{
+   store.enabled=!store.enabled;
+   saveStore();
+   window.generate?.();
+   paintAssistDock();
+   const hasTxt=Boolean(String(store.customText||'').trim());
+   window.rdToast?.(store.enabled?(hasTxt?'V5 자연어 반영을 켰어요':'V5 자연어 반영 ON (AI 응답의 자연어가 반영돼요)'):'V5 자연어 반영을 껐어요','ok');
+  });
+
+  const autoBtn=mkBtn('자동생성','mb52144-tb-btn',()=>{
    store.autoGen=!store.autoGen;
    saveStore();
    paintAssistDock();
-   window.rdToast?.(store.autoGen?'AI 반영 직후 바로 이미지를 재생성해요':'AI 반영 후 [바로 생성] 버튼으로 직접 실행해요','ok');
+   window.rdToast?.(store.autoGen?'AI 반영 직후 바로 이미지를 재생성해요':'AI 반영 후 생성 버튼으로 직접 실행해요','ok');
   });
-  const modelBtn=mkBtn('AI 연결','mb52141-mini-pill mb52141-model-pill',()=>{
-   window.rdOpenAiSettings?.(modelBtn);
-  });
-  const clearBtn=mkBtn('비우기','mb52141-mini-pill is-ghost',()=>{
+
+  const clearBtn=mkBtn('','mb52144-tb-btn is-ico is-danger',()=>{
    dockAbort?.abort();
    store.chatLog=[];store.chatHistory=[];store.dirInput='';
    dockStatusMsg='';dockStatusKind='muted';
    saveStore();
    paintAssistDock();
+   window.rdToast?.('채팅 기록을 비웠어요','ok');
   });
-  headRight.append(proseChip,autoBtn,modelBtn,clearBtn);
-  head.append(seg,headRight);
+  clearBtn.append(mkToolbarSvg('trash',16));
+  clearBtn.setAttribute('aria-label','채팅 비우기');
+  clearBtn.title='채팅 비우기';
 
-  /* 2. Collapsible Natural-Language Drawer (hidden by default) */
-  const proseBox=mkEl('div','mb52141-prose-drawer');
-  proseBox.hidden=true;
-  const proseTop=mkEl('div','mb52141-prose-top');
-  const proseEnToggle=mkBtn('','mb52141-mini-pill',()=>{
-   store.enabled=!store.enabled;
-   saveStore();
-   window.generate?.();
-   paintAssistDock();
-   window.rdToast?.(store.enabled?'자연어를 메인 프롬프트에 반영해요':'자연어 메인 반영을 껐어요','ok');
-  });
-  const proseTok=mkEl('span','mb52141-tok-badge','~0 tok');
-  const proseSynthBtn=mkBtn('✦ 태그→자연어','mb52141-mini-pill',()=>{runAssistRequest('',{action:'synth'});});
-  const proseClearBtn=mkBtn('지우기','mb52141-mini-pill is-ghost',()=>{
-   store.customText='';store.koBackText='';store.sourceKind='';
-   saveStore();window.generate?.();paintAssistDock();
-  });
-  proseTop.append(proseEnToggle,proseTok,proseSynthBtn,proseClearBtn);
-  const proseTa=mkEl('textarea','mb52141-prose-ta');
-  proseTa.rows=2;
-  proseTa.placeholder='V5 영문 자연어 원문 (직접 수정 가능)';
-  proseTa.addEventListener('input',()=>{
-   store.customText=proseTa.value;
-   store.sourceKind=proseTa.value.trim()?'manual':'';
-   if(store.customText.trim()&&!store.enabled)store.enabled=true;
-   saveStore();
-   proseTok.textContent='~'+estTokens(proseTa.value)+' tok';
-   window.generate?.();
-   syncBadge();
-  });
-  const proseKoLine=mkEl('p','mb52141-prose-ko','');
-  proseBox.append(proseTop,proseTa,proseKoLine);
+  toolbar.append(undoBtn,promptBtn,proseBtn,autoBtn,clearBtn);
 
-  /* 3. Dynamic 1-Row Quick Chips */
-  const quickRow=mkEl('div','mb52141-quick-row');
-  quickRow.setAttribute('role','group');
-  quickRow.setAttribute('aria-label','원탭 AI 퀵칩');
-
-  /* 4. Mini Chat Scroll Stream (keeps image visible above) */
+  /* Pure minimal chat log */
   const stream=mkEl('div','mb52141-chat-stream');
   stream.setAttribute('aria-live','polite');
 
-  /* 5. Status line (inline busy/warn) */
+  /* Slim inline status row (only visible while busy or warning) */
+  const statusRow=mkEl('div','mb52144-status-row');
+  statusRow.hidden=true;
   const statusEl=mkEl('p','mb52141-status','');
   statusEl.setAttribute('role','status');
-  statusEl.hidden=true;
+  const cancelBtn=mkBtn('취소','mb52144-cancel-btn',()=>{dockAbort?.abort();});
+  cancelBtn.hidden=true;
+  const keyBtn=mkBtn('AI 설정','mb52144-cancel-btn',()=>{window.rdOpenAiSettings?.(keyBtn);});
+  keyBtn.hidden=true;
+  statusRow.append(statusEl,cancelBtn,keyBtn);
 
-  dockEl.append(head,proseBox,quickRow,stream,statusEl);
+  dockEl.append(toolbar,stream,statusRow);
   wrap.append(dockEl);
 
-  dockRefs={head,proseChip,autoBtn,modelBtn,clearBtn,proseBox,proseEnToggle,proseTok,proseSynthBtn,proseTa,proseKoLine,quickRow,stream,statusEl};
+  dockRefs={toolbar,undoBtn,promptBtn,proseBtn,autoBtn,clearBtn,stream,statusRow,statusEl,cancelBtn,keyBtn};
   return dockEl;
  }
 
@@ -1013,7 +1016,7 @@
   const cfg=getAiCfg();
   if(!cfg){
    dockStatusKind='warn';
-   dockStatusMsg='먼저 상단 [AI 연결]을 눌러 OpenRouter API 키를 입력해 주세요.';
+   dockStatusMsg='OpenRouter API 키가 필요해요 (⋯ → 앱·API).';
    paintAssistDock();
    return;
   }
@@ -1022,7 +1025,7 @@
   const action=String(opts.action||'');
   if(!preset&&!action&&!text){
    dockStatusKind='warn';
-   dockStatusMsg='지시할 내용을 1줄 입력하거나 위 퀵칩을 눌러 주세요.';
+   dockStatusMsg='지시할 내용을 1줄 입력해 주세요.';
    paintAssistDock();
    return;
   }
@@ -1032,7 +1035,7 @@
   dockAbort=ac;
   dockBusy=true;
   dockStatusKind='busy';
-  dockStatusMsg=(action==='synth'?'담은 태그를 V5 자연어로 종합 중…':(preset==='uc'?'UC·블리딩 방어 분석 중…':(preset==='coords'?'5×5 좌표·역할 정리 중…':'AI 어시스트 분석 중…')))+' ('+shortModelName(cfg.model)+')';
+  dockStatusMsg=(action==='synth'?'V5 자연어 종합 중…':'AI 분석 중…')+' ('+shortModelName(cfg.model)+')';
   paintAssistDock();
 
   try{
@@ -1043,17 +1046,17 @@
     store.koBackText=resObj.ko||'';
     store.sourceKind='ai';
     store.enabled=true;
-    const entry={u:'[태그 → V5 자연어 종합]',s:'자연어 문장 생성·반영 완료',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],chips:['표정 더 진하게','손·인체 UC 방어'],en:resObj.en,ko:resObj.ko||''};
-    store.chatLog=[...(store.chatLog||[]),entry].slice(-6);
-    store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.s}].slice(-6);
+    const entry={u:'[태그 → V5 자연어 종합]',s:'자연어 문장 반영 완료',mode:'edit',diff:[],chips:[],en:resObj.en,ko:resObj.ko||''};
+    store.chatLog=[...(store.chatLog||[]),entry].slice(-8);
+    store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.s}].slice(-8);
     saveStore();
     if(snap&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(snap);
     window.generate?.();
     dockStatusKind='ok';
-    dockStatusMsg='V5 자연어 종합 반영 완료';
+    dockStatusMsg='';
    }else{
     const plan=await runUnifiedAssistWithAi(text,{preset,signal:ac.signal});
-    const turnLbl=opts.chipLabel||text||(preset==='uc'?'[손·인체 UC 방어]':'[좌표·시선 정리]');
+    const turnLbl=opts.chipLabel||text||(preset==='uc'?'[UC 방어]':'[좌표 정리]');
     const committed=commitUnifiedPlan(plan,turnLbl);
     if(!committed.ok)throw new Error('새로 반영할 변경 사항이 없어요.');
     if(!preset&&!opts.chipLabel&&barRefs?.inp){
@@ -1082,119 +1085,37 @@
   if(!dockEl||!dockRefs)return;
   const r=dockRefs;
   const cfg=getAiCfg();
-  const hasProse=Boolean(String(store.customText||'').trim());
 
-  r.proseChip.textContent=(store.enabled&&hasProse?'자연어 ON':'자연어')+(dockProseOpen?' ▴':' ▾');
-  r.proseChip.classList.toggle('is-on',Boolean(store.enabled&&hasProse));
-  r.proseChip.setAttribute('aria-expanded',String(dockProseOpen));
+  r.proseBtn.classList.toggle('is-on',Boolean(store.enabled));
+  r.proseBtn.setAttribute('aria-pressed',String(Boolean(store.enabled)));
 
-  r.autoBtn.textContent=store.autoGen?'자동생성 ON':'자동생성';
   r.autoBtn.classList.toggle('is-on',Boolean(store.autoGen));
   r.autoBtn.setAttribute('aria-pressed',String(Boolean(store.autoGen)));
 
-  const creditSt=window.rdGetOpenRouterCredits?.();
-  const balTxt=(creditSt?.info&&creditSt.info.remaining!==null)?(' · '+(creditSt.fmtUsd?creditSt.fmtUsd(creditSt.info.remaining):'$'+Number(creditSt.info.remaining).toFixed(2))):'';
-  r.modelBtn.textContent=cfg?(shortModelName(cfg.model)+balTxt):'AI 연결';
-  r.modelBtn.classList.toggle('is-connected',Boolean(cfg));
-
-  r.proseBox.hidden=!dockProseOpen;
-  if(dockProseOpen){
-   r.proseEnToggle.textContent=store.enabled?'메인 반영 ON':'메인 반영 OFF';
-   r.proseEnToggle.classList.toggle('is-on',Boolean(store.enabled));
-   if(document.activeElement!==r.proseTa)r.proseTa.value=store.customText||'';
-   r.proseTok.textContent='~'+estTokens(store.customText||'')+' tok';
-   const kb=String(store.koBackText||'').trim();
-   r.proseKoLine.textContent=kb||'자연어 번역·종합 시 한글 역번역이 표시돼요';
-   r.proseKoLine.classList.toggle('is-empty',!kb);
-   r.proseSynthBtn.disabled=dockBusy;
-  }
-
-  /* Quick chips */
-  r.quickRow.replaceChildren();
-  for(const qc of getDynamicQuickChips()){
-   const b=mkBtn(qc.label,'mb52141-qchip',()=>{
-    if(qc.preset)runAssistRequest('',{preset:qc.preset,chipLabel:qc.label});
-    else if(qc.action)runAssistRequest('',{action:qc.action,chipLabel:qc.label});
-    else runAssistRequest(qc.prompt,{chipLabel:qc.label});
-   });
-   b.disabled=dockBusy;
-   r.quickRow.append(b);
-  }
-
-  /* Chat stream */
+  /* Pure minimal chat stream */
   r.stream.replaceChildren();
   const logs=Array.isArray(store.chatLog)?store.chatLog:[];
   if(!logs.length){
-   const studio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],chars:[],hasImage:false};
-   const isDraft=!studio.mainTags.length&&!studio.chars.some(c=>c.targetTags.length)&&!studio.hasImage;
-   const empty=mkEl('div','mb52141-chat-empty');
-   empty.append(
-    mkEl('strong','mb52141-empty-t',isDraft?'초안 조립 모드 준비됨':'그림 보며 부분 수정 모드 (90% 잠금)'),
-    mkEl('p','mb52141-empty-sub',isDraft?'위 퀵칩을 누르거나 아래 입력창에 원하는 장면을 1줄 적으면 태그와 자연어를 바로 채워드려요.':'화풍·캐릭터는 유지한 채 지시한 부분만 즉시 반영해요. 이상하면 [되돌리기] 1탭으로 원복돼요.')
-   );
+   const empty=mkEl('p','mb52144-chat-empty-line','아래 입력창에 1줄 지시 후 키보드 전송을 눌러 주세요.');
    r.stream.append(empty);
   }else{
-   const visible=logs.slice(-4);
-   visible.forEach((turn,idx)=>{
-    const isLatest=idx===visible.length-1;
+   const visible=logs.slice(-8);
+   for(const turn of visible){
     const item=mkEl('div','mb52141-turn');
-    const uBub=mkEl('div','mb52141-bub is-user',turn.u);
-    const aBub=mkEl('div','mb52141-bub is-ai');
-    const aHead=mkEl('div','mb52141-ai-sum-row');
-    aHead.append(mkEl('span','mb52141-ai-sum',turn.s));
-    let diffWrap=null;
-    if(Array.isArray(turn.diff)&&turn.diff.length){
-     diffWrap=mkEl('div','mb52141-diff-chips');
-     diffWrap.hidden=true;
-     for(const d of turn.diff){
-      diffWrap.append(mkEl('span','mb52141-diff-chip is-'+d.kind,d.text));
-     }
-     const detBtn=mkBtn('상세 ▾','mb52141-diff-toggle',()=>{
-      diffWrap.hidden=!diffWrap.hidden;
-      detBtn.textContent=diffWrap.hidden?'상세 ▾':'상세 ▴';
-     });
-     aHead.append(detBtn);
-    }
-    aBub.append(aHead);
-    if(diffWrap)aBub.append(diffWrap);
-
-    if(isLatest){
-     const acts=mkEl('div','mb52141-turn-acts');
-     const undoBtn=mkBtn('되돌리기','mb52141-act-btn',async()=>{
-      if(typeof window.undoLast==='function'){
-       await window.undoLast();
-       window.rdSyncCoordBadges?.();
-       window.rdSyncCanvasDock?.();
-       window.rdToast?.('직전 AI 수정을 되돌렸어요','ok');
-       paintAssistDock();
-      }
-     });
-     const genBtn=mkBtn('바로 생성','mb52141-act-btn is-primary',()=>triggerStudioGenerate());
-     genBtn.disabled=Boolean(window.rdNai?.isBusy?.());
-     acts.append(undoBtn,genBtn);
-     aBub.append(acts);
-
-     if(Array.isArray(turn.chips)&&turn.chips.length){
-      const followRow=mkEl('div','mb52141-follow-row');
-      for(const fc of turn.chips){
-       const fb=mkBtn('✦ '+fc,'mb52141-follow-chip',()=>{
-        runAssistRequest(fc,{chipLabel:fc});
-       });
-       fb.disabled=dockBusy;
-       followRow.append(fb);
-      }
-      aBub.append(followRow);
-     }
-    }
-    item.append(uBub,aBub);
+    item.append(
+     mkEl('div','mb52141-bub is-user',turn.u),
+     mkEl('div','mb52141-bub is-ai',turn.s)
+    );
     r.stream.append(item);
-   });
+   }
    requestAnimationFrame(()=>{if(r.stream.isConnected)r.stream.scrollTop=r.stream.scrollHeight;});
   }
 
-  r.statusEl.hidden=!dockStatusMsg;
+  r.statusRow.hidden=!dockStatusMsg;
   r.statusEl.textContent=dockStatusMsg||'';
   r.statusEl.dataset.kind=dockStatusKind;
+  r.cancelBtn.hidden=!dockBusy;
+  r.keyBtn.hidden=Boolean(cfg||dockBusy||!dockStatusMsg);
   syncBadge();
  }
 
@@ -1205,10 +1126,15 @@
   window.rdCloseCanvasQuickSheet?.();
   window.rdCloseCanvasRefine?.();
   window.rdMb401Codex?.collapseActiveTray?.();
+  const modalEl=document.getElementById('rd-nai-modal');
+  const stageEl=document.getElementById('rd-nai-stage');
+  const stageH=stageEl?Math.round(stageEl.getBoundingClientRect().height):0;
+  if(modalEl&&stageH>=110){
+   modalEl.style.setProperty('--mb52144-stage-h',stageH+'px');
+  }
   const mainDock=document.getElementById('mb332-canvas-dock');
   if(mainDock){mainDock.hidden=true;mainDock.style.setProperty('display','none','important');}
   dockOpen=true;
-  if(opts.expandProse)dockProseOpen=true;
   el.hidden=false;
   document.body.classList.add('mb52141-ai-open');
   paintAssistDock();
@@ -1226,6 +1152,8 @@
   if(barRefs?.inp&&document.activeElement===barRefs.inp)barRefs.inp.blur();
   if(dockEl&&document.activeElement&&dockEl.contains(document.activeElement))document.activeElement.blur();
   if(dockEl)dockEl.hidden=true;
+  const modalEl=document.getElementById('rd-nai-modal');
+  if(modalEl)modalEl.style.removeProperty('--mb52144-stage-h');
   document.body.classList.remove('mb52141-ai-open','mb52141-ai-kbd');
   if(!opts.keepDockHidden){
    const mainDock=document.getElementById('mb332-canvas-dock');
