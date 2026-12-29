@@ -795,33 +795,46 @@
  }
 
  /* ================= OPTION B: INLINE SPLIT MINI-CHAT DOCK + ALWAYS-ON 1-LINE BAR ================= */
- let dockEl=null,dockOpen=false,dockProseOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
+ let dockEl=null,dockOpen=false,proseViewOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let dockRefs=null;
  let barEl=null,barRefs=null,barLastOpen=null;
 
- function mkToolbarSvg(kind,sz=17){
+ function mkToolbarSvg(kind,sz=18){
   const NS='http://www.w3.org/2000/svg';
   const s=document.createElementNS(NS,'svg');
   s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width',String(sz));s.setAttribute('height',String(sz));
-  s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');
+  s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');
   s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
   s.setAttribute('aria-hidden','true');
+  const add=(tag,attrs)=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));s.append(el);};
   if(kind==='grid'){
-   for(const [x,y] of [[4,4],[14,4],[4,14],[14,14]]){
-    const rc=document.createElementNS(NS,'rect');
-    rc.setAttribute('x',String(x));rc.setAttribute('y',String(y));
-    rc.setAttribute('width','6');rc.setAttribute('height','6');rc.setAttribute('rx','1.5');
-    s.append(rc);
-   }
+   for(const [x,y] of [[4,4],[14,4],[4,14],[14,14]])add('rect',{x,y,width:6,height:6,rx:1.5});
   }else if(kind==='undo'){
-   const p1=document.createElementNS(NS,'path');p1.setAttribute('d','M9 14 4 9l5-5');
-   const p2=document.createElementNS(NS,'path');p2.setAttribute('d','M4 9h10.5a5.5 5.5 0 0 1 0 11H11');
-   s.append(p1,p2);
+   add('path',{d:'M9 14 4 9l5-5'});
+   add('path',{d:'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'});
+  }else if(kind==='prose'){
+   add('path',{d:'M4 7V5h16v2'});
+   add('path',{d:'M12 5v14'});
+   add('path',{d:'M9 19h6'});
+  }else if(kind==='doc'){
+   add('path',{d:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'});
+   add('path',{d:'M14 2v6h6'});
+   add('path',{d:'M8 13h8'});
+   add('path',{d:'M8 17h5'});
+  }else if(kind==='auto'){
+   add('path',{d:'M13 2 3 14h8l-1 8 10-12h-8l1-8z'});
+  }else if(kind==='lock'){
+   add('rect',{x:5,y:11,width:14,height:10,rx:2});
+   add('path',{d:'M8 11V7a4 4 0 0 1 8 0v4'});
+  }else if(kind==='unlock'){
+   add('rect',{x:5,y:11,width:14,height:10,rx:2});
+   add('path',{d:'M8 11V7a4 4 0 0 1 7.6-1.7'});
   }else if(kind==='trash'){
-   const p1=document.createElementNS(NS,'path');p1.setAttribute('d','M3 6h18');
-   const p2=document.createElementNS(NS,'path');p2.setAttribute('d','M8 6V4h8v2');
-   const p3=document.createElementNS(NS,'path');p3.setAttribute('d','M6 6l1 14h10l1-14');
-   s.append(p1,p2,p3);
+   add('path',{d:'M3 6h18'});
+   add('path',{d:'M8 6V4h8v2'});
+   add('path',{d:'M6 6l1 14h10l1-14'});
+   add('path',{d:'M10 11v6'});
+   add('path',{d:'M14 11v6'});
   }
   return s;
  }
@@ -866,7 +879,6 @@
   barEl.setAttribute('aria-label','AI 1줄 채팅 입력');
 
   const form=mkEl('form','mb52144-bar-form');
-  form.setAttribute('action','javascript:void(0)');
 
   const inp=mkEl('input','mb52143-bar-inp');
   inp.type='text';
@@ -922,6 +934,21 @@
   document.getElementById('rd-nai-go')?.click();
  }
 
+ let lastSeedLocked=null;
+ function syncAiToolbarSeed(){
+  if(!dockRefs?.seedBtn)return;
+  const locked=Boolean(window.rdNai?.getRefineSeedLock?.()||document.getElementById('rd-nai-seedlock')?.getAttribute('aria-pressed')==='true');
+  const seedVal=String(window.rdNai?.getLockedSeed?.()||document.getElementById('rd-nai-seed')?.value||'').trim();
+  if(lastSeedLocked!==locked){
+   lastSeedLocked=locked;
+   dockRefs.seedBtn.replaceChildren(mkToolbarSvg(locked?'lock':'unlock',18));
+  }
+  dockRefs.seedBtn.classList.toggle('is-locked',locked);
+  dockRefs.seedBtn.setAttribute('aria-pressed',String(locked));
+  dockRefs.seedBtn.setAttribute('aria-label',locked?('시드 고정 해제'+(seedVal?' ('+seedVal+')':'')):'현재 시드 고정');
+  dockRefs.seedBtn.title=locked&&seedVal?('고정 시드: '+seedVal):'시드 고정 토글';
+ }
+
  function ensureAssistDock(){
   const wrap=document.getElementById('mb332-dock-wrap');
   if(!wrap)return null;
@@ -935,7 +962,7 @@
   dockEl.setAttribute('aria-label','AI 채팅');
   dockEl.hidden=true;
 
-  /* Mode-B slim 1-row toolbar directly below image stage: Undo | Prompt | Prose | AutoGen | Clear */
+  /* Mode-B 6-icon square toolbar aligned with 12-tab #mb315-hist-bar: [Undo][Prose][Doc][AutoGen] ... [Seed][Clear] */
   const toolbar=mkEl('div','mb52144-ai-toolbar');
   toolbar.id='mb52144-ai-toolbar';
   toolbar.setAttribute('role','toolbar');
@@ -950,30 +977,53 @@
     paintAssistDock();
    }
   });
-  undoBtn.append(mkToolbarSvg('undo',17));
+  undoBtn.append(mkToolbarSvg('undo',18));
   undoBtn.setAttribute('aria-label','되돌리기');
   undoBtn.title='되돌리기';
 
-  const promptBtn=mkBtn('프롬프트','mb52144-tb-btn',()=>{
-   window.rdShowStudioPrompt?.();
-  });
-  promptBtn.setAttribute('aria-label','완성 프롬프트 보기');
-
-  const proseBtn=mkBtn('자연어','mb52144-tb-btn',()=>{
+  const proseBtn=mkBtn('','mb52144-tb-btn is-ico',()=>{
+   const snap=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot([STORE_KEY],true):null;
    store.enabled=!store.enabled;
    saveStore();
+   if(snap&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(snap);
    window.generate?.();
    paintAssistDock();
    const hasTxt=Boolean(String(store.customText||'').trim());
-   window.rdToast?.(store.enabled?(hasTxt?'V5 자연어 반영을 켰어요':'V5 자연어 반영 ON (AI 응답의 자연어가 반영돼요)'):'V5 자연어 반영을 껐어요','ok');
+   window.rdToast?.(store.enabled?(hasTxt?'자연어 반영 ON':'자연어 반영 ON (AI 응답의 자연어가 반영돼요)'):'자연어 반영 OFF','ok');
   });
+  proseBtn.append(mkToolbarSvg('prose',18));
+  proseBtn.setAttribute('aria-label','자연어 반영 ON/OFF');
+  proseBtn.title='자연어 반영 ON/OFF';
 
-  const autoBtn=mkBtn('자동생성','mb52144-tb-btn',()=>{
+  const docBtn=mkBtn('','mb52144-tb-btn is-ico',()=>{
+   proseViewOpen=!proseViewOpen;
+   paintAssistDock();
+  });
+  docBtn.append(mkToolbarSvg('doc',18));
+  docBtn.setAttribute('aria-label','자연어 원문·번역 보기');
+  docBtn.title='자연어 원문·번역 보기';
+
+  const autoBtn=mkBtn('','mb52144-tb-btn is-ico',()=>{
    store.autoGen=!store.autoGen;
    saveStore();
    paintAssistDock();
-   window.rdToast?.(store.autoGen?'AI 반영 직후 바로 이미지를 재생성해요':'AI 반영 후 생성 버튼으로 직접 실행해요','ok');
+   window.rdToast?.(store.autoGen?'자동생성 ON · AI 반영 직후 바로 생성해요':'자동생성 OFF','ok');
   });
+  autoBtn.append(mkToolbarSvg('auto',18));
+  autoBtn.setAttribute('aria-label','자동생성 ON/OFF');
+  autoBtn.title='자동생성 ON/OFF';
+
+  const seedBtn=mkBtn('','mb52144-tb-btn is-ico mb52145-tb-seed',()=>{
+   const api=window.rdNai;
+   if(!api?.setUnifiedSeedLock)return;
+   const locked=Boolean(api.getRefineSeedLock?.());
+   const res=api.setUnifiedSeedLock(!locked);
+   if(res?.error){window.rdToast?.(res.error,'warn');}
+   else{window.rdToast?.(res?.locked?('시드 '+res.seed+' 고정됨'):'시드 고정 해제됨','ok');}
+   window.rdFlowSyncStudioBadges?.();
+   syncAiToolbarSeed();
+  });
+  lastSeedLocked=null;
 
   const clearBtn=mkBtn('','mb52144-tb-btn is-ico is-danger',()=>{
    dockAbort?.abort();
@@ -983,13 +1033,77 @@
    paintAssistDock();
    window.rdToast?.('채팅 기록을 비웠어요','ok');
   });
-  clearBtn.append(mkToolbarSvg('trash',16));
+  clearBtn.append(mkToolbarSvg('trash',18));
   clearBtn.setAttribute('aria-label','채팅 비우기');
   clearBtn.title='채팅 비우기';
 
-  toolbar.append(undoBtn,promptBtn,proseBtn,autoBtn,clearBtn);
+  toolbar.append(undoBtn,proseBtn,docBtn,autoBtn,seedBtn,clearBtn);
 
-  /* Pure minimal chat log */
+  /* Bordered chat container below the flush toolbar */
+  const chatBox=mkEl('div','mb52145-chat-box');
+
+  /* Collapsible V5 natural-language original + Korean translation panel (toggled by Doc icon) */
+  const prosePanel=mkEl('div','mb52145-prose-panel');
+  prosePanel.hidden=true;
+  const proseTop=mkEl('div','mb52145-prose-top');
+  const proseTitle=mkEl('span','mb52145-prose-ttl','자연어 원문 · 번역');
+  const proseTok=mkEl('span','mb52141-tok-badge','~0 tok');
+  const proseCopyBtn=mkBtn('복사','mb52145-mini-btn',async()=>{
+   const t=String(store.customText||'').trim();
+   if(!t){window.rdToast?.('복사할 자연어 원문이 없어요','warn');return;}
+   let copied=false;
+   try{
+    if(typeof window.AndroidBridge?.copyText==='function'){
+     window.AndroidBridge.copyText(t);
+     copied=true;
+    }else if(navigator.clipboard?.writeText){
+     await navigator.clipboard.writeText(t);
+     copied=true;
+    }
+   }catch(_){}
+   if(!copied){
+    try{
+     const ta=document.createElement('textarea');
+     ta.value=t;ta.setAttribute('readonly','');
+     ta.style.cssText='position:fixed;left:-9999px;opacity:0';
+     document.body.append(ta);ta.select();
+     copied=Boolean(document.execCommand?.('copy'));
+     ta.remove();
+    }catch(_){}
+   }
+   window.rdToast?.(copied?'자연어 원문을 복사했어요':'복사에 실패했어요. 원문을 직접 선택해 복사해 주세요',copied?'ok':'warn');
+  });
+  const proseClearBtn=mkBtn('지우기','mb52145-mini-btn',()=>{
+   if(!String(store.customText||'').trim()&&!String(store.koBackText||'').trim()){
+    window.rdToast?.('지울 자연어 원문이 없어요','warn');
+    return;
+   }
+   const snap=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot([STORE_KEY],true):null;
+   store.customText='';store.koBackText='';store.sourceKind='';
+   saveStore();
+   if(snap&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(snap);
+   window.generate?.();paintAssistDock();
+   window.rdToast?.('자연어 원문을 비웠어요','ok');
+  });
+  proseTop.append(proseTitle,proseTok,proseCopyBtn,proseClearBtn);
+
+  const proseTa=mkEl('textarea','mb52141-prose-ta');
+  proseTa.rows=2;
+  proseTa.placeholder='V5 영문 자연어 원문이 여기에 표시돼요 (직접 수정 가능)';
+  proseTa.setAttribute('aria-label','V5 영문 자연어 원문');
+  proseTa.addEventListener('input',()=>{
+   store.customText=proseTa.value;
+   store.sourceKind=proseTa.value.trim()?'manual':'';
+   if(store.customText.trim()&&!store.enabled)store.enabled=true;
+   saveStore();
+   proseTok.textContent='~'+estTokens(proseTa.value)+' tok';
+   window.generate?.();
+   syncBadge();
+  });
+  const proseKoLine=mkEl('p','mb52141-prose-ko','');
+  prosePanel.append(proseTop,proseTa,proseKoLine);
+
+  /* Pure minimal chat log + slim diff chips */
   const stream=mkEl('div','mb52141-chat-stream');
   stream.setAttribute('aria-live','polite');
 
@@ -1004,10 +1118,12 @@
   keyBtn.hidden=true;
   statusRow.append(statusEl,cancelBtn,keyBtn);
 
-  dockEl.append(toolbar,stream,statusRow);
+  chatBox.append(prosePanel,stream,statusRow);
+  dockEl.append(toolbar,chatBox);
   wrap.append(dockEl);
 
-  dockRefs={toolbar,undoBtn,promptBtn,proseBtn,autoBtn,clearBtn,stream,statusRow,statusEl,cancelBtn,keyBtn};
+  dockRefs={toolbar,undoBtn,proseBtn,docBtn,autoBtn,seedBtn,clearBtn,chatBox,prosePanel,proseTok,proseTa,proseKoLine,stream,statusRow,statusEl,cancelBtn,keyBtn};
+  syncAiToolbarSeed();
   return dockEl;
  }
 
@@ -1046,7 +1162,7 @@
     store.koBackText=resObj.ko||'';
     store.sourceKind='ai';
     store.enabled=true;
-    const entry={u:'[태그 → V5 자연어 종합]',s:'자연어 문장 반영 완료',mode:'edit',diff:[],chips:[],en:resObj.en,ko:resObj.ko||''};
+    const entry={u:'[태그 → V5 자연어 종합]',s:'자연어 문장 반영 완료',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],chips:[],en:resObj.en,ko:resObj.ko||''};
     store.chatLog=[...(store.chatLog||[]),entry].slice(-8);
     store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.s}].slice(-8);
     saveStore();
@@ -1089,10 +1205,24 @@
   r.proseBtn.classList.toggle('is-on',Boolean(store.enabled));
   r.proseBtn.setAttribute('aria-pressed',String(Boolean(store.enabled)));
 
+  r.docBtn.classList.toggle('is-on',Boolean(proseViewOpen));
+  r.docBtn.setAttribute('aria-pressed',String(Boolean(proseViewOpen)));
+
   r.autoBtn.classList.toggle('is-on',Boolean(store.autoGen));
   r.autoBtn.setAttribute('aria-pressed',String(Boolean(store.autoGen)));
 
-  /* Pure minimal chat stream */
+  syncAiToolbarSeed();
+
+  r.prosePanel.hidden=!proseViewOpen;
+  if(proseViewOpen){
+   if(document.activeElement!==r.proseTa)r.proseTa.value=store.customText||'';
+   r.proseTok.textContent='~'+estTokens(store.customText||'')+' tok';
+   const kb=String(store.koBackText||'').trim();
+   r.proseKoLine.textContent=kb?'번역: '+kb:'번역: 아직 생성된 자연어 번역이 없어요';
+   r.proseKoLine.classList.toggle('is-empty',!kb);
+  }
+
+  /* Pure minimal chat stream with inline change diff chips */
   r.stream.replaceChildren();
   const logs=Array.isArray(store.chatLog)?store.chatLog:[];
   if(!logs.length){
@@ -1102,10 +1232,19 @@
    const visible=logs.slice(-8);
    for(const turn of visible){
     const item=mkEl('div','mb52141-turn');
-    item.append(
-     mkEl('div','mb52141-bub is-user',turn.u),
-     mkEl('div','mb52141-bub is-ai',turn.s)
-    );
+    const uBub=mkEl('div','mb52141-bub is-user',turn.u);
+    const aBub=mkEl('div','mb52141-bub is-ai');
+    aBub.append(mkEl('div','mb52145-ai-msg',turn.s));
+    if(Array.isArray(turn.diff)&&turn.diff.length){
+     const dList=mkEl('div','mb52145-diff-list');
+     for(const d of turn.diff){
+      if(!d||!d.text)continue;
+      const k=String(d.kind||'add').replace(/[^a-z]/g,'')||'add';
+      dList.append(mkEl('span','mb52141-diff-chip is-'+k,d.text));
+     }
+     if(dList.childElementCount)aBub.append(dList);
+    }
+    item.append(uBub,aBub);
     r.stream.append(item);
    }
    requestAnimationFrame(()=>{if(r.stream.isConnected)r.stream.scrollTop=r.stream.scrollHeight;});
@@ -1135,6 +1274,7 @@
   const mainDock=document.getElementById('mb332-canvas-dock');
   if(mainDock){mainDock.hidden=true;mainDock.style.setProperty('display','none','important');}
   dockOpen=true;
+  if(opts.expandProse)proseViewOpen=true;
   el.hidden=false;
   document.body.classList.add('mb52141-ai-open');
   paintAssistDock();
@@ -1149,6 +1289,7 @@
   if(!dockOpen&&(!dockEl||dockEl.hidden))return false;
   dockAbort?.abort();
   dockOpen=false;
+  proseViewOpen=false;
   if(barRefs?.inp&&document.activeElement===barRefs.inp)barRefs.inp.blur();
   if(dockEl&&document.activeElement&&dockEl.contains(document.activeElement))document.activeElement.blur();
   if(dockEl)dockEl.hidden=true;
@@ -1242,6 +1383,7 @@
   root.rdOpenV5ProseModal=openModal;
   root.rdOpenAiDirectorModal=openDirectorModal;
   root.rdEnsureAiChatBar=ensureAiChatBar;
+  root.rdSyncAiToolbar=syncAiToolbarSeed;
   root.rdOpenAiAssistDock=openAssistDock;
   root.rdCloseAiAssistDock=closeAssistDock;
   root.rdToggleAiAssistDock=toggleAssistDock;

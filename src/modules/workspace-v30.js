@@ -1942,8 +1942,14 @@ function mb313Menu(trigger, initialTab='basic'){
  const advSet=document.querySelector('#rd-v30-settings details.r25-settings-adv');
  if(advSet){
   const dupLabels=new Set(['설정 백업 저장','백업 파일 불러오기','앱 HTML 저장','임시 저장 비우기']);
+  const legacySections=new Set(['데이터 패치 JSON','프롬프트 보정 (JSON)']);
   for(const grp of advSet.querySelectorAll('.r25-settings-group')){
-   if((grp.querySelector(':scope > h3')?.textContent||'')==='백업 · 데이터'){
+   const title=(grp.querySelector(':scope > h3')?.textContent||'').trim();
+   if(legacySections.has(title)){
+    grp.hidden=true;
+    continue;
+   }
+   if(title==='백업 · 데이터'){
     for(const btnEl of grp.querySelectorAll('button')){
      if(dupLabels.has((btnEl.textContent||'').trim()))btnEl.hidden=true;
     }
@@ -1952,6 +1958,8 @@ function mb313Menu(trigger, initialTab='basic'){
     }
    }
   }
+  const advSumEl=advSet.querySelector(':scope > summary');
+  if(advSumEl)advSumEl.textContent='고급 · 보관 및 백업';
   const advCard=node('section',null,'mb334-set-card mb335-adv-card');
   ui.take(advSet);
   advCard.append(advSet);
@@ -7274,6 +7282,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       mainSeedChip.setAttribute('aria-label',lockedNow?('시드 고정 해제 ('+lockedSeedVal+')'):'현재 시드 고정');
      }
      window.rdSyncCanvasDock?.();
+     window.rdSyncAiToolbar?.();
     };
    }
    paintStudioPromptPreview();
