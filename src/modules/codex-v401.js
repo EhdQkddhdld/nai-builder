@@ -6699,8 +6699,8 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       if(!active.signal.aborted&&panel.isConnected)window.rdToast?.(e.message,'warn');
      }finally{if(request===active){request=null;aiModeRunning='';syncGoBtn();}}
     };
-    const showAi=Boolean(config&&next&&(next.length>=2||noResults));
-    const showGap=Boolean(config&&activeArr.length>0);
+    /* v5.21.41: AI Assist v2 */ const showAi=Boolean(config&&next&&noResults&&next.length>=2);
+    const showGap=false;
     lastRunSearch=showAi?()=>runAiSearch('search'):null;
     activeGoBtn=null;activeGapBtn=null;
     const tPre=tabLabel?('✦ '+tabLabel+' '):'✦ ';
@@ -8863,7 +8863,7 @@ const customGroups=readTabCustomGroups(tabId);
      else{paintAll(true);onChange();host.scrollTop=0;}
     },tag=>toggleCastSlotTag(slotIdx,tag,1,true),()=>slotIdx);
    const directAddBtn=cart.add;
-   const pro=makeProPanel(cart,qInp,()=>onChange(),()=>({slotLabel:getCastSlotLabel(slot,slotIdx),destLabel:getCastSlotLabel(slot,slotIdx)}));
+   const pro=makeProPanel(cart,qInp,()=>onChange(),()=>({slotLabel:getCastSlotLabel(slot,slotIdx),destLabel:getCastSlotLabel(slot,slotIdx)}),'char');
 
    const quickSec=node('div',null,'mb510-quick-sec');
    const quickGrid=node('div',null,'mb510-quick-grid mb510-codex-grid');
@@ -10269,24 +10269,36 @@ const customGroups=readTabCustomGroups(tabId);
   isStyleModified,
   isPoseModified,
   isShotModified,
+  isCodexLoaded:()=>Boolean(state.loaded&&smartByTag.size>0),
   getStudioDirectorState:()=>{
    const mainTags=[];
    for(const tid of TAB_TAG_IDS){
     if(tid==='uc'||tid==='all')continue;
     for(const it of state.tabTags?.[tid]||[]){
      if(!it||it.disabled||!it.tag)continue;
-     mainTags.push({tab:tid,tabLabel:TAB_SEARCH_META[tid]?.label||tid,tag:it.tag,ko:getKoForTag(it.tag)||''});
+     mainTags.push({tab:tid,tabLabel:TAB_SEARCH_META[tid]?.label||tid,tag:it.tag,weight:Number.isFinite(Number(it.weight))?Number(it.weight):1,ko:getKoForTag(it.tag)||''});
     }
    }
    const ucCommon=(state.tabTags?.uc||[]).filter(it=>it&&!it.disabled&&it.tag).map(it=>it.tag);
+   const charCatalog=typeof getEffectiveCharacters==='function'?getEffectiveCharacters():{};
    const chars=castSlots.map((sl,idx)=>{
     const disp=getCastSlotDisplay(sl,idx);
     const baseTags=(sl.tags||[]).filter(x=>x&&!x.disabled&&x.tag).map(x=>x.tag);
+    let charIdentity='';
+    try{
+     if(sl.charId&&charCatalog[sl.charId]){
+      const ch=charCatalog[sl.charId];
+      const skKey=(idx===0&&typeof getActiveSingle==='function')?(getActiveSingle('group-skin')||'default'):'default';
+      const skObj=ch.skins?.[skKey]||ch.skins?.default||null;
+      charIdentity=[ch.baseTags||'',skObj?.tags||''].filter(Boolean).join(', ').slice(0,220);
+     }
+    }catch(_){}
     const targetTags=[];
     for(const tid of personTabs){
      for(const x of sl.targets?.[tid]||[]){
       if(!x||x.disabled||!x.tag)continue;
-      targetTags.push({tab:tid,tag:x.tag,role:x.role||''});
+      const rawR=x.rolePrefix||x.role||(String(x.tag||'').match(/^(?:source|target|mutual)#/i)?.[0]||'');
+      targetTags.push({tab:tid,tag:String(x.tag||'').replace(/^(?:source|target|mutual)#/i,'').trim(),role:String(rawR).replace(/#$/,'').toLowerCase(),weight:Number.isFinite(Number(x.weight))?Number(x.weight):1});
      }
     }
     const ucTags=(sl.ucTags||[]).filter(x=>x&&!x.disabled&&x.tag).map(x=>x.tag);
@@ -10294,6 +10306,7 @@ const customGroups=readTabCustomGroups(tabId);
      slot:idx+1,
      role:sl.role==='partner'?(sl.partnerKind||'male'):'female',
      label:disp?.full||disp?.short||('캐릭'+(idx+1)),
+     charIdentity,
      baseTags:baseTags.slice(0,18),
      targetTags:targetTags.slice(0,24),
      ucTags:ucTags.slice(0,16)
@@ -10305,14 +10318,15 @@ const customGroups=readTabCustomGroups(tabId);
     const actStyle=document.querySelector('#group-style .chip.active');
     if(actStyle){
      styleName=String(actStyle.textContent||'').trim();
-     const sid=actStyle.dataset?.val||'';
-     if(typeof getArtStyles==='function'){
-      const so=getArtStyles().find(s=>s.id===sid);
+     const sid=actStyle.dataset?.val||actStyle.dataset?.artId||'';
+     const readFn=typeof readArtStyles==='function'?readArtStyles:(typeof getArtStyles==='function'?getArtStyles:null);
+     if(readFn){
+      const so=readFn().find(s=>s.id===sid);
       if(so){styleName=so.name||styleName;dotMode=Boolean(so.dotMode);}
      }
     }
    }catch(_){}
-   return {mainTags,ucCommon,chars,coords,style:{name:styleName,dotMode}};
+   return {mainTags,ucCommon,chars,coords,hasImage:Boolean(document.getElementById('rd-nai-img')),style:{name:styleName,dotMode}};
   },
   resolveDirectorTag:(rawTag,fallbackTab='action')=>{
    const clean=String(rawTag||'').replace(/^(?:source|target|mutual)#/i,'').trim();
@@ -10339,7 +10353,7 @@ const customGroups=readTabCustomGroups(tabId);
    const prevCoords=window.rdNai?.getCoordCells?.()||[];
    const snap=typeof captureUndoSnapshot==='function'?captureUndoSnapshot([TAB_TAGS_KEY,CAST_SLOTS_KEY,'rd_v5_prose_studio_v1'],true):null;
    if(snap&&Array.isArray(patch.coords)&&patch.coords.length)snap._mbPrevCoords=prevCoords;
-   let addedMain=0,removedMain=0,addedUc=0,removedUc=0,charChanges=0,coordsSet=0;
+   let addedMain=0,removedMain=0,addedUc=0,removedUc=0,charChanges=0,coordsSet=0,weightsAdjusted=0,weightTouchedSlot=false;
    const rmMain=Array.isArray(patch.removeMainTags)?patch.removeMainTags:[];
    for(const raw of rmMain){
     const nk=normKey(String(raw||'').replace(/^(?:source|target|mutual)#/i,''));
@@ -10437,15 +10451,50 @@ const customGroups=readTabCustomGroups(tabId);
    if(Array.isArray(patch.coords)&&patch.coords.length){
     coordsSet=window.rdNai?.setCoordCells?.(patch.coords)||0;
    }
-   const totalChanges=addedMain+removedMain+addedUc+removedUc+charChanges+coordsSet;
+   for(const wItem of (Array.isArray(patch.adjustWeights)?patch.adjustWeights:[])){
+    const nk=normKey(String(wItem?.tag||'').replace(/^(?:source|target|mutual)#/i,''));
+    if(!nk)continue;
+    const applyW=(arr,isSlot)=>{
+     if(!Array.isArray(arr))return false;
+     const hit=arr.find(x=>x&&normKey(String(x.tag||'').replace(/^(?:source|target|mutual)#/i,''))===nk);
+     if(!hit)return false;
+     const curW=Number.isFinite(Number(hit.weight))?Number(hit.weight):1;
+     const nextW=(wItem.weight!==null&&wItem.weight!==undefined&&Number.isFinite(Number(wItem.weight)))?setLiveWeight(Number(wItem.weight)):setLiveWeight(curW+Number(wItem.delta||0));
+     if(Math.abs(nextW-curW)<0.005)return false;
+     hit.weight=nextW;
+     weightsAdjusted++;
+     if(isSlot)weightTouchedSlot=true;
+     return true;
+    };
+    let done=false;
+    const sIdx=(parseInt(wItem?.slot,10)||0)-1;
+    if(sIdx>=0&&sIdx<castSlots.length){
+     const sl=castSlots[sIdx];
+     for(const tid of personTabs){if(applyW(sl.targets?.[tid],true)){done=true;break;}}
+     if(!done)done=applyW(sl.tags,true);
+    }else{
+     for(const tid of TAB_TAG_IDS){if(tid==='uc'||tid==='all')continue;if(applyW(state.tabTags?.[tid],false)){done=true;break;}}
+     if(!done){
+      for(const sl of castSlots){
+       for(const tid of personTabs){if(applyW(sl.targets?.[tid],true)){done=true;break;}}
+       if(done)break;
+      }
+     }
+    }
+   }
+   const totalChanges=addedMain+removedMain+addedUc+removedUc+charChanges+coordsSet+weightsAdjusted;
    if(totalChanges>0||patch.forceUndo){
     if(snap&&typeof pushUndoSnapshot==='function')pushUndoSnapshot(snap);
-    if(addedMain||removedMain||addedUc||removedUc)saveTabTags();
-    if(charChanges)saveCastSlots();
+    if(addedMain||removedMain||addedUc||removedUc||weightsAdjusted)saveTabTags();
+    if(charChanges||weightTouchedSlot)saveCastSlots();
     window.rdMb401Codex?.syncActiveTray?.();
+    window.rdSyncCoordBadges?.();
+    window.rdRefreshCanvasQuickSheet?.();
+    window.rdSyncCanvasDock?.();
+    window.rdFlowSyncStudioBadges?.();
     if(!patch.deferGenerate)window.generate?.();
    }
-   return {addedMain,removedMain,addedUc,removedUc,charChanges,coordsSet,totalChanges};
+   return {addedMain,removedMain,addedUc,removedUc,charChanges,coordsSet,weightsAdjusted,totalChanges};
   }
  };
  const restoreCast=()=>{
