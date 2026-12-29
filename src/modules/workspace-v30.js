@@ -5757,11 +5757,14 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       if(animate)setTimeout(()=>{if(!swOk&&!swAnim){mb332Sheet.style.transition='';mb332Sheet.style.willChange='';}},240);
       else mb332Sheet.style.willChange='';
      };
+     const getSheetTools=()=>(mb332ReturnToAi&&(mb332ActiveTool==='style'||mb332ActiveTool==='char'))?mb332Tools.filter(x=>x.id==='style'||x.id==='char'):mb332Tools;
      const animateCommit=(nextIdx,dirLeft)=>{
+      const tools=getSheetTools();
+      if(!tools[nextIdx])return;
       swAnim=true;hidePeek();
       try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}
       mb332Sheet.style.transition='';mb332Sheet.style.transform='';mb332Sheet.style.opacity='';mb332Sheet.style.willChange='';
-      mb332ActiveTool=mb332Tools[nextIdx].id;
+      mb332ActiveTool=tools[nextIdx].id;
       mb332RenderQuickSheet({keepScroll:false,slideDir:dirLeft?'left':'right'});
       mb332SyncDockLabels();
       setTimeout(()=>{swAnim=false;},210);
@@ -5800,10 +5803,11 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       if(Math.abs(dy)>55&&Math.abs(dx)<Math.abs(dy)*1.4){
        swOk=false;swLock='y';swDx=0;swArmed=false;hidePeek();resetSheetTransform(true);return;
       }
-      const curIdx=mb332Tools.findIndex(x=>x.id===mb332ActiveTool);
+      const tools=getSheetTools();
+      const curIdx=tools.findIndex(x=>x.id===mb332ActiveTool);
       if(curIdx<0)return;
       const targetIdx=dx<0?curIdx+1:curIdx-1;
-      const hasTarget=targetIdx>=0&&targetIdx<mb332Tools.length;
+      const hasTarget=targetIdx>=0&&targetIdx<tools.length;
       const effDx=hasTarget?Math.max(-160,Math.min(160,dx)):Math.max(-44,Math.min(44,dx*0.22));
       swDx=dx;
       const sc=(1-Math.min(Math.abs(effDx)/2800,0.022)).toFixed(4);mb332Sheet.style.transform='translate3d('+effDx.toFixed(1)+'px,0,0) scale('+sc+')';
@@ -5811,7 +5815,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       const thr=swipeThreshold();
       const peek=ensurePeek();
       if(hasTarget&&Math.abs(dx)>=28){
-       const tgt=mb332Tools[targetIdx];
+       const tgt=tools[targetIdx];
        const nowArmed=Math.abs(dx)>=thr;
        peek.textContent=dx<0?(tgt.label+' →'):('← '+tgt.label);
        peek.className='mb571-swipe-peek '+(dx<0?'right':'left')+(nowArmed?' armed':'');
@@ -5834,9 +5838,10 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       }
       swOk=false;swLock='';
       const t=e.changedTouches[0],dx=t.clientX-swX,dy=t.clientY-swY,dt=Math.max(1,Date.now()-swT);
-      const curIdx=mb332Tools.findIndex(x=>x.id===mb332ActiveTool);
+      const tools=getSheetTools();
+      const curIdx=tools.findIndex(x=>x.id===mb332ActiveTool);
       const nextIdx=dx<0?curIdx+1:curIdx-1;
-      const canSwitch=curIdx>=0&&nextIdx>=0&&nextIdx<mb332Tools.length;
+      const canSwitch=curIdx>=0&&nextIdx>=0&&nextIdx<tools.length;
       const thr=swipeThreshold();
       const vx=Math.abs(dx)/dt;
       const shouldCommit=canSwitch&&Math.abs(dy)<=55&&Math.abs(dx)>Math.abs(dy)*1.4&&(Math.abs(dx)>=thr||(Math.abs(dx)>=40&&vx>=0.45));
@@ -5847,7 +5852,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
     }
     mb332Sheet.hidden=true;
     mb332Sheet.setAttribute('aria-label','빠른 선택 시트');
-    let mb332ActiveTool='',mb563ManagingChars=false;
+    let mb332ActiveTool='',mb563ManagingChars=false,mb332ReturnToAi=false;
      let mb332CharGame='all',mb332CharQuery='',charAlphabetical=false,charWatcher=null;
     const MB332_RECENT_CHARS_KEY='mb332_recent_chars_v1';
     const MB332_CHO=['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
@@ -6103,7 +6108,6 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      syncRefineMeta();
      mb332SyncDockLabels();
     }
-    let mb332ReturnToAi=false;
     function mb332RenderQuickSheet(opts={}){if(!opts?.keepCart){document.querySelectorAll('.mb5207-cart-ov:not([hidden])').forEach(ov=>{ov.hidden=true;ov.classList.remove('is-open','is-closing');});document.body.classList.remove('mb5207-cart-open');}
      charWatcher?.disconnect();charWatcher=null;
      const prevBody=mb332Sheet.querySelector('.mb332-qbody');
@@ -6118,6 +6122,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      if(!mb332ActiveTool||mb332ActiveTool==='refine'){
       const retAi=mb332ReturnToAi&&!mb332ActiveTool&&!opts.skipAiReturn;
       if(!mb332ActiveTool)mb332ReturnToAi=false;
+      mb332Sheet.classList.remove('mb52151-ai-quick-mode');
       mb332Sheet.hidden=true;mb332Sheet.replaceChildren();
       if(retAi){
        mb332SyncDockLabels();
@@ -6139,13 +6144,16 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      if(document.activeElement?.closest?.('#mb52143-ai-bar'))document.activeElement.blur();
      mb332Dock.hidden=true;
      mb332Dock.style.setProperty('display','none','important');
+     const aiQuickOnly=Boolean(mb332ReturnToAi&&(mb332ActiveTool==='style'||mb332ActiveTool==='char'));
+     mb332Sheet.classList.toggle('mb52151-ai-quick-mode',aiQuickOnly);
      mb332Sheet.hidden=false;
      mb332Sheet.replaceChildren();
      window.__rdSyncKeyboard?.();
-     const meta=mb332Tools.find(x=>x.id===mb332ActiveTool);
-     const curIdx=mb332Tools.indexOf(meta);
-     const prev=curIdx>0?mb332Tools[curIdx-1]:null;
-     const next=mb332Tools[curIdx+1];
+     const sheetTools=aiQuickOnly?mb332Tools.filter(x=>x.id==='style'||x.id==='char'):mb332Tools;
+     const meta=sheetTools.find(x=>x.id===mb332ActiveTool)||mb332Tools.find(x=>x.id===mb332ActiveTool);
+     const curIdx=sheetTools.indexOf(meta);
+     const prev=curIdx>0?sheetTools[curIdx-1]:null;
+     const next=sheetTools[curIdx+1];
      const switchToTool=(toolId,dir)=>{
       if(!toolId){
        const lastId=mb332ActiveTool;
@@ -6161,13 +6169,13 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      const head=node('div',null,'mb332-qhead');
      const backBtn=button('←',()=>switchToTool('',null));
      backBtn.className='mb520-back-btn mb332-qback';
-     backBtn.setAttribute('aria-label','전체 도구로 돌아가기');
+     backBtn.setAttribute('aria-label',aiQuickOnly?'AI 채팅으로 돌아가기':'전체 도구로 돌아가기');
      const title=null;
      const tabStrip=node('div',null,'mb572-tab-strip');
      tabStrip.setAttribute('role','tablist');
-     tabStrip.setAttribute('aria-label','빠른 탭 이동');
+     tabStrip.setAttribute('aria-label',aiQuickOnly?'화풍·캐릭터 전환':'빠른 탭 이동');
      const curFilled=mb332StateSummary().filled;
-     mb332Tools.forEach((t,idx)=>{
+     sheetTools.forEach((t,idx)=>{
       const isAct=t.id===mb332ActiveTool;
       const hasSel=Boolean(curFilled[t.id]);
       const pill=button(t.label,()=>{

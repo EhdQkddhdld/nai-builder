@@ -992,6 +992,15 @@
   }else if(kind==='unlock'){
    add('rect',{x:5,y:11,width:14,height:10,rx:2});
    add('path',{d:'M8 11V7a4 4 0 0 1 7.6-1.7'});
+  }else if(kind==='style'){
+   add('path',{d:'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'});
+   add('circle',{cx:13.5,cy:6.5,r:1,fill:'currentColor',stroke:'none'});
+   add('circle',{cx:17.5,cy:10.5,r:1,fill:'currentColor',stroke:'none'});
+   add('circle',{cx:8.5,cy:7.5,r:1,fill:'currentColor',stroke:'none'});
+   add('circle',{cx:6.5,cy:12.5,r:1,fill:'currentColor',stroke:'none'});
+  }else if(kind==='char'){
+   add('circle',{cx:12,cy:8,r:4});
+   add('path',{d:'M5 20v-1a7 7 0 0 1 14 0v1'});
   }else if(kind==='trash'){
    add('path',{d:'M3 6h18'});
    add('path',{d:'M8 6V4h8v2'});
@@ -1172,11 +1181,13 @@
    const chLbl=String(sum?.labels?.char||'').trim();
    const stFilled=Boolean(sum?.filled?.style&&stLbl);
    const chFilled=Boolean(sum?.filled?.char&&chLbl);
-   dockRefs.styleChip.textContent=stFilled?('화풍 · '+stLbl):'화풍';
+   if(dockRefs.styleValEl)dockRefs.styleValEl.textContent=stFilled?stLbl:'선택 안 함';
    dockRefs.styleChip.classList.toggle('is-filled',stFilled);
+   dockRefs.styleChip.setAttribute('aria-label',stFilled?('화풍: '+stLbl+' (변경)'):'화풍 선택');
    dockRefs.styleChip.title=stFilled?('화풍: '+stLbl):'화풍 선택';
-   dockRefs.charChip.textContent=chFilled?('캐릭 · '+chLbl):'캐릭';
+   if(dockRefs.charValEl)dockRefs.charValEl.textContent=chFilled?chLbl:'선택 안 함';
    dockRefs.charChip.classList.toggle('is-filled',chFilled);
+   dockRefs.charChip.setAttribute('aria-label',chFilled?('캐릭터: '+chLbl+' (변경)'):'캐릭터 선택');
    dockRefs.charChip.title=chFilled?('캐릭터: '+chLbl):'캐릭터 선택';
   }
   if(!dockRefs.seedBtn)return;
@@ -1295,31 +1306,43 @@
 
   toolbar.append(undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn);
 
-  /* Bordered chat container below the flush toolbar */
+  /* Dedicated 2-column Style / Character slim cards above the chat box (separated from 12-tab) */
+  const quickRow=mkEl('div','mb52151-quick-row');
+  quickRow.id='mb52151-ai-quick-row';
+  quickRow.setAttribute('role','group');
+  quickRow.setAttribute('aria-label','화풍 및 캐릭터 선택');
+
+  const mkQuickCard=(id,iconKind,lbl,toolId)=>{
+   const card=mkBtn('','mb52151-quick-card',()=>{
+    window.rdOpenStudioToolSheet?.(toolId);
+   });
+   card.id=id;
+   const ico=mkEl('span','mb52151-qc-ico');
+   ico.append(mkToolbarSvg(iconKind,17));
+   const txt=mkEl('span','mb52151-qc-txt');
+   const lblEl=mkEl('span','mb52151-qc-lbl',lbl);
+   const valEl=mkEl('span','mb52151-qc-val','선택 안 함');
+   txt.append(lblEl,valEl);
+   const chev=mkEl('span','mb52151-qc-chev','›');
+   chev.setAttribute('aria-hidden','true');
+   card.append(ico,txt,chev);
+   return {card,valEl};
+  };
+  const stCard=mkQuickCard('mb52150-ai-style-chip','style','화풍','style');
+  const chCard=mkQuickCard('mb52150-ai-char-chip','char','캐릭','char');
+  const styleChip=stCard.card,styleValEl=stCard.valEl;
+  const charChip=chCard.card,charValEl=chCard.valEl;
+  quickRow.append(styleChip,charChip);
+
+  /* Bordered chat container below the quick cards */
   const chatBox=mkEl('div','mb52145-chat-box');
 
-  /* Unified top header inside chat box: [Style][Char] 1-tap chips + right OpenRouter credit bar */
-  const chatHead=mkEl('div','mb52150-chat-head');
-  const headChips=mkEl('div','mb52150-head-chips');
-  const styleChip=mkBtn('화풍','mb52150-head-chip',()=>{
-   window.rdOpenStudioToolSheet?.('style');
-  });
-  styleChip.id='mb52150-ai-style-chip';
-  styleChip.setAttribute('aria-label','화풍 선택 열기');
-  const charChip=mkBtn('캐릭','mb52150-head-chip',()=>{
-   window.rdOpenStudioToolSheet?.('char');
-  });
-  charChip.id='mb52150-ai-char-chip';
-  charChip.setAttribute('aria-label','캐릭터 선택 열기');
-  headChips.append(styleChip,charChip);
-
+  /* Slim 1-line OpenRouter credit bar at top of chat box */
   const creditBar=mkEl('div','mb52149-credit-bar');
   creditBar.id='mb52149-credit-bar';
   creditBar.setAttribute('role','status');
   creditBar.setAttribute('aria-live','polite');
   creditBar.hidden=true;
-
-  chatHead.append(headChips,creditBar);
 
   /* Pure minimal chat log + slim diff chips & local inspect cards */
   const stream=mkEl('div','mb52141-chat-stream');
@@ -1336,11 +1359,11 @@
   keyBtn.hidden=true;
   statusRow.append(statusEl,cancelBtn,keyBtn);
 
-  chatBox.append(chatHead,stream,statusRow);
-  dockEl.append(toolbar,chatBox);
+  chatBox.append(creditBar,stream,statusRow);
+  dockEl.append(toolbar,quickRow,chatBox);
   wrap.append(dockEl);
 
-  dockRefs={toolbar,undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn,chatBox,chatHead,styleChip,charChip,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
+  dockRefs={toolbar,undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn,quickRow,styleChip,styleValEl,charChip,charValEl,chatBox,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
   syncAiToolbarSeed();
   return dockEl;
  }
