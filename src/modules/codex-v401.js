@@ -4847,14 +4847,16 @@
     const hint=g.querySelector('.mb513-dock-hint');
     const expanded=document.body.classList.contains('mb513-tray-expanded');
     const folded=document.body.classList.contains('mb513-dock-folded');
+    const isAi=document.body.classList.contains('mb52141-ai-open');
     g.dataset.state=expanded?'expanded':(folded?'folded':'open');
     g.setAttribute('aria-expanded',String(!folded));
     if(hint){
-     if(expanded)hint.textContent='▼ 아래로 내려서 12탭으로';
-     else if(folded)hint.textContent='▲ 위로 올려서 12탭 펼치기';
+     if(expanded)hint.textContent=isAi?'▼ 아래로 내려서 AI 채팅으로':'▼ 아래로 내려서 12탭으로';
+     else if(folded)hint.textContent=isAi?'▲ 위로 올려서 AI 채팅 펼치기':'▲ 위로 올려서 12탭 펼치기';
      else hint.textContent=tray.hidden?'▼ 내려서 이미지창 크게':'▲ 전체 프롬프트 · ▼ 이미지창 크게';
     }
    };
+   dock._mb513SyncGrabber=syncGrabberState;
    let inDragPreview=false,lastOpenStageH=0;
    const syncTrayExpandClass=()=>{
     if(inDragPreview)return;
@@ -10288,6 +10290,10 @@ const customGroups=readTabCustomGroups(tabId);
     return true;
    }
    return false;
+  },
+  syncGrabberState:()=>{
+   const dock=$('mb332-canvas-dock');
+   dock?._mb513SyncGrabber?.();
   },
   isStyleModified,
   isPoseModified,

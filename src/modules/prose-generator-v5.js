@@ -921,7 +921,7 @@
  let dockEl=null,dockOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let dockRefs=null;
  let barEl=null,barRefs=null,barLastMode=null,barFocused=false,barOpenedViaTapAt=0;
- let lastTurnCost=null,shrinkTimer=0,shrinkRaf=0;
+ let lastTurnCost=null;
  let prefer12Tab=false,openedFrom12Tab=false;
 
  function fmtTurnCost(v){
@@ -1117,6 +1117,9 @@
     syncChatBar();
     return;
    }
+   if(document.body.classList.contains('mb513-dock-folded')){
+    window.rdMb401Codex?.unfoldDock?.();
+   }
    barFocused=true;
    syncChatBar();
    window.__rdSyncKeyboard?.();
@@ -1181,11 +1184,11 @@
    const chLbl=String(sum?.labels?.char||'').trim();
    const stFilled=Boolean(sum?.filled?.style&&stLbl);
    const chFilled=Boolean(sum?.filled?.char&&chLbl);
-   if(dockRefs.styleValEl)dockRefs.styleValEl.textContent=stFilled?stLbl:'선택 안 함';
+   if(dockRefs.styleValEl)dockRefs.styleValEl.textContent=stFilled?stLbl:'화풍';
    dockRefs.styleChip.classList.toggle('is-filled',stFilled);
    dockRefs.styleChip.setAttribute('aria-label',stFilled?('화풍: '+stLbl+' (변경)'):'화풍 선택');
    dockRefs.styleChip.title=stFilled?('화풍: '+stLbl):'화풍 선택';
-   if(dockRefs.charValEl)dockRefs.charValEl.textContent=chFilled?chLbl:'선택 안 함';
+   if(dockRefs.charValEl)dockRefs.charValEl.textContent=chFilled?chLbl:'캐릭';
    dockRefs.charChip.classList.toggle('is-filled',chFilled);
    dockRefs.charChip.setAttribute('aria-label',chFilled?('캐릭터: '+chLbl+' (변경)'):'캐릭터 선택');
    dockRefs.charChip.title=chFilled?('캐릭터: '+chLbl):'캐릭터 선택';
@@ -1204,23 +1207,24 @@
  }
 
  function ensureAssistDock(){
-  const wrap=document.getElementById('mb332-dock-wrap');
-  if(!wrap)return null;
-  if(dockEl&&dockEl.isConnected)return dockEl;
-  const existing=document.getElementById('mb52141-ai-dock');
-  if(existing&&existing!==dockEl)existing.remove();
+  const mainDock=document.getElementById('mb332-canvas-dock');
+  const media=document.querySelector('#rd-nai-modal .mb313-media');
+  if(!mainDock||!media)return null;
+  if(dockEl&&dockEl.isConnected&&dockRefs?.toolbar?.isConnected)return dockEl;
+  const existingDock=document.getElementById('mb52141-ai-dock');
+  if(existingDock&&existingDock!==dockEl)existingDock.remove();
+  const existingTb=document.getElementById('mb52144-ai-toolbar');
+  if(existingTb&&existingTb!==dockRefs?.toolbar)existingTb.remove();
 
-  dockEl=mkEl('section','mb52141-ai-dock');
-  dockEl.id='mb52141-ai-dock';
-  dockEl.setAttribute('data-rd-ephemeral','');
-  dockEl.setAttribute('aria-label','AI 채팅');
-  dockEl.hidden=true;
-
-  /* Mode-B 6-icon square toolbar split left/right: [Undo][Redo] ... [Prose][Seed][AutoGen][Clear] */
+  /* Unified single-row AI toolbar mounted right above #rd-nai-hist (same slot as 12-tab #mb315-hist-bar):
+   * [Undo][Redo] | [Style][Char] | [Prose][Seed][AutoGen][Clear]
+   */
   const toolbar=mkEl('div','mb52144-ai-toolbar');
   toolbar.id='mb52144-ai-toolbar';
+  toolbar.setAttribute('data-rd-ephemeral','');
   toolbar.setAttribute('role','toolbar');
   toolbar.setAttribute('aria-label','AI 도구');
+  toolbar.hidden=true;
 
   const undoBtn=mkBtn('','mb52144-tb-btn is-ico',async()=>{
    if(typeof window.undoLast==='function'){
@@ -1249,6 +1253,28 @@
   redoBtn.append(mkToolbarSvg('redo',18));
   redoBtn.setAttribute('aria-label','앞으로 되돌리기');
   redoBtn.title='앞으로 되돌리기';
+
+  const midRow=mkEl('div','mb52152-tb-mid');
+  midRow.id='mb52151-ai-quick-row';
+  midRow.setAttribute('role','group');
+  midRow.setAttribute('aria-label','화풍 및 캐릭터 선택');
+
+  const mkMidChip=(id,iconKind,lbl,toolId)=>{
+   const btn=mkBtn('','mb52152-tb-quick',()=>{
+    window.rdOpenStudioToolSheet?.(toolId);
+   });
+   btn.id=id;
+   const ico=mkEl('span','mb52152-tb-qico');
+   ico.append(mkToolbarSvg(iconKind,15));
+   const valEl=mkEl('span','mb52152-tb-qval',lbl);
+   btn.append(ico,valEl);
+   return {btn,valEl};
+  };
+  const stChipObj=mkMidChip('mb52150-ai-style-chip','style','화풍','style');
+  const chChipObj=mkMidChip('mb52150-ai-char-chip','char','캐릭','char');
+  const styleChip=stChipObj.btn,styleValEl=stChipObj.valEl;
+  const charChip=chChipObj.btn,charValEl=chChipObj.valEl;
+  midRow.append(styleChip,charChip);
 
   const proseBtn=mkBtn('','mb52144-tb-btn is-ico mb52149-tb-right-start',()=>{
    const snap=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot([STORE_KEY],true):null;
@@ -1304,51 +1330,29 @@
   clearBtn.setAttribute('aria-label','채팅 비우기');
   clearBtn.title='채팅 비우기';
 
-  toolbar.append(undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn);
+  toolbar.append(undoBtn,redoBtn,midRow,proseBtn,seedBtn,autoBtn,clearBtn);
+  const histEl=document.getElementById('rd-nai-hist');
+  if(histEl&&histEl.parentNode===media)histEl.before(toolbar);
+  else media.append(toolbar);
 
-  /* Dedicated 2-column Style / Character slim cards above the chat box (separated from 12-tab) */
-  const quickRow=mkEl('div','mb52151-quick-row');
-  quickRow.id='mb52151-ai-quick-row';
-  quickRow.setAttribute('role','group');
-  quickRow.setAttribute('aria-label','화풍 및 캐릭터 선택');
+  /* AI chat body mounted inside #mb332-canvas-dock right below the shared swipe grabber */
+  dockEl=mkEl('section','mb52141-ai-dock');
+  dockEl.id='mb52141-ai-dock';
+  dockEl.setAttribute('data-rd-ephemeral','');
+  dockEl.setAttribute('aria-label','AI 채팅');
+  dockEl.hidden=true;
 
-  const mkQuickCard=(id,iconKind,lbl,toolId)=>{
-   const card=mkBtn('','mb52151-quick-card',()=>{
-    window.rdOpenStudioToolSheet?.(toolId);
-   });
-   card.id=id;
-   const ico=mkEl('span','mb52151-qc-ico');
-   ico.append(mkToolbarSvg(iconKind,17));
-   const txt=mkEl('span','mb52151-qc-txt');
-   const lblEl=mkEl('span','mb52151-qc-lbl',lbl);
-   const valEl=mkEl('span','mb52151-qc-val','선택 안 함');
-   txt.append(lblEl,valEl);
-   const chev=mkEl('span','mb52151-qc-chev','›');
-   chev.setAttribute('aria-hidden','true');
-   card.append(ico,txt,chev);
-   return {card,valEl};
-  };
-  const stCard=mkQuickCard('mb52150-ai-style-chip','style','화풍','style');
-  const chCard=mkQuickCard('mb52150-ai-char-chip','char','캐릭','char');
-  const styleChip=stCard.card,styleValEl=stCard.valEl;
-  const charChip=chCard.card,charValEl=chCard.valEl;
-  quickRow.append(styleChip,charChip);
-
-  /* Bordered chat container below the quick cards */
   const chatBox=mkEl('div','mb52145-chat-box');
 
-  /* Slim 1-line OpenRouter credit bar at top of chat box */
   const creditBar=mkEl('div','mb52149-credit-bar');
   creditBar.id='mb52149-credit-bar';
   creditBar.setAttribute('role','status');
   creditBar.setAttribute('aria-live','polite');
   creditBar.hidden=true;
 
-  /* Pure minimal chat log + slim diff chips & local inspect cards */
   const stream=mkEl('div','mb52141-chat-stream');
   stream.setAttribute('aria-live','polite');
 
-  /* Slim inline status row (only visible while busy or warning) */
   const statusRow=mkEl('div','mb52144-status-row');
   statusRow.hidden=true;
   const statusEl=mkEl('p','mb52141-status','');
@@ -1360,10 +1364,10 @@
   statusRow.append(statusEl,cancelBtn,keyBtn);
 
   chatBox.append(creditBar,stream,statusRow);
-  dockEl.append(toolbar,quickRow,chatBox);
-  wrap.append(dockEl);
+  dockEl.append(chatBox);
+  mainDock.append(dockEl);
 
-  dockRefs={toolbar,undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn,quickRow,styleChip,styleValEl,charChip,charValEl,chatBox,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
+  dockRefs={toolbar,undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn,quickRow:midRow,styleChip,styleValEl,charChip,charValEl,chatBox,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
   syncAiToolbarSeed();
   return dockEl;
  }
@@ -1672,12 +1676,6 @@
   return true;
  }
 
- function cancelStageShrink(){
-  if(shrinkRaf){cancelAnimationFrame(shrinkRaf);shrinkRaf=0;}
-  if(shrinkTimer){clearTimeout(shrinkTimer);shrinkTimer=0;}
-  document.body.classList.remove('mb52149-ai-shrink');
- }
-
  function openAssistDock(anchorEl,opts={}){
   if(opts.fromStudioDefault&&prefer12Tab)return false;
   ensureAiChatBar();
@@ -1689,44 +1687,18 @@
    prefer12Tab=false;
    openedFrom12Tab=true;
   }
-  cancelStageShrink();
   window.rdCloseCanvasQuickSheet?.({skipAiReturn:true});
   window.rdCloseCanvasRefine?.();
   window.rdMb401Codex?.collapseActiveTray?.();
-  const modalEl=document.getElementById('rd-nai-modal');
-  const stageEl=document.getElementById('rd-nai-stage');
   const wasFolded=document.body.classList.contains('mb513-dock-folded');
-  const fromH=stageEl?stageEl.getBoundingClientRect().height:0;
-  let targetH=fromH;
-  if(wasFolded){
-   window.rdMb401Codex?.unfoldDock?.();
-   if(stageEl)targetH=stageEl.getBoundingClientRect().height||fromH;
-  }
+  if(wasFolded)window.rdMb401Codex?.unfoldDock?.();
   const mainDock=document.getElementById('mb332-canvas-dock');
-  if(mainDock){mainDock.hidden=true;mainDock.style.setProperty('display','none','important');}
+  if(mainDock){mainDock.hidden=false;mainDock.style.removeProperty('display');}
   dockOpen=true;
   el.hidden=false;
-  const reduced=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-  const shouldShrink=Boolean(wasFolded&&modalEl&&stageEl&&fromH>targetH+6&&targetH>=110&&!reduced&&window.innerWidth<840);
-  if(shouldShrink){
-   modalEl.style.setProperty('--mb52144-stage-h',fromH.toFixed(2)+'px');
-   document.body.classList.add('mb52141-ai-open','mb52149-ai-shrink');
-   void stageEl.offsetHeight;
-   shrinkRaf=requestAnimationFrame(()=>{
-    shrinkRaf=0;
-    if(!isAssistDockOpen()||!modalEl.isConnected)return;
-    modalEl.style.setProperty('--mb52144-stage-h',targetH.toFixed(2)+'px');
-   });
-   shrinkTimer=setTimeout(()=>{
-    shrinkTimer=0;
-    document.body.classList.remove('mb52149-ai-shrink');
-   },300);
-  }else{
-   if(modalEl&&targetH>=110){
-    modalEl.style.setProperty('--mb52144-stage-h',targetH.toFixed(2)+'px');
-   }
-   document.body.classList.add('mb52141-ai-open');
-  }
+  if(dockRefs?.toolbar)dockRefs.toolbar.hidden=false;
+  document.body.classList.add('mb52141-ai-open');
+  window.rdMb401Codex?.syncGrabberState?.();
   paintAssistDock();
   if(opts.expandProse&&!opts.fromBarFocus){
    tryHandleLocalChatCommand('자연어 원문 보여줘');
@@ -1744,20 +1716,23 @@
    prefer12Tab=true;
    openedFrom12Tab=false;
   }
-  cancelStageShrink();
   dockAbort?.abort();
   dockOpen=false;
   barFocused=false;
   if(barRefs?.inp&&document.activeElement===barRefs.inp)barRefs.inp.blur();
-  if(dockEl&&document.activeElement&&dockEl.contains(document.activeElement))document.activeElement.blur();
+  if(document.activeElement&&((dockEl&&dockEl.contains(document.activeElement))||(dockRefs?.toolbar&&dockRefs.toolbar.contains(document.activeElement)))){
+   document.activeElement.blur();
+  }
   if(dockEl)dockEl.hidden=true;
+  if(dockRefs?.toolbar)dockRefs.toolbar.hidden=true;
   const modalEl=document.getElementById('rd-nai-modal');
   if(modalEl)modalEl.style.removeProperty('--mb52144-stage-h');
-  document.body.classList.remove('mb52141-ai-open','mb52141-ai-kbd','mb52149-ai-shrink');
+  document.body.classList.remove('mb52141-ai-open','mb52141-ai-kbd');
   if(!opts.keepDockHidden){
    const mainDock=document.getElementById('mb332-canvas-dock');
    if(mainDock){mainDock.hidden=false;mainDock.style.removeProperty('display');}
   }
+  window.rdMb401Codex?.syncGrabberState?.();
   syncChatBar();
   syncBadge();
   window.__rdSyncKeyboard?.();
