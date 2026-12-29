@@ -10377,9 +10377,24 @@ const customGroups=readTabCustomGroups(tabId);
    const stripWt=s=>{let t=String(s||'').trim().replace(/^(?:source|target|mutual)#/i,'').trim();const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);if(m)t=m[1].trim();return t.replace(/^(?:source|target|mutual)#/i,'').trim();};
    const prevCoords=window.rdNai?.getCoordCells?.()||[];
    const snap=typeof captureUndoSnapshot==='function'?captureUndoSnapshot([TAB_TAGS_KEY,CAST_SLOTS_KEY,'rd_v5_prose_studio_v1'],true):null;
-   if(snap&&Array.isArray(patch.coords)&&patch.coords.length)snap._mbPrevCoords=prevCoords;
+   if(snap&&(patch.clearSceneFirst||(Array.isArray(patch.coords)&&patch.coords.length)))snap._mbPrevCoords=prevCoords;
    let addedMain=0,removedMain=0,addedUc=0,removedUc=0,charChanges=0,coordsSet=0,weightsAdjusted=0,weightTouchedSlot=false;
    const appliedWeights=[];
+   if(patch.clearSceneFirst){
+    for(const tid of TAB_TAG_IDS){
+     if(tid==='uc'||tid==='all')continue;
+     const arr=state.tabTags?.[tid];
+     if(Array.isArray(arr)&&arr.length){removedMain+=arr.length;state.tabTags[tid]=[];}
+    }
+    for(const sl of castSlots){
+     if(!sl||!sl.targets)continue;
+     for(const tid of personTabs){
+      const arr=sl.targets[tid];
+      if(Array.isArray(arr)&&arr.length){charChanges+=arr.length;sl.targets[tid]=[];}
+     }
+    }
+    if(prevCoords.length){window.rdNai?.clearCoordCells?.();coordsSet++;}
+   }
    const rmMain=Array.isArray(patch.removeMainTags)?patch.removeMainTags:[];
    for(const raw of rmMain){
     const nk=normKey(stripWt(raw));

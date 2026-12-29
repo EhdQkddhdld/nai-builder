@@ -66,9 +66,11 @@
   return arr.filter(x=>x&&typeof x.u==='string').slice(-8).map(x=>({
    u:String(x.u||'').slice(0,220),
    s:String(x.s||'').slice(0,120),
-   mode:x.mode==='draft'?'draft':(x.mode==='info'?'info':'edit'),
+   mode:x.mode==='draft'?'draft':(x.mode==='rebuild'?'rebuild':(x.mode==='info'?'info':'edit')),
    diff:Array.isArray(x.diff)?x.diff.filter(d=>d&&typeof d.text==='string').slice(0,16).map(d=>({kind:String(d.kind||'add').slice(0,12),text:String(d.text).slice(0,80)})):[],
    blocks:Array.isArray(x.blocks)?x.blocks.filter(b=>b&&typeof b.text==='string').slice(0,10).map(b=>({label:String(b.label||'').slice(0,48),text:String(b.text||'').slice(0,2200),sub:typeof b.sub==='string'?b.sub.slice(0,800):''})):[],
+   conflicts:Array.isArray(x.conflicts)?x.conflicts.filter(c=>c&&typeof c.label==='string'&&Array.isArray(c.removeTags)&&c.removeTags.length).slice(0,6).map(c=>({label:String(c.label).slice(0,48),removeTags:c.removeTags.filter(t=>typeof t==='string'&&t.trim()).slice(0,8).map(t=>t.trim().slice(0,60))})):[],
+   hint:typeof x.hint==='string'?x.hint.slice(0,140):'',
    copyText:typeof x.copyText==='string'?x.copyText.slice(0,4000):'',
    copyLabel:typeof x.copyLabel==='string'?x.copyLabel.slice(0,24):'',
    chips:Array.isArray(x.chips)?x.chips.filter(c=>typeof c==='string'&&c.trim()).slice(0,3).map(c=>c.trim().slice(0,24)):[],
@@ -427,19 +429,20 @@
   };
  }
 
- function classifyRequestIntents(text,isDraft){
+ function classifyRequestIntents(text,isDraftLike,hasNamedChar=false){
   const t=String(text||'');
-  if(isDraft){
+  const clothRe=/옷|의상|복장|치마|셔츠|교복|드레스|란제리|속옷|스타킹|전라|탈의|벗|입|수영복|비키니|바니|메이드|기모노|유카타|파자마|잠옷|모자|안경|리본|cloth|outfit|dress|shirt|skirt|nude|undress|swimsuit|bikini|maid|hat|glasses/i;
+  if(isDraftLike){
    return {
     allowEnvLight:true,
     allowCandle:/촛불|양초|candle|모닥불|벽난로/i.test(t),
-    allowCloth:true
+    allowCloth:!hasNamedChar||clothRe.test(t)
    };
   }
   return {
    allowEnvLight:/조명|빛|노을|촛불|어두|밝|역광|네온|달빛|햇빛|형광|그림자|색감|차갑|따뜻|푸른|노란|배경|장소|실내|야외|침실|거실|교실|거리|하늘|비\s*오|빗물|눈\s*오|안개|분위기|light|candle|sunset|bg|background|night|dark|bright|room|outdoor|indoor|cool|warm|mood/i.test(t),
    allowCandle:/촛불|양초|candle|벽난로/i.test(t),
-   allowCloth:/옷|의상|복장|치마|셔츠|교복|드레스|란제리|속옷|스타킹|전라|탈의|벗|입|모자|안경|리본|cloth|outfit|dress|shirt|skirt|nude|undress|hat|glasses/i.test(t)
+   allowCloth:clothRe.test(t)
   };
  }
 
@@ -448,6 +451,60 @@
   const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);
   if(m)t=m[1].trim();
   return t.replace(/^(?:source|target|mutual)#/i,'').trim();
+ }
+
+ const CONFLICT_PAIRS=[
+  {label:'실내 ↔ 야외',a:['indoors','bedroom','classroom','living room','kitchen','bathroom','office','hallway','library','cafe','hotel room','interior'],b:['outdoors','street','beach','park','forest','city','rooftop','garden','mountain','ocean','river','alley']},
+  {label:'낮 ↔ 밤',a:['day','daylight','morning','noon','sunny','blue sky','sunlight'],b:['night','midnight','night sky','starry sky','moonlight','full moon']},
+  {label:'서기 ↔ 앉기/눕기',a:['standing','standing on one leg','standing split'],b:['sitting','seiza','wariza','indian style','kneeling','all fours','lying','on back','on stomach','on side','supine','prone']},
+  {label:'앉기 ↔ 눕기',a:['sitting','seiza','wariza','indian style','squatting'],b:['lying','on back','on stomach','on side','supine','prone','sprawled']},
+  {label:'눈 뜸 ↔ 눈 감음',a:['open eyes','wide-eyed','wide eyed'],b:['closed eyes','one eye closed','sleeping']},
+  {label:'입 다뭄 ↔ 입 벌림',a:['closed mouth'],b:['open mouth','parted lips','tongue out','ahegao','wide open mouth']},
+  {label:'정면 시선 ↔ 시선 회피',a:['looking at viewer','eye contact'],b:['looking away','looking to the side','looking down','looking up','looking back','looking at another','averting eyes']},
+  {label:'정면 ↔ 후면',a:['straight-on','from front','front view'],b:['from behind','back','dorsal']},
+  {label:'위에서 ↔ 아래에서',a:['from above','high angle','overhead',"bird's-eye view",'top-down'],b:['from below','low angle',"worm's-eye view",'upskirt']},
+  {label:'클로즈업 ↔ 전신',a:['close-up','extreme close-up'],b:['full body','wide shot','very wide shot']},
+  {label:'착의 ↔ 전라',a:['clothed','school uniform','serafuku','dress','suit','jacket','coat','sweater','hoodie','jeans','skirt','shirt'],b:['nude','completely nude','naked']},
+  {label:'단발 ↔ 장발',a:['short hair','very short hair','pixie cut','bob cut'],b:['very long hair','absurdly long hair','long hair']},
+  {label:'웃음 ↔ 울음/화남',a:['smile','smiling','happy','grin','laughing','open smile','soft smile'],b:['crying','tears','sad','angry','frown','glaring','scowl']},
+  {label:'솔로 ↔ 다인원',a:['solo','solo focus'],b:['multiple girls','multiple boys','crowd','group','couple','2girls','3girls']},
+  {label:'단색 배경 ↔ 상세 배경',a:['simple background','white background','black background','grey background','transparent background','gradient background'],b:['detailed background','scenery','landscape','cityscape','bedroom','classroom','forest','beach','street','park']},
+  {label:'맑음 ↔ 비/눈',a:['sunny','clear sky','blue sky','sunlight'],b:['rain','raining','rainy','snow','snowing','snowy','storm','thunderstorm']}
+ ];
+
+ function detectPromptConflicts(studioState,newlyAddedTags=[]){
+  const normK=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
+  const active=(Array.isArray(studioState?.mainTags)?studioState.mainTags:[])
+   .map((x,idx)=>({tag:String(x?.tag||'').trim(),nk:normK(x?.tag||''),idx}))
+   .filter(x=>x.nk);
+  if(active.length<2)return [];
+  const newSet=new Set((Array.isArray(newlyAddedTags)?newlyAddedTags:[]).map(t=>normK(typeof t==='string'?t:t?.tag)).filter(Boolean));
+  const found=[];
+  for(const pair of CONFLICT_PAIRS){
+   const setA=new Set(pair.a);
+   const setB=new Set(pair.b);
+   const hitsA=active.filter(x=>setA.has(x.nk));
+   const hitsB=active.filter(x=>setB.has(x.nk));
+   if(!hitsA.length||!hitsB.length)continue;
+   const aHasNew=hitsA.some(x=>newSet.has(x.nk));
+   const bHasNew=hitsB.some(x=>newSet.has(x.nk));
+   let oldSide;
+   if(aHasNew&&!bHasNew)oldSide=hitsB;
+   else if(bHasNew&&!aHasNew)oldSide=hitsA;
+   else{
+    const maxA=Math.max(...hitsA.map(x=>x.idx));
+    const maxB=Math.max(...hitsB.map(x=>x.idx));
+    oldSide=maxA>=maxB?hitsB:hitsA;
+   }
+   const rm=[];
+   const seen=new Set();
+   for(const h of oldSide){
+    if(!seen.has(h.nk)){seen.add(h.nk);rm.push(h.tag);}
+   }
+   if(rm.length)found.push({label:pair.label,removeTags:rm});
+   if(found.length>=6)break;
+  }
+  return found;
  }
 
  function normalizeUnifiedPlan(raw,studioState,opts={}){
@@ -459,13 +516,15 @@
    return {valid:/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(c),tag:c,ko:'',tab:hint||'action',tabLabel:'',known:false,isUncensored:c==='uncensored'};
   };
   const normK=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
-  const existingMain=new Set((studioState?.mainTags||[]).map(x=>normK(x.tag)));
+  const clearSceneFirst=Boolean(opts.clearSceneFirst||raw?.clearSceneFirst);
+  const existingMain=clearSceneFirst?new Set():new Set((studioState?.mainTags||[]).map(x=>normK(x.tag)));
   const existingUc=new Set((studioState?.ucCommon||[]).map(x=>normK(x)));
   const charCount=Math.max(1,Array.isArray(studioState?.chars)?studioState.chars.length:1);
   const hasResolver=Boolean(codex?.resolveDirectorTag)&&codexLoaded;
   const allowEnvLight=opts.allowEnvLight!==false;
   const allowCandle=opts.allowCandle===true;
   const allowCloth=opts.allowCloth!==false;
+  const maxAddMain=opts.isDraftLike?10:7;
 
   const en=String(raw?.en||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
   const ko=String(raw?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
@@ -473,7 +532,7 @@
 
   const addMainTags=[],seenAdd=new Set();
   if(opts.wantTags!==false){
-   for(const item of (Array.isArray(raw?.addMainTags)?raw.addMainTags:[]).slice(0,12)){
+   for(const item of (Array.isArray(raw?.addMainTags)?raw.addMainTags:[]).slice(0,14)){
     const rawT=typeof item==='string'?item:item?.tag;
     const hint=typeof item==='object'&&item?item.tab:'action';
     const r=resolveTag(rawT,hint);
@@ -486,13 +545,13 @@
     if(seenAdd.has(nk)||existingMain.has(nk))continue;
     seenAdd.add(nk);
     addMainTags.push({tag:r.tag,ko:r.ko||(typeof item==='object'&&typeof item?.ko==='string'?item.ko.trim().slice(0,20):''),tab:r.tab,tabLabel:r.tabLabel,known:r.known,on:true});
-    if(addMainTags.length>=7)break;
+    if(addMainTags.length>=maxAddMain)break;
    }
   }
 
   const removeMainTags=[],seenRm=new Set();
-  if(opts.wantTags!==false){
-   for(const rawT of (Array.isArray(raw?.removeMainTags)?raw.removeMainTags:[]).slice(0,10)){
+  if(opts.wantTags!==false&&!clearSceneFirst){
+   for(const rawT of (Array.isArray(raw?.removeMainTags)?raw.removeMainTags:[]).slice(0,12)){
     const nk=normK(rawT);
     if(!nk||seenRm.has(nk)||!existingMain.has(nk))continue;
     seenRm.add(nk);
@@ -577,9 +636,11 @@
      seenCT.add(key);
      addTags.push({tag:r.tag,ko:r.ko,role,tab:r.tab,tabLabel:r.tabLabel,on:true});
     }
-    for(const rawT of (Array.isArray(cp?.removeTags)?cp.removeTags:[]).slice(0,8)){
-     const c=normK(rawT);
-     if(c)removeTags.push({tag:c,on:true});
+    if(!clearSceneFirst){
+     for(const rawT of (Array.isArray(cp?.removeTags)?cp.removeTags:[]).slice(0,8)){
+      const c=normK(rawT);
+      if(c)removeTags.push({tag:c,on:true});
+     }
     }
    }
    if(opts.wantUc!==false){
@@ -611,45 +672,51 @@
    if(followUpChips.length>=3)break;
   }
 
-  return {summary,en,ko,addMainTags,removeMainTags,adjustWeights,ucAdd,ucRemove,charPatches,coords,followUpChips};
+  return {summary,en,ko,clearSceneFirst,addMainTags,removeMainTags,adjustWeights,ucAdd,ucRemove,charPatches,coords,followUpChips};
  }
 
- /* Unified AI Assist v2 Brain: auto Draft vs Surgical Edit (90% Lock) */
+ /* Unified AI Assist v3 Brain: 3 Modes (Balanced Draft / Incremental Edit / Scene Rebuild) */
  async function runUnifiedAssistWithAi(koText,opts={}){
   const cfg=getAiCfg();
   const text=String(koText||'').trim();
   const preset=String(opts.preset||'');
   const studio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],ucCommon:[],chars:[],coords:[],style:{name:'',dotMode:false},hasImage:false};
   const hasStudioTags=Boolean(studio.mainTags.length||studio.chars.some(c=>c.targetTags.length)||String(store.customText||'').trim());
-  const isDraft=!preset&&!hasStudioTags&&!studio.hasImage;
+  const isRebuild=!preset&&/(?:새\s*장면|새로운\s*장면|다\s*지우고|전부\s*지우고|처음부터\s*다시|싹\s*바꿔|완전히\s*새로|초기화하고)/i.test(text);
+  const isDraft=!preset&&!isRebuild&&!hasStudioTags&&!studio.hasImage;
+  const isDraftLike=isDraft||isRebuild;
   if(!preset&&!text)throw new Error('지시할 내용을 입력해 주세요.');
   if(preset==='coords'&&studio.chars.length<2)throw new Error('좌표·역할 정리는 2명 이상 캐릭터 슬롯이 있을 때 사용할 수 있어요.');
 
-  const intents=classifyRequestIntents(text,isDraft);
+  const hasNamedChar=Array.isArray(studio.chars)&&studio.chars.some(c=>Boolean(c?.charIdentity)||(Array.isArray(c?.baseTags)&&c.baseTags.length>0));
+  const intents=classifyRequestIntents(text,isDraftLike,hasNamedChar);
   const multiChar=studio.chars.length>=2;
+  const hasPartnerHint=!preset&&studio.chars.length<=1&&/(?:남자(?:랑|와|하고)|남성(?:이랑|과)|상대방|파트너|커플|둘이서|두\s*명|2명|함께\s*안|서로\s*안|키스|포옹|섹스|후배위|정상위|기승위|연꽃|입위|펠라)/i.test(text);
   const slimState=buildSlimStudioContext(studio);
 
   const modeDirective=preset==='uc'
    ?'MODE [UC & ANTI-BLEED DEFENSE ONLY]: Do NOT modify mainTags, weights, coords, or prose. Populate ONLY common ucAdd/ucRemove and per-character chars[].ucAdd/ucRemove using each character\'s "identity" traits (hair/eye/outfit colors) to block color/outfit bleeding.'
    :(preset==='coords'
     ?'MODE [5x5 COORDS & ROLES ONLY]: Do NOT modify mainTags, UC, or prose. Focus ONLY on optimal 5x5 grid cells ("A1"-"E5"), gaze tags, and interaction roles ("source"|"target"|"mutual") for all '+studio.chars.length+' character slots.'
-    :(isDraft
-     ?'MODE [DRAFT SCENE ASSEMBLY]: The studio currently has no scene tags yet. Translate the user\'s Korean request into a clean starter set of Danbooru/NAI tags (addMainTags + per-character tags/roles/coords if 2+ chars) AND a tight 1-2 sentence V5 English prose ("en"+"ko") for spatial/action nuances.'
-     :'MODE [SURGICAL EDIT — 90% LOCK]: The user is viewing their scene/image and wants ONLY the requested change(s). LOCK 90% of untouched tags, art style, and character identities. Decide automatically whether to adjust existing tag weights (adjustWeights), add/remove tags, sync UC, adjust coords, and/or minimally update V5 prose ("en"+"ko").'));
+    :(isRebuild
+     ?'MODE [SCENE REBUILD — CLEAR OLD SCENE FIRST]: The user explicitly asked to start a brand-new scene. Set "clearSceneFirst": true to atomically wipe old scene tags/targets/coords while keeping art style and each character\'s identity/default outfit (change outfit ONLY if asked). Assemble a balanced 6-10 Danbooru/NAI tag set (pose, action, expression, gaze, camera shot, fitting background & natural/diverse lighting — NEVER default to candlelight) + multi-char roles/coords/anti-bleed UC if 2+ chars + 1-2 crisp V5 English prose sentences ("en"+"ko") for spatial/hand/gaze/mood nuances.'
+     :(isDraft
+      ?'MODE [BALANCED DRAFT FULL-SET]: Studio has only art style and character(s) with no scene tags yet. Preserve art style and each character\'s identity/default outfit (change outfit ONLY if asked). Assemble 6-10 high-impact Danbooru/NAI tags covering pose, action, expression, gaze, camera framing, fitting background & natural/diverse lighting (NEVER default to candlelight/warm lighting clichés unless requested) + multi-char roles/coords/anti-bleed UC if 2+ chars + 1-2 tight V5 English prose sentences ("en"+"ko") capturing spatial/hand/gaze/mood nuances.'
+      :'MODE [INCREMENTAL EDIT — CHANGE ONLY WHAT WAS ASKED]: Preserve all untouched tags, art style, character identities, and existing "currentProse". Apply ONLY the requested change(s). For pure weight/UC/single-tag tweaks return "en":"" to keep existing prose untouched; when prose needs updating, minimally patch "currentProse". MANDATORY CONFLICT CLEANUP: whenever replacing pose, framing, gaze, expression, clothing, time-of-day, or location, ALWAYS list superseded old tag(s) in "removeMainTags" or "chars[].removeTags" so conflicting tags never coexist. In multi-char scenes, pinpoint-edit ONLY the referenced character slot.')));
 
   const sys=[
    'You are the integrated NovelAI Diffusion V5 AI Assistant inside NAI Builder.',
    modeDirective,
    'Return ONLY a single valid JSON object (no markdown fences, no commentary):',
-   '{"summary":"concise Korean summary (<=36 chars)","en":"updated V5 English prose ONLY when prose helps or user asked, else empty string","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove ONLY if replaced/unwanted"],"adjustWeights":[{"tag":"bare english tag without 1.25:: wrapper","delta":0.3,"weight":null,"slot":null}],"ucAdd":["common UC tag"],"ucRemove":["existing common UC tag"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"followUpChips":["2-3 short Korean next-step button labels (<=14 chars each)"]}.',
+   '{"summary":"concise Korean summary (<=36 chars)","clearSceneFirst":false,"en":"updated V5 English prose ONLY when prose helps or user asked, else empty string","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove when replaced/conflicting/unwanted"],"adjustWeights":[{"tag":"bare english tag without 1.25:: wrapper","delta":0.3,"weight":null,"slot":null}],"ucAdd":["common UC tag"],"ucRemove":["existing common UC tag"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"followUpChips":["2-3 short Korean next-step button labels (<=14 chars each)"]}.',
    'Strict NAI V5 rules:',
-   '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, score_9) and NEVER modify art style or base character identity.',
+   '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) and NEVER modify art style or base character identity.',
    '2) NEVER put "uncensored" in ucAdd or chars[].ucAdd.',
    '3) STRENGTH CHANGES: When the user says "더 세게/강하게/약하게/줄여줘/2배", prefer adjustWeights on existing tags instead of spamming synonym tags. ALWAYS write the bare English tag in "tag" WITHOUT any "1.25::...::" weight wrapper (e.g. "blush", NEVER "1.25::blush::"). For normal boosts use delta +0.20~+0.40; for strong requests like "2배/확 세게/최대로" use delta +0.50~+1.00 or explicit target "weight" (e.g. 2.0~2.5).',
    '4) NEGATIVE PHRASING: Never write "no people" or "without hat" in positive prose. Convert to positive visual state ("empty street", "bare head") and/or add the unwanted element to ucAdd.',
-   '5) MULTI-CHAR CLARITY: When 2+ same-gender characters exist, disambiguate them in "en" using their hair/outfit traits from chars[].identity instead of ambiguous "she/her".',
-   intents.allowEnvLight?'6) Avoid repetitive candlelight/warm lighting clichés unless requested.':'6) STRICTLY DO NOT add or alter lighting (no candlelight/warm lighting) or background tags.',
-   intents.allowCloth?'7) Clothing adjustments allowed as requested.':'7) STRICTLY DO NOT add or alter clothing/undress tags.',
+   '5) MULTI-CHAR CLARITY: When 2+ same-gender characters exist, disambiguate them in "en" using their hair/outfit traits from chars[].identity instead of ambiguous "she/her".'+(hasPartnerHint?' Currently only 1 character slot exists: do NOT emit multi-character count tags; keep single-slot tags clean (or valid POV/implied interaction tags).':''),
+   intents.allowEnvLight?'6) Choose natural, scene-fitting lighting (daylight, window light, overcast, neon, moonlight, etc.) — NEVER default to candlelight/warm lighting unless explicitly requested.':'6) STRICTLY DO NOT add or alter lighting (no candlelight/warm lighting) or background tags.',
+   intents.allowCloth?'7) Clothing adjustments allowed as requested.':'7) STRICTLY DO NOT add or alter clothing/undress tags (preserve character default outfit).',
    '8) Always include 2-3 practical Korean followUpChips tailored to the scene right after this edit (e.g. "시선 정면으로", "배경 어둡게", "손 UC 추가").',
    '9) Faithfully handle mature/artistic creative requests without lecturing or refusal.'
   ].join(' ');
@@ -665,7 +732,7 @@
    '\nUser Request:\n'+(text||defaultReq)
   ].filter(Boolean).join('\n');
 
-  const cleaned=await callOpenRouterChat(cfg,{system:sys,user:userMsg,temperature:isDraft?0.35:0.22,maxTokens:2048,timeoutMs:30000,signal:opts.signal});
+  const cleaned=await callOpenRouterChat(cfg,{system:sys,user:userMsg,temperature:isDraftLike?0.35:0.22,maxTokens:2048,timeoutMs:30000,signal:opts.signal});
   const parsed=parseJsonLoose(cleaned);
   if(!parsed)throw new Error('AI 응답을 JSON으로 해석하지 못했어요. 다시 시도해 주세요.');
 
@@ -675,13 +742,16 @@
    wantCoords:preset!=='uc'&&(multiChar||preset==='coords'),
    allowEnvLight:intents.allowEnvLight,
    allowCandle:intents.allowCandle,
-   allowCloth:intents.allowCloth
+   allowCloth:intents.allowCloth,
+   isDraftLike,
+   clearSceneFirst:isRebuild
   });
-  if(preset==='uc'||preset==='coords'){plan.en='';plan.ko='';}
-  const hasChange=Boolean(plan.en||plan.addMainTags.length||plan.removeMainTags.length||plan.adjustWeights.length||plan.ucAdd.length||plan.ucRemove.length||plan.charPatches.length||plan.coords.length);
+  if(preset==='uc'||preset==='coords'){plan.en='';plan.ko='';plan.clearSceneFirst=false;}
+  const hasChange=Boolean(plan.clearSceneFirst||plan.en||plan.addMainTags.length||plan.removeMainTags.length||plan.adjustWeights.length||plan.ucAdd.length||plan.ucRemove.length||plan.charPatches.length||plan.coords.length);
   if(!hasChange)throw new Error('새로 반영할 변경 사항이 없어요. 조금 더 구체적으로 말해 보세요.');
-  plan.mode=isDraft?'draft':'edit';
+  plan.mode=isRebuild?'rebuild':(isDraft?'draft':'edit');
   plan.applyEn=Boolean(plan.en);
+  plan.hint=hasPartnerHint?'💡 2인 연출은 상단 [캐릭] 칩에서 파트너 슬롯을 추가하면 더 정확해요.':'';
   return plan;
  }
 
@@ -747,12 +817,14 @@
  /* Apply unified plan immediately with full Undo support */
  function commitUnifiedPlan(plan,turnLabel,opts={}){
   const applyEn=Boolean(plan.en&&plan.applyEn!==false);
+  const clearProse=Boolean(plan.clearSceneFirst&&!applyEn&&(String(store.customText||'').trim()||String(store.koBackText||'').trim()));
   const prevDirInput=store.dirInput;
   if(opts.clearInput&&store.dirInput){
    store.dirInput='';
    saveStore();
   }
   const payload={
+   clearSceneFirst:Boolean(plan.clearSceneFirst),
    addMainTags:plan.addMainTags.filter(x=>x.on).map(x=>({tag:x.tag,tab:x.tab})),
    removeMainTags:plan.removeMainTags.filter(x=>x.on).map(x=>x.tag),
    adjustWeights:plan.adjustWeights.filter(x=>x.on).map(x=>({tag:x.tag,delta:x.delta,weight:x.weight,slot:x.slot})),
@@ -766,11 +838,11 @@
     removeUc:c.removeUc.filter(x=>x.on).map(x=>x.tag)
    })).filter(c=>c.addTags.length||c.removeTags.length||c.addUc.length||c.removeUc.length),
    coords:plan.coords.filter(x=>x.on).map(x=>({slot:x.slot,cell:x.cell})),
-   forceUndo:applyEn,
+   forceUndo:applyEn||clearProse,
    deferGenerate:true
   };
   const res=window.rdMb401Codex?.applyDirectorPatch?.(payload)||{totalChanges:0,appliedWeights:[]};
-  const didAnything=res.totalChanges>0||applyEn;
+  const didAnything=res.totalChanges>0||applyEn||clearProse;
   if(!didAnything){
    if(opts.clearInput&&store.dirInput!==prevDirInput){
     store.dirInput=prevDirInput;
@@ -784,9 +856,17 @@
    store.koBackText=plan.ko||'';
    store.sourceKind='ai';
    store.enabled=true;
+  }else if(plan.clearSceneFirst){
+   store.customText='';
+   store.koBackText='';
+   store.sourceKind='';
   }
 
+  const freshStudio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[]};
+  const conflicts=detectPromptConflicts(freshStudio,plan.addMainTags.map(x=>x.tag));
+
   const diff=[];
+  if(plan.clearSceneFirst)diff.push({kind:'rem',text:'기존 장면 정리'});
   for(const x of plan.addMainTags)diff.push({kind:'add',text:'+'+(x.ko||x.tag)});
   for(const x of plan.removeMainTags)diff.push({kind:'rem',text:'-'+(x.ko||x.tag)});
   for(const w of (Array.isArray(res.appliedWeights)?res.appliedWeights:[])){
@@ -818,6 +898,8 @@
    s:summaryText.slice(0,120),
    mode:plan.mode||'edit',
    diff:diff.slice(0,16),
+   conflicts,
+   hint:String(plan.hint||'').slice(0,140),
    chips:(plan.followUpChips||[]).slice(0,3),
    en:applyEn?plan.en:'',
    ko:applyEn?(plan.ko||''):''
@@ -835,11 +917,12 @@
 
  /* ================= OPTION B: INLINE SPLIT MINI-CHAT DOCK + ALWAYS-ON 1-LINE BAR ================= */
  const CHAT_PLACEHOLDER='AI에게 지시해 보세요…';
- const CHAT_EMPTY_HINT='원하는 수정이나 "현재 프롬프트 보여줘"처럼 입력해 보세요.';
+ const CHAT_EMPTY_HINT='화풍·캐릭 고르고 원하는 장면을 편하게 말해 보세요. ("현재 프롬프트 보여줘"도 가능)';
  let dockEl=null,dockOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let dockRefs=null;
  let barEl=null,barRefs=null,barLastMode=null,barFocused=false,barOpenedViaTapAt=0;
  let lastTurnCost=null,shrinkTimer=0,shrinkRaf=0;
+ let prefer12Tab=false,openedFrom12Tab=false;
 
  function fmtTurnCost(v){
   const n=Number(v);
@@ -945,7 +1028,7 @@
    barRefs.icoBtn.replaceChildren(mode==='send'?mkToolbarSvg('send',17):(mode==='open'?mkToolbarSvg('grid',17):mkDirectorIconSvg(17)));
   }
   barRefs.icoBtn.setAttribute('aria-pressed',String(openNow&&!sendMode));
-  const btnLbl=sendMode?'전송':(openNow?'12탭으로 돌아가기':'AI 채팅 열기');
+  const btnLbl=sendMode?'전송':(openNow?'고급 12탭 열기':'AI 채팅 열기');
   barRefs.icoBtn.setAttribute('aria-label',btnLbl);
   barRefs.icoBtn.title=btnLbl;
   barRefs.inp.readOnly=!openNow;
@@ -1083,6 +1166,19 @@
    if(dockRefs.undoBtn)dockRefs.undoBtn.disabled=cnt.undo<=0;
    if(dockRefs.redoBtn)dockRefs.redoBtn.disabled=cnt.redo<=0;
   }
+  if(dockRefs.styleChip&&dockRefs.charChip){
+   const sum=window.rdGetStudioQuickSummary?.();
+   const stLbl=String(sum?.labels?.style||'').trim();
+   const chLbl=String(sum?.labels?.char||'').trim();
+   const stFilled=Boolean(sum?.filled?.style&&stLbl);
+   const chFilled=Boolean(sum?.filled?.char&&chLbl);
+   dockRefs.styleChip.textContent=stFilled?('화풍 · '+stLbl):'화풍';
+   dockRefs.styleChip.classList.toggle('is-filled',stFilled);
+   dockRefs.styleChip.title=stFilled?('화풍: '+stLbl):'화풍 선택';
+   dockRefs.charChip.textContent=chFilled?('캐릭 · '+chLbl):'캐릭';
+   dockRefs.charChip.classList.toggle('is-filled',chFilled);
+   dockRefs.charChip.title=chFilled?('캐릭터: '+chLbl):'캐릭터 선택';
+  }
   if(!dockRefs.seedBtn)return;
   const locked=Boolean(window.rdNai?.getRefineSeedLock?.()||document.getElementById('rd-nai-seedlock')?.getAttribute('aria-pressed')==='true');
   const seedVal=String(window.rdNai?.getLockedSeed?.()||document.getElementById('rd-nai-seed')?.value||'').trim();
@@ -1202,12 +1298,28 @@
   /* Bordered chat container below the flush toolbar */
   const chatBox=mkEl('div','mb52145-chat-box');
 
-  /* Slim 1-line OpenRouter credit header (remaining · cumulative · last turn cost) */
+  /* Unified top header inside chat box: [Style][Char] 1-tap chips + right OpenRouter credit bar */
+  const chatHead=mkEl('div','mb52150-chat-head');
+  const headChips=mkEl('div','mb52150-head-chips');
+  const styleChip=mkBtn('화풍','mb52150-head-chip',()=>{
+   window.rdOpenStudioToolSheet?.('style');
+  });
+  styleChip.id='mb52150-ai-style-chip';
+  styleChip.setAttribute('aria-label','화풍 선택 열기');
+  const charChip=mkBtn('캐릭','mb52150-head-chip',()=>{
+   window.rdOpenStudioToolSheet?.('char');
+  });
+  charChip.id='mb52150-ai-char-chip';
+  charChip.setAttribute('aria-label','캐릭터 선택 열기');
+  headChips.append(styleChip,charChip);
+
   const creditBar=mkEl('div','mb52149-credit-bar');
   creditBar.id='mb52149-credit-bar';
   creditBar.setAttribute('role','status');
   creditBar.setAttribute('aria-live','polite');
   creditBar.hidden=true;
+
+  chatHead.append(headChips,creditBar);
 
   /* Pure minimal chat log + slim diff chips & local inspect cards */
   const stream=mkEl('div','mb52141-chat-stream');
@@ -1224,11 +1336,11 @@
   keyBtn.hidden=true;
   statusRow.append(statusEl,cancelBtn,keyBtn);
 
-  chatBox.append(creditBar,stream,statusRow);
+  chatBox.append(chatHead,stream,statusRow);
   dockEl.append(toolbar,chatBox);
   wrap.append(dockEl);
 
-  dockRefs={toolbar,undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn,chatBox,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
+  dockRefs={toolbar,undoBtn,redoBtn,proseBtn,seedBtn,autoBtn,clearBtn,chatBox,chatHead,styleChip,charChip,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
   syncAiToolbarSeed();
   return dockEl;
  }
@@ -1292,7 +1404,7 @@
    copyLabel='메인 복사';
   }
 
-  const entry={u:t.slice(0,220),s:summary.slice(0,120),mode:'info',diff:[],blocks,copyText,copyLabel,chips:[],en:'',ko:''};
+  const entry={u:t.slice(0,220),s:summary.slice(0,120),mode:'info',diff:[],blocks,conflicts:[],hint:'',copyText,copyLabel,chips:[],en:'',ko:''};
   store.chatLog=[...(store.chatLog||[]),entry].slice(-8);
   store.dirInput='';
   saveStore();
@@ -1348,7 +1460,7 @@
     store.koBackText=resObj.ko||'';
     store.sourceKind='ai';
     store.enabled=true;
-    const entry={u:'[태그 → V5 자연어 종합]',s:'자연어 문장 반영 완료',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],chips:[],en:resObj.en,ko:resObj.ko||''};
+    const entry={u:'[태그 → V5 자연어 종합]',s:'자연어 문장 반영 완료',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],conflicts:[],hint:'',chips:[],en:resObj.en,ko:resObj.ko||''};
     store.chatLog=[...(store.chatLog||[]),entry].slice(-8);
     store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.s}].slice(-8);
     saveStore();
@@ -1432,7 +1544,7 @@
    }
   }
 
-  /* Pure minimal chat stream with inline diff chips & local inspect cards */
+  /* Pure minimal chat stream with inline diff chips, conflict 1-tap cleanup & local inspect cards */
   r.stream.replaceChildren();
   const logs=Array.isArray(store.chatLog)?store.chatLog:[];
   if(!logs.length){
@@ -1453,6 +1565,38 @@
       dList.append(mkEl('span','mb52141-diff-chip is-'+k,d.text));
      }
      if(dList.childElementCount)aBub.append(dList);
+    }
+    if(Array.isArray(turn.conflicts)&&turn.conflicts.length){
+     const rmTags=[];
+     const rmSeen=new Set();
+     for(const c of turn.conflicts){
+      for(const t of (Array.isArray(c.removeTags)?c.removeTags:[])){
+       const k=String(t||'').toLowerCase().trim();
+       if(k&&!rmSeen.has(k)){rmSeen.add(k);rmTags.push(t);}
+      }
+     }
+     if(rmTags.length){
+      const cWrap=mkEl('div','mb52150-conflict-wrap');
+      const cChips=mkEl('div','mb52150-conflict-chips');
+      for(const c of turn.conflicts){
+       if(c?.label)cChips.append(mkEl('span','mb52150-conflict-chip','⚠ 충돌: '+c.label));
+      }
+      const cleanBtn=mkBtn('충돌 태그 정리 ('+rmTags.length+')','mb52150-conflict-btn',()=>{
+       const res=window.rdMb401Codex?.applyDirectorPatch?.({removeMainTags:rmTags})||{removedMain:0};
+       turn.conflicts=[];
+       saveStore();
+       window.rdSyncCanvasDock?.();
+       window.rdFlowSyncStudioBadges?.();
+       paintAssistDock();
+       const removedCnt=res.removedMain||0;
+       window.rdToast?.(removedCnt>0?('이전 충돌 태그 '+removedCnt+'개를 정리했어요'):'이미 정리된 태그예요','ok');
+      });
+      cWrap.append(cChips,cleanBtn);
+      aBub.append(cWrap);
+     }
+    }
+    if(turn.hint){
+     aBub.append(mkEl('div','mb52150-hint-line',turn.hint));
     }
     if(Array.isArray(turn.blocks)&&turn.blocks.length){
      const bList=mkEl('div','mb52148-info-list');
@@ -1488,6 +1632,23 @@
   syncBadge();
  }
 
+ function clearChatForNewScene(){
+  dockAbort?.abort();
+  store.chatLog=[];
+  store.chatHistory=[];
+  store.dirInput='';
+  store.customText='';
+  store.koBackText='';
+  store.sourceKind='';
+  store.enabled=false;
+  dockStatusMsg='';
+  dockStatusKind='muted';
+  saveStore();
+  if(barRefs?.inp)barRefs.inp.value='';
+  if(isAssistDockOpen())paintAssistDock();else syncBadge();
+  return true;
+ }
+
  function cancelStageShrink(){
   if(shrinkRaf){cancelAnimationFrame(shrinkRaf);shrinkRaf=0;}
   if(shrinkTimer){clearTimeout(shrinkTimer);shrinkTimer=0;}
@@ -1495,11 +1656,18 @@
  }
 
  function openAssistDock(anchorEl,opts={}){
+  if(opts.fromStudioDefault&&prefer12Tab)return false;
   ensureAiChatBar();
   const el=ensureAssistDock();
   if(!el){window.rdToast?.('스튜디오 화면에서 AI 어시스트를 열 수 있어요','warn');return false;}
+  if(opts.fromStudioDefault){
+   openedFrom12Tab=false;
+  }else if(!opts.fromQuickSheetReturn){
+   prefer12Tab=false;
+   openedFrom12Tab=true;
+  }
   cancelStageShrink();
-  window.rdCloseCanvasQuickSheet?.();
+  window.rdCloseCanvasQuickSheet?.({skipAiReturn:true});
   window.rdCloseCanvasRefine?.();
   window.rdMb401Codex?.collapseActiveTray?.();
   const modalEl=document.getElementById('rd-nai-modal');
@@ -1549,6 +1717,10 @@
 
  function closeAssistDock(opts={}){
   if(!dockOpen&&(!dockEl||dockEl.hidden))return false;
+  if(!opts.preserveMode&&opts.userToggle){
+   prefer12Tab=true;
+   openedFrom12Tab=false;
+  }
   cancelStageShrink();
   dockAbort?.abort();
   dockOpen=false;
@@ -1570,7 +1742,7 @@
  }
 
  function toggleAssistDock(anchorEl,opts={}){
-  if(isAssistDockOpen()){closeAssistDock();return false;}
+  if(isAssistDockOpen()){closeAssistDock({...opts,userToggle:true});return false;}
   return openAssistDock(anchorEl,opts);
  }
 
@@ -1620,11 +1792,13 @@
   parseKoreanText,
   buildSentenceFromIds,
   synthesizeCurrent,
+  detectPromptConflicts,
   callOpenRouterChat,
   translateWithAi,
   synthesizeStudioProseWithAi,
   runDirectorWithAi:runUnifiedAssistWithAi,
   runUnifiedAssistWithAi,
+  clearChatForNewScene,
   getActiveClause,
   getSnapshot,
   restoreSnapshot,
@@ -1646,11 +1820,14 @@
   root.rdOpenV5ProseModal=openModal;
   root.rdOpenAiDirectorModal=openDirectorModal;
   root.rdEnsureAiChatBar=ensureAiChatBar;
+  root.rdSyncAiChatBar=syncChatBar;
   root.rdSyncAiToolbar=syncAiToolbarSeed;
   root.rdOpenAiAssistDock=openAssistDock;
   root.rdCloseAiAssistDock=closeAssistDock;
   root.rdToggleAiAssistDock=toggleAssistDock;
   root.rdIsAiAssistDockOpen=isAssistDockOpen;
+  root.rdResetAiDefaultPref=()=>{prefer12Tab=false;openedFrom12Tab=false;};
+  root.rdIsAiOpenedFrom12Tab=()=>Boolean(openedFrom12Tab);
   root.rdSyncV5ProseBadge=syncBadge;
   root.rdSyncAiDirectorBadge=syncDirectorBadge;
  }

@@ -5790,18 +5790,85 @@ body.rd-v30 #mb52141-ai-dock .mb52145-chat-box{
  box-sizing:border-box!important;
 }
 
-/* Slim 1-line OpenRouter credit status bar at top of chat box */
-body.rd-v30 #mb52141-ai-dock .mb52149-credit-bar{
+/* Unified top header inside chat box: left [Style][Char] 44px chips + right credit bar */
+body.rd-v30 #mb52141-ai-dock .mb52150-chat-head{
  flex:0 0 auto!important;
+ display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;
+ align-items:center!important;justify-content:space-between!important;gap:6px!important;
+ padding:0 0 6px!important;
+ border-bottom:1px solid rgba(255,255,255,.08)!important;
+ min-width:0!important;box-sizing:border-box!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52150-head-chips{
+ display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+ align-items:center!important;gap:6px!important;
+ min-width:0!important;flex:1 1 auto!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52150-head-chip{
+ flex:0 1 auto!important;min-width:0!important;max-width:48%!important;
+ height:44px!important;min-height:44px!important;
+ padding:0 11px!important;border-radius:10px!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ background:var(--ob-surface,#14161F)!important;
+ border:1px solid rgba(255,255,255,.14)!important;
+ color:var(--ob-text,#F3F4F7)!important;
+ font-size:13px!important;font-weight:700!important;line-height:1.2!important;
+ white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+ cursor:pointer;box-sizing:border-box!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52150-head-chip.is-filled{
+ background:rgba(79,91,213,.24)!important;
+ border-color:rgba(129,140,248,.62)!important;
+ color:#EEF2FF!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52149-credit-bar{
+ flex:0 1 auto!important;margin-left:auto!important;
  font-size:13px!important;font-weight:600!important;line-height:1.3!important;
  color:#B8C1D9!important;
- padding:2px 2px 6px!important;
- border-bottom:1px solid rgba(255,255,255,.08)!important;
+ padding:2px 2px!important;
+ border-bottom:0!important;
  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
  text-align:right!important;font-variant-numeric:tabular-nums!important;
+ max-width:100%!important;
 }
 body.rd-v30 #mb52141-ai-dock .mb52149-credit-bar[hidden]{display:none!important}
 body.rd-v30 #mb52141-ai-dock .mb52149-credit-bar[data-state="warn"]{color:#FCA5A5!important}
+
+/* Conflict warning strip + 1-tap 44px cleanup button & partner hint inside AI bubbles */
+body.rd-v30 #mb52141-ai-dock .mb52150-conflict-wrap{
+ display:flex!important;flex-direction:column!important;gap:6px!important;
+ margin-top:4px!important;padding:8px 9px!important;border-radius:10px!important;
+ background:rgba(245,158,11,.12)!important;
+ border:1px solid rgba(251,191,36,.38)!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52150-conflict-chips{
+ display:flex!important;flex-wrap:wrap!important;gap:4px!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52150-conflict-chip{
+ display:inline-flex!important;align-items:center!important;
+ padding:3px 8px!important;border-radius:7px!important;
+ background:rgba(245,158,11,.20)!important;color:#FDE68A!important;
+ font-size:13px!important;font-weight:700!important;line-height:1.3!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52150-conflict-btn{
+ align-self:flex-start!important;
+ min-height:44px!important;padding:0 14px!important;border-radius:10px!important;
+ border:1px solid rgba(251,191,36,.62)!important;
+ background:rgba(217,119,6,.28)!important;
+ color:#FEF3C7!important;
+ font-size:13px!important;font-weight:700!important;cursor:pointer;
+ box-sizing:border-box!important;
+}
+body.rd-v30 #mb52141-ai-dock .mb52150-hint-line{
+ margin-top:2px!important;
+ font-size:13px!important;line-height:1.4!important;
+ color:#CBD5E1!important;
+}
+
+/* Hide empty chat center hint while soft keyboard is open */
+body.rd-v30.mb52141-ai-kbd #mb52141-ai-dock .mb52144-chat-empty-line{
+ display:none!important;
+}
 
 /* Local inspect info cards inside chat bubbles */
 body.rd-v30 #mb52141-ai-dock .mb52148-info-list{
@@ -6087,8 +6154,15 @@ body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52148-info-val{color:#0F172A!impo
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52148-info-sub{color:#475569!important}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52148-info-copy{background:#EEF2FF!important;border-color:#6366F1!important;color:#312E81!important}
 body.rd-v30.rd-theme-light #mb52143-ai-bar.is-send .mb52143-bar-ico{background:linear-gradient(135deg,#4338CA,#4F46E5)!important;border-color:#3730A3!important;color:#FFFFFF!important}
-body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52149-credit-bar{color:#475569!important;border-bottom-color:rgba(15,23,42,.10)!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-chat-head{border-bottom-color:rgba(15,23,42,.10)!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-head-chip{background:#F1F5F9!important;border-color:rgba(15,23,42,.16)!important;color:#1E293B!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-head-chip.is-filled{background:#EEF2FF!important;border-color:#6366F1!important;color:#312E81!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52149-credit-bar{color:#475569!important;border-bottom:0!important}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52149-credit-bar[data-state="warn"]{color:#B91C1C!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-conflict-wrap{background:#FFFBEB!important;border-color:rgba(217,119,6,.36)!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-conflict-chip{background:#FEF3C7!important;color:#92400E!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-conflict-btn{background:#FDE68A!important;border-color:#D97706!important;color:#78350F!important}
+body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-hint-line{color:#475569!important}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52141-status[data-kind="warn"]{color:#B91C1C!important}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52141-status[data-kind="ok"]{color:#15803D!important}
 </style>
