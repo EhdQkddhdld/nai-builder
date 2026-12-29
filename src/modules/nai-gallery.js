@@ -1384,7 +1384,7 @@
     if(typeof closeFullscreen==="function")closeFullscreen();
     if(space==="gallery"){
       galObs?.disconnect();galObs=null;selMode(false);$("rd-gal-grid")?.replaceChildren();clearViewCache();
-    }else if(space==="studio"){stopHoldCompare();prepareHold(false);if(typeof exitABCompare==="function")exitABCompare(true);histLimit=12;$("rd-nai-hist")?.replaceChildren();const hb=$("mb315-hist-bar");if(hb)hb.hidden=true;}
+    }else if(space==="studio"){stopHoldCompare();prepareHold(false);if(typeof exitABCompare==="function")exitABCompare(true);histLimit=12;$("rd-nai-hist")?.replaceChildren();const hb=$("mb315-hist-bar");if(hb){hb.hidden=false;hb.dataset.hasHist="0";}const pos=$("mb315-hist-pos");if(pos)pos.textContent="";const hBtn=$("mb3372-hold-cmp");if(hBtn)hBtn.disabled=true;const dBtn=$("mb315-hist-del");if(dBtn)dBtn.disabled=true;}
     pruneThumbUrls();
   }
   function thumbUrl(rec){if(!thumbUrls.has(rec.id))thumbUrls.set(rec.id,URL.createObjectURL(rec.thumb));return thumbUrls.get(rec.id);}
@@ -2202,12 +2202,13 @@
       const pos=studioNode("span","","mb315-hist-pos");pos.id="mb315-hist-pos";
       const acts=studioNode("div",undefined,"mb315-hist-acts");
       const delBtn=studioNode("button",undefined,"mb315-hist-del");delBtn.type="button";delBtn.id="mb315-hist-del";
+      delBtn.disabled=!histItems.length;
       delBtn.append(makeHistoryIcon(SVG_TRASH));
       delBtn.setAttribute("aria-label","현재 컷 삭제 (길게 눌러 전체 삭제)");delBtn.title="탭: 1개 삭제 · 꾹 누르기: 전체 삭제";
       let delLpTimer=0,delLpFired=false;
       const clearDelLp=()=>{if(delLpTimer){clearTimeout(delLpTimer);delLpTimer=0;}};
       delBtn.addEventListener("pointerdown",ev=>{
-        if(ev.button&&ev.button!==0)return;
+        if(delBtn.disabled||(ev.button&&ev.button!==0))return;
         delLpFired=false;clearDelLp();
         delLpTimer=setTimeout(()=>{
           delLpTimer=0;delLpFired=true;
@@ -2224,6 +2225,7 @@
         deleteCurrentHistoryCut();
       });
       const holdBtn=studioNode("button",undefined,"mb3372-hold-cmp");holdBtn.type="button";holdBtn.id="mb3372-hold-cmp";
+      holdBtn.disabled=!histItems.length;
       const holdIco=document.createElementNS("http://www.w3.org/2000/svg","svg");
       holdIco.setAttribute("viewBox","0 0 24 24");holdIco.setAttribute("width","14");holdIco.setAttribute("height","14");
       holdIco.setAttribute("fill","none");holdIco.setAttribute("stroke","currentColor");holdIco.setAttribute("stroke-width","1.9");
@@ -2290,32 +2292,41 @@
     window.rdMountSeedInHistBar?.();
     return bar;
   }
+  window.rdEnsureHistBar=()=>{const b=$("rd-nai-hist");return b?ensureHistBar(b):null;};
   function syncHistBar(){
     const box=$("rd-nai-hist");if(!box)return;
     const bar=ensureHistBar(box);
     const total=histItems.length;
-    bar.hidden=!total;
+    bar.hidden=false;
+    bar.dataset.hasHist=total?"1":"0";
     prepareHold(total&&cur&&!busy&&!abMode&&document.body.dataset.rdWorkspace==="studio");
-    if(!total)return;
+    const pos=$("mb315-hist-pos");
+    const holdBtn=$("mb3372-hold-cmp");
+    const abBtn=$("mb315-ab-btn");
+    const delBtn=$("mb315-hist-del");
+    if(!total){
+      if(pos)pos.textContent="";
+      if(holdBtn)holdBtn.disabled=true;
+      if(abBtn){abBtn.disabled=true;abBtn.setAttribute("aria-pressed","false");abBtn.textContent="A/B 비교";}
+      window.rdMountSeedInHistBar?.();
+      if(delBtn)delBtn.disabled=true;
+      return;
+    }
     const activeId=abMode?(abRecs[abActive]?.id??null):(cur?.id??null);
     const idx=activeId!=null?histItems.findIndex(x=>x.id===activeId):-1;
-    const pos=$("mb315-hist-pos");
     if(pos){
       if(idx>=0){
         const num=total-idx;
         pos.textContent=(abMode?(abActive+" · "):"")+"#"+num+" / "+total;
       }else pos.textContent="총 "+total+"장";
     }
-    const holdBtn=$("mb3372-hold-cmp");
     if(holdBtn){const hasPrev=Boolean(cur&&(idx>=0?(idx+1<total):total>=1));holdBtn.disabled=!hasPrev||busy||abMode;}
-    const abBtn=$("mb315-ab-btn");
     if(abBtn){
       abBtn.disabled=total<2||busy;
       abBtn.setAttribute("aria-pressed",String(abMode));
       abBtn.textContent=abMode?"A/B 종료":"A/B 비교";
     }
     window.rdMountSeedInHistBar?.();
-    const delBtn=$("mb315-hist-del");
     if(delBtn)delBtn.disabled=busy||(!histItems.length&&(!cur||!cur.saved))||abMode||histDeletePending;
   }
   // Session-only protection for history navigation and gallery reuse. A lock
