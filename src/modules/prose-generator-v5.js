@@ -1267,9 +1267,9 @@
   window.rdMb401Codex?.collapseActiveTray?.();
   const modalEl=document.getElementById('rd-nai-modal');
   const stageEl=document.getElementById('rd-nai-stage');
-  const stageH=stageEl?Math.round(stageEl.getBoundingClientRect().height):0;
+  const stageH=stageEl?stageEl.getBoundingClientRect().height:0;
   if(modalEl&&stageH>=110){
-   modalEl.style.setProperty('--mb52144-stage-h',stageH+'px');
+   modalEl.style.setProperty('--mb52144-stage-h',stageH.toFixed(2)+'px');
   }
   const mainDock=document.getElementById('mb332-canvas-dock');
   if(mainDock){mainDock.hidden=true;mainDock.style.setProperty('display','none','important');}
