@@ -994,7 +994,7 @@ function setSpace(next,restoreView=false){document.querySelectorAll('.mb5207-car
  if(current==='builder'&&next==='studio'){savedDesignScroll=$('rd-main')?.scrollTop||0;if(detail?.unified&&detail.key)lastCoreTab=detail.key;}
  if(current==='studio'&&next==='builder'){savedStudioScroll=document.querySelector('.rd-st-body')?.scrollTop||0;}
  window.rdCloseAiAssistDock?.({preserveMode:true});window.rdCloseCanvasQuickSheet?.({skipAiReturn:true});window.rdFlowCloseRefineDrawer?.();$('mb513-move-pop')?._closeMove?.();$('mb570-wt-snap')?._closeSnap?.();$('mb513-tag-ed-dlg')?.close?.();window.rdMb401Codex?.collapseActiveTray?.();if(detail)closeDetail(false,false);if(current==='lab'&&next!=='lab')window.rdReleaseResearchViews?.();if(previewExit){previewExit.cancel();previewExit=null;}storePos();if(current==='gallery'||current==='studio')window.rdNai.leaveGalleryView(current);if(B.classList.contains('rd-gv-open'))$('rd-gal-viewer').querySelector('[data-gv-close]').click();window.rdV27ClosePip?.();window.rdV27Menu?.(false);window.rdSheet?.close();B.classList.remove('rd-cb-open');
- current=next;B.dataset.rdWorkspace=next;if(next==='studio'){B.dataset.studioTab='image';window.rdV3372RefreshSub?.(false);}else delete B.dataset.studioTab;window.rdDesignTabs?.();const bar=$('rd-v27-summary');if(bar)bar.textContent=next==='home'?'NAI Builder':next==='lab'?'NAI 인스펙터':next==='studio'?'스튜디오':labels[next];
+ current=next;B.dataset.rdWorkspace=next;if(next==='studio'){B.dataset.studioTab='image';}else delete B.dataset.studioTab;window.rdDesignTabs?.();if(next==='studio')window.rdV3372RefreshSub?.(false);const bar=$('rd-v27-summary');if(bar)bar.textContent=next==='home'?'NAI Builder':next==='lab'?'NAI 인스펙터':next==='studio'?'스튜디오':labels[next];
  const builder=next==='builder';hide($('rd-main'),!builder);hide($('rd-right'),!builder);hide($('step-nav'),!builder);hide($('rd-v30-pane'),builder);
  const pane=$('rd-v30-pane');pane.dataset.space=next;hide($('rd-v30-home'),next!=='home');hide($('rd-v30-lab'),next!=='lab');hide($('rd-nai-modal'),next!=='studio');hide($('rd-gal'),next!=='gallery');
  B.classList.remove('rd-nai-open','rd-gal-open');
@@ -2681,6 +2681,7 @@ function installStudioTools(){
    if(topAppbar&&menuAnchor)topAppbar.insertBefore(subBar,menuAnchor);
    else if(topAppbar)topAppbar.append(subBar);
    else media.prepend(subBar);
+   queueMicrotask(()=>{window.rdV3372SyncSubSuggest?.();window.rdV3372RefreshSub?.(false);});
   }
  }
 }
@@ -2876,7 +2877,8 @@ function build(){
    const val=document.createElement('span');val.className='mb5227-cr-val';val.textContent=String(opts.text);
    aiCr.append(dot,val);
    if(opts.title)aiCr.title=String(opts.title);else aiCr.removeAttribute('title');
-   if(!lastSubInfo&&chip)chip.hidden=true;
+   if(lastSubInfo&&chip&&!chip.childElementCount)paintSubBar(lastSubInfo);
+   else if(!lastSubInfo&&chip){if(!chip.childElementCount)chip.hidden=true;window.rdV3372RefreshSub?.(false);}
    bar.hidden=false;
   };
   const resetSubBar=()=>{
