@@ -6642,12 +6642,14 @@ body.rd-v30 #mb52141-ai-dock .mb5222-pip-close{
  background:#1E2230;color:#E2E8F0;font-size:12.5px;font-weight:600;cursor:pointer;
 }
 .mb5222-wr-list{
- overflow-y:auto;padding:10px 12px 18px;display:flex;flex-direction:column;gap:8px;
+ flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+ padding:10px 12px 18px;display:flex;flex-direction:column;gap:8px;
 }
 .mb5222-wr-empty{
  margin:18px 0;text-align:center;font-size:13px;color:#94A3B8;
 }
 .mb5222-wr-item{
+ flex:0 0 auto!important;min-height:74px;overflow:hidden;
  display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;
  border-radius:12px;border:1px solid rgba(255,255,255,0.10);background:#1B1F2D;
  color:#F1F5F9;text-align:left;cursor:pointer;box-sizing:border-box;

@@ -1992,7 +1992,7 @@
   async function loadAndPaint(){
    body.replaceChildren(mkEl('p','mb5222-wr-empty','작업실을 불러오는 중…'));
    try{
-    groups=await (window.rdNai?.listWorkGroups?.(30)||Promise.resolve([]));
+    groups=await (window.rdNai?.listWorkGroups?.(100)||Promise.resolve([]));
     renderList();
    }catch(_){
     groups=[];
