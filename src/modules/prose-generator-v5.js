@@ -1863,24 +1863,100 @@
   overlay.setAttribute('aria-label','작업실 목록');
   const card=mkEl('div','mb5222-wr-card');
   const head=mkEl('div','mb5222-wr-head');
-  head.append(mkEl('strong','mb5222-wr-title','작업실 목록'));
-  const closeBtn=mkBtn('닫기','mb5222-wr-close',()=>overlay.remove());
-  head.append(closeBtn);
+  const titleEl=mkEl('strong','mb5222-wr-title','작업실 목록');
+  const headActs=mkEl('div','mb5222-wr-actions');
   const body=mkEl('div','mb5222-wr-list');
-  body.append(mkEl('p','mb5222-wr-empty','작업실을 불러오는 중…'));
-  card.append(head,body);
-  overlay.append(card);
-  overlay.addEventListener('click',(e)=>{if(e.target===overlay)overlay.remove();});
-  document.body.append(overlay);
-  try{
-   const groups=await (window.rdNai?.listWorkGroups?.(30)||Promise.resolve([]));
+  const foot=mkEl('div','mb5222-wr-foot');
+  foot.hidden=true;
+
+  let groups=[];
+  let selectMode=false;
+  const selected=new Set();
+  let deleting=false;
+
+  const delBtn=mkBtn('선택 삭제','mb5222-wr-del-btn',async()=>{
+   if(deleting||!selected.size)return;
+   const targets=groups.filter(g=>selected.has(g.groupId));
+   const imgSum=targets.reduce((acc,g)=>acc+(Number(g.count)||0),0);
+   const msg='선택한 작업실 '+targets.length+'개(이미지 총 '+imgSum+'장)를 삭제할까요?';
+   let ok=false;
+   if(typeof window.rdConfirm==='function'){
+    ok=await window.rdConfirm({title:'작업실 삭제',body:msg,confirmText:'삭제',danger:true});
+   }else{
+    ok=window.confirm(msg);
+   }
+   if(!ok)return;
+   deleting=true;
+   delBtn.disabled=true;
+   try{
+    const res=await window.rdNai?.deleteWorkGroups?.([...selected]);
+    selected.clear();
+    selectMode=false;
+    await loadAndPaint();
+    paintAssistDock();
+    window.rdToast?.('작업실 '+(res?.deletedGroups||targets.length)+'개('+(res?.deletedImages||imgSum)+'장)를 삭제했어요','ok');
+   }catch(_){
+    window.rdToast?.('작업실 삭제 중 오류가 발생했어요','warn');
+   }finally{
+    deleting=false;
+    renderHeaderAndFoot();
+   }
+  });
+  foot.append(delBtn);
+
+  function renderHeaderAndFoot(){
+   headActs.replaceChildren();
+   if(selectMode){
+    titleEl.textContent=selected.size?('작업실 '+selected.size+'개 선택됨'):'삭제할 작업실 선택';
+    const allSelected=groups.length>0&&selected.size===groups.length;
+    const allBtn=mkBtn(allSelected?'전체 해제':'전체 선택','mb5222-wr-btn',()=>{
+     if(allSelected)selected.clear();
+     else groups.forEach(g=>selected.add(g.groupId));
+     renderList();
+    });
+    const cancelBtn=mkBtn('취소','mb5222-wr-close',()=>{
+     selectMode=false;
+     selected.clear();
+     renderList();
+    });
+    headActs.append(allBtn,cancelBtn);
+    const imgSum=groups.filter(g=>selected.has(g.groupId)).reduce((acc,g)=>acc+(Number(g.count)||0),0);
+    delBtn.disabled=deleting||selected.size===0;
+    delBtn.textContent=selected.size?('선택 삭제 ('+selected.size+'개 · '+imgSum+'장)'):'삭제할 작업실을 선택하세요';
+    foot.hidden=false;
+   }else{
+    titleEl.textContent='작업실 목록';
+    if(groups.length){
+     const selBtn=mkBtn('선택','mb5222-wr-btn',()=>{
+      selectMode=true;
+      selected.clear();
+      renderList();
+     });
+     selBtn.id='mb5223-wr-select-btn';
+     headActs.append(selBtn);
+    }
+    const closeBtn=mkBtn('닫기','mb5222-wr-close',()=>overlay.remove());
+    headActs.append(closeBtn);
+    foot.hidden=true;
+   }
+  }
+
+  function renderList(){
+   renderHeaderAndFoot();
    body.replaceChildren();
    if(!groups.length){
     body.append(mkEl('p','mb5222-wr-empty','저장된 작업실이 아직 없어요. 이미지를 생성하면 자동으로 쌓여요.'));
     return;
    }
    for(const g of groups){
-    const row=mkBtn('','mb5222-wr-item'+(g.active?' is-active':''),async()=>{
+    const isSel=selectMode&&selected.has(g.groupId);
+    const row=mkBtn('','mb5222-wr-item'+(g.active&&!selectMode?' is-active':'')+(isSel?' is-selected':''),async()=>{
+     if(selectMode){
+      if(selected.has(g.groupId))selected.delete(g.groupId);
+      else selected.add(g.groupId);
+      renderList();
+      return;
+     }
      overlay.remove();
      const ok=await window.rdNai?.openWorkGroup?.(g.groupId);
      if(ok){
@@ -1888,6 +1964,11 @@
       window.rdToast?.('작업실을 불러왔어요 ('+g.count+'장)','ok');
      }
     });
+    if(selectMode){
+     const chk=mkEl('span','mb5222-wr-chk'+(isSel?' is-on':''),isSel?'✓':'');
+     chk.setAttribute('aria-hidden','true');
+     row.append(chk);
+    }
     const thWrap=mkEl('div','mb5222-wr-thumb');
     if(g.thumb){
      const im=document.createElement('img');
@@ -1906,9 +1987,26 @@
     row.append(thWrap,info);
     body.append(row);
    }
-  }catch(_){
-   body.replaceChildren(mkEl('p','mb5222-wr-empty','작업실 목록을 불러오지 못했어요.'));
   }
+
+  async function loadAndPaint(){
+   body.replaceChildren(mkEl('p','mb5222-wr-empty','작업실을 불러오는 중…'));
+   try{
+    groups=await (window.rdNai?.listWorkGroups?.(30)||Promise.resolve([]));
+    renderList();
+   }catch(_){
+    groups=[];
+    renderHeaderAndFoot();
+    body.replaceChildren(mkEl('p','mb5222-wr-empty','작업실 목록을 불러오지 못했어요.'));
+   }
+  }
+
+  head.append(titleEl,headActs);
+  card.append(head,body,foot);
+  overlay.append(card);
+  overlay.addEventListener('click',(e)=>{if(e.target===overlay)overlay.remove();});
+  document.body.append(overlay);
+  await loadAndPaint();
  }
  if(typeof window!=='undefined'){
   window.addEventListener('rd:gallery-updated',()=>{

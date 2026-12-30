@@ -6672,4 +6672,35 @@ body.rd-v30.rd-theme-light .mb5222-wr-item{background:#F8FAFC;color:#0F172A;bord
 body.rd-v30.rd-theme-light .mb5222-wr-close{background:#F1F5F9;color:#1E293B;border-color:rgba(15,23,42,0.14);}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5222-guide-btn{background:rgba(99,102,241,0.10)!important;color:#1E293B!important;}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5222-seed-pill{background:#F1F5F9!important;color:#334155!important;border-color:rgba(15,23,42,0.14)!important;}
+/* v5.22.3: Workroom multi-select & batch delete */
+.mb5222-wr-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
+.mb5222-wr-btn{
+ min-height:32px;padding:4px 10px;border-radius:8px;border:1px solid rgba(129,140,248,0.42);
+ background:rgba(99,102,241,0.16);color:#E0E7FF;font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.mb5222-wr-item.is-selected{
+ border-color:#818CF8;background:rgba(99,102,241,0.20);
+}
+.mb5222-wr-chk{
+ width:22px;height:22px;border-radius:999px;flex:0 0 auto;
+ border:1.5px solid rgba(148,163,184,0.55);display:inline-flex;align-items:center;justify-content:center;
+ font-size:12px;font-weight:800;color:#FFFFFF;background:transparent;box-sizing:border-box;
+}
+.mb5222-wr-chk.is-on{
+ border-color:#6366F1;background:#6366F1;
+}
+.mb5222-wr-foot{
+ padding:10px 12px 14px;border-top:1px solid rgba(255,255,255,0.08);background:#141722;
+}
+.mb5222-wr-foot[hidden]{display:none!important;}
+.mb5222-wr-del-btn{
+ width:100%;min-height:42px;border-radius:11px;border:1px solid rgba(248,113,113,0.45);
+ background:rgba(220,38,38,0.86);color:#FFFFFF;font-size:13.5px;font-weight:700;cursor:pointer;
+}
+.mb5222-wr-del-btn:disabled{
+ opacity:0.45;cursor:not-allowed;background:#2A2E3F;border-color:rgba(148,163,184,0.22);color:#94A3B8;
+}
+body.rd-v30.rd-theme-light .mb5222-wr-btn{background:rgba(99,102,241,0.10);color:#3730A3;border-color:rgba(99,102,241,0.32);}
+body.rd-v30.rd-theme-light .mb5222-wr-foot{background:#FFFFFF;border-top-color:rgba(15,23,42,0.08);}
+body.rd-v30.rd-theme-light .mb5222-wr-item.is-selected{background:rgba(99,102,241,0.10);}
 </style>
