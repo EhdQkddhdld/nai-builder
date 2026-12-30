@@ -6379,7 +6379,7 @@ body.rd-v30 #mb332-canvas-dock.mb52157-slide-from-left > :not(.mb513-dock-grabbe
  }
 }
 
-/* v5.21.58: 344px Fold Cover compact quick-toolbar so #N/M + all 7 buttons fit with 0px clipping */
+/* v5.21.59: 344px Fold Cover compact quick-toolbar (ID-level override, 0px overlap & 0px clipping) */
 @media (max-width:390px){
  body.rd-v30 #rd-nai-modal #mb315-hist-bar{
   gap:4px!important;padding-left:0!important;padding-right:0!important;
@@ -6389,14 +6389,18 @@ body.rd-v30 #mb332-canvas-dock.mb52157-slide-from-left > :not(.mb513-dock-grabbe
  }
  body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb52144-ai-toolbar,
  body.rd-v30 #rd-nai-modal #mb315-hist-bar .mb315-hist-acts{
-  gap:3px!important;flex:0 1 auto!important;min-width:0!important;
+  gap:3px!important;flex:0 0 auto!important;min-width:0!important;
  }
- body.rd-v30 #rd-nai-modal #mb315-hist-bar button{
-  min-width:32px!important;width:32px!important;height:32px!important;padding:0!important;border-radius:9px!important;flex:0 0 auto!important;
+ body.rd-v30 #rd-nai-modal #mb315-hist-bar button,
+ body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb52150-ai-style-chip,
+ body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb52028-main-coord-chip,
+ body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb5156-main-seed-chip,
+ body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb3372-hold-cmp,
+ body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb315-hist-del{
+  min-width:34px!important;width:34px!important;height:36px!important;min-height:36px!important;padding:0!important;border-radius:10px!important;flex:0 0 auto!important;
  }
- body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb52144-ai-toolbar .mb52144-tb-btn.is-char,
- body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb52144-ai-toolbar button:nth-child(3){
-  width:auto!important;min-width:38px!important;padding:0 5px!important;gap:2px!important;font-size:11px!important;
+ body.rd-v30 #rd-nai-modal #mb315-hist-bar #mb52150-ai-char-chip{
+  width:auto!important;min-width:40px!important;height:36px!important;min-height:36px!important;padding:0 6px!important;gap:2px!important;font-size:11px!important;border-radius:10px!important;flex:0 0 auto!important;
  }
  body.rd-v30 #rd-nai-modal #mb315-hist-bar button svg{
   width:15px!important;height:15px!important;
