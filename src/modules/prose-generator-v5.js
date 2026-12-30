@@ -73,10 +73,10 @@
  function sanitizeChatLog(arr){
   if(!Array.isArray(arr))return [];
   return arr.filter(x=>x&&typeof x.u==='string').slice(-12).map(x=>({
-   u:String(x.u||'').slice(0,220),
-   s:String(x.s||'').slice(0,(x.mode==='reply'||x.mode==='propose')?520:360),
-   summary:typeof x.summary==='string'?x.summary.slice(0,140):'',
-   reply:typeof x.reply==='string'?x.reply.slice(0,520):'',
+   u:String(x.u||'').slice(0,400),
+   s:String(x.s||'').slice(0,(x.mode==='reply'||x.mode==='propose')?1200:800),
+   summary:typeof x.summary==='string'?x.summary.slice(0,160):'',
+   reply:typeof x.reply==='string'?x.reply.slice(0,1200):'',
    mode:['draft','rebuild','info','reply','propose'].includes(x.mode)?x.mode:'edit',
    diff:Array.isArray(x.diff)?x.diff.filter(d=>d&&typeof d.text==='string').slice(0,16).map(d=>({kind:String(d.kind||'add').slice(0,12),text:String(d.text).slice(0,80)})):[],
    blocks:Array.isArray(x.blocks)?x.blocks.filter(b=>b&&typeof b.text==='string').slice(0,10).map(b=>({label:String(b.label||'').slice(0,48),text:String(b.text||'').slice(0,2200),sub:typeof b.sub==='string'?b.sub.slice(0,800):''})):[],
@@ -86,12 +86,12 @@
    proposeApplied:Boolean(x.proposeApplied),
    reverted:Boolean(x.reverted),
    deltaText:typeof x.deltaText==='string'?x.deltaText.slice(0,180):'',
-   hint:typeof x.hint==='string'?x.hint.slice(0,180):'',
+   hint:typeof x.hint==='string'?x.hint.slice(0,320):'',
    copyText:typeof x.copyText==='string'?x.copyText.slice(0,4000):'',
    copyLabel:typeof x.copyLabel==='string'?x.copyLabel.slice(0,24):'',
    chips:Array.isArray(x.chips)?x.chips.filter(c=>typeof c==='string'&&c.trim()).slice(0,3).map(c=>c.trim().slice(0,24)):[],
-   en:typeof x.en==='string'?x.en.slice(0,960):'',
-   ko:typeof x.ko==='string'?x.ko.slice(0,480):''
+   en:typeof x.en==='string'?x.en.slice(0,1600):'',
+   ko:typeof x.ko==='string'?x.ko.slice(0,900):''
   }));
  }
 
@@ -616,9 +616,12 @@
    if(cSel.omitted>0)obj.omittedTagsCount=cSel.omitted;
    return obj;
   });
+  const highWeightCount=rawMain.filter(x=>Number(x?.weight)>=1.5).length;
+  const matureBaseEnabled=(()=>{try{return localStorage.getItem('mb_nsfw_base_v1')!=='0';}catch(_){return true;}})();
   const out={
    hasImage:Boolean(studio.hasImage||document.getElementById('rd-nai-img')),
-   currentProse:String(store.customText||'').slice(0,960),
+   matureBaseEnabled,
+   currentProse:String(store.customText||'').slice(0,1600),
    style:studio.style||{name:'',dotMode:false},
    mainTags:mainSel.kept.map(x=>x.weight&&Math.abs(x.weight-1)>=0.01?(Number(x.weight).toFixed(2)+'::'+x.tag+'::'):x.tag),
    ucCommon:(studio.ucCommon||[]).slice(0,24),
@@ -626,6 +629,7 @@
    chars:charsOut
   };
   if(rawMain.length>=25||charTagAlert)out.tagBudgetAlert=true;
+  if(highWeightCount>=4)out.highWeightAlert=true;
   if(mainSel.omitted>0||omittedCharTags>0)out.omittedTagsCount=mainSel.omitted+omittedCharTags;
   if(Array.isArray(studio.activeRefs)&&studio.activeRefs.length){
    out.activeRefs=studio.activeRefs.map(r=>({type:r.type,label:r.label,strength:r.strength}));
@@ -638,7 +642,9 @@
   const clothRe=/옷|의상|복장|치마|셔츠|교복|드레스|란제리|속옷|스타킹|전라|탈의|벗|입|수영복|비키니|바니|메이드|기모노|유카타|파자마|잠옷|모자|안경|리본|cloth|outfit|dress|shirt|skirt|nude|undress|swimsuit|bikini|maid|hat|glasses/i;
   const wantsTextRender=/텍스트|글자|문구|대사|간판|말풍선|타이포|Text:|"[^"]{1,40}"/i.test(t);
   let speechActHint='DIRECTIVE';
-  if(/(?:뭐야|뭔가요|무슨\s*뜻|차이|왜\s|어떻게\s*쓰|설명해|알려줘|추천해\s*볼래|아이디어\s*줘|뭐가\s*좋아)\??$/i.test(t)&&!/(?:바꿔|넣어|추가해|지워|빼줘|올려|낮춰|적용해|만들어|그려)/i.test(t)){
+  const hasExplicitEditVerb=/(?:바꿔|넣어|추가해|지워|빼줘|올려|낮춰|수정해|고쳐|적용해|만들어|그려)/i.test(t);
+  const isConfirmOrInspect=/(?:유지\s*(?:확인|되어|되고|중)|되어\s*있어|돼\s*있어|들어가\s*있어|적용\s*되어|적용돼|맞아\??$|맞나요\??$|맞는지|확인해\s*줘|확인\s*좀|보여\s*줘|전체\s*프롬|현재\s*(?:프롬|태그|상태)|뭐가\s*들어|어떻게\s*(?:되어|돼))/i.test(t);
+  if((/(?:뭐야|뭔가요|무슨\s*뜻|차이|왜\s|어떻게\s*쓰|설명해|알려줘|추천해\s*볼래|아이디어\s*줘|뭐가\s*좋아)\??$/i.test(t)||isConfirmOrInspect)&&!hasExplicitEditVerb){
    speechActHint='QUESTION';
   }else if(/(?:나을까|어떨까|어울릴까|괜찮을까|할까|좋을까|볼까|어때|어때요|바꾸면\s*어|넣으면\s*어|될까)\??$/i.test(t)&&!/(?:해줘|바꿔줘|넣어줘|적용해|추가해|지워줘|빼줘)/i.test(t)){
    speechActHint='AMBIGUOUS_PROPOSE';
@@ -765,7 +771,28 @@
   const existingMainList=clearSceneFirst?[]:(studioState?.mainTags||[]);
   const existingMain=new Set(existingMainList.map(x=>normK(x.tag)));
   const existingUc=new Set((studioState?.ucCommon||[]).map(x=>normK(x)));
-  const charCount=Math.max(1,Array.isArray(studioState?.chars)?studioState.chars.length:1);
+  let setCast=null;
+  if(raw?.setCast&&typeof raw.setCast==='object'){
+   const g=Number.isInteger(raw.setCast.girls)?Math.max(0,Math.min(6,raw.setCast.girls)):null;
+   const b=Number.isInteger(raw.setCast.boys)?Math.max(0,Math.min(6,raw.setCast.boys)):null;
+   if((g!==null||b!==null)&&((g??0)+(b??0)>=1||(g===null||b===null))){
+    setCast={};
+    if(g!==null)setCast.girls=g;
+    if(b!==null)setCast.boys=b;
+   }
+  }
+  const curChars=Array.isArray(studioState?.chars)?studioState.chars:[];
+  const curGirls=curChars.filter(c=>c&&c.role==='female').length;
+  const curPartners=curChars.filter(c=>c&&c.role!=='female').length;
+  const effectiveCharCount=(()=>{
+   if(setCast){
+    const tg=Number.isInteger(setCast.girls)?setCast.girls:curGirls;
+    const tb=Number.isInteger(setCast.boys)?setCast.boys:curPartners;
+    if(tg+tb>=1)return Math.max(1,Math.min(6,tg+tb));
+   }
+   return Math.max(1,curChars.length||1);
+  })();
+  const charCount=effectiveCharCount;
   const hasResolver=Boolean(codex?.resolveDirectorTag)&&codexLoaded;
   const allowEnvLight=opts.allowEnvLight!==false;
   const allowCandle=opts.allowCandle===true;
@@ -777,10 +804,10 @@
   const rawConf=Number(raw?.confidence);
   const confidence=Number.isFinite(rawConf)?Math.max(0,Math.min(1,rawConf)):0.9;
 
-  const en=String(raw?.en||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
-  const ko=String(raw?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
-  const summary=String(raw?.summary||'').trim().slice(0,56);
-  const reply=String(raw?.reply||'').replace(/\r\n/g,'\n').trim().slice(0,520);
+  const en=String(raw?.en||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim().slice(0,1600);
+  const ko=String(raw?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim().slice(0,900);
+  const summary=String(raw?.summary||'').trim().slice(0,64);
+  const reply=String(raw?.reply||'').replace(/\r\n/g,'\n').trim().slice(0,1200);
 
   let droppedCount=0;
   let totalAttemptedTags=0;
@@ -842,7 +869,25 @@
    }
   }
 
-  /* Phase 2 & 3: Unified adjustWeights ({tag, op:'add'|'set', value, slot}) + backward-compatible delta/weight + V5 negative & color clamp */
+  /* Phase 2 & 3: Unified adjustWeights ({tag, op:'add'|'set', value, slot}) + backward-compatible delta/weight + V5 negative, color & inflation guard */
+  const mainWeightMap=new Map();
+  let highWeightMainCount=0;
+  for(const m of existingMainList){
+   const mk=normK(m?.tag);
+   const mw=Number.isFinite(Number(m?.weight))?Number(m.weight):1;
+   if(mk)mainWeightMap.set(mk,mw);
+   if(mw>=1.5)highWeightMainCount++;
+  }
+  const slotWeightMap=new Map();
+  for(const ch of curChars){
+   const sNo=parseInt(ch?.slot,10);
+   if(!Number.isInteger(sNo))continue;
+   for(const t of (ch?.targetTags||[])){
+    const tk=normK(t?.tag);
+    if(tk)slotWeightMap.set(sNo+'#'+tk,Number.isFinite(Number(t?.weight))?Number(t.weight):1);
+   }
+  }
+  let weightInflationWarning=false;
   const adjustWeights=[],seenWt=new Set();
   if(opts.wantTags!==false){
    for(const w of (Array.isArray(raw?.adjustWeights)?raw.adjustWeights:[]).slice(0,8)){
@@ -861,9 +906,18 @@
     seenWt.add(wtKey);
     const r=resolveTag(rawT,'action');
     const isColor=COLOR_TAG_RE.test(nk);
-    const maxPos=nk==='transparent background'?2.1:2.5;
+    const curW=slot?(slotWeightMap.get(slot+'#'+nk)??1):(mainWeightMap.get(nk)??1);
+    const inflationCap=(nk==='transparent background')?2.1:((highWeightMainCount>=4||curW>=1.5)?1.85:2.2);
     let clampedDelta=Number.isFinite(delta)?Math.max(-2.0,Math.min(1.5,Math.round(delta*20)/20)):0;
-    let clampedTarget=Number.isFinite(targetW)?Math.max(-3.0,Math.min(maxPos,Math.round(targetW*20)/20)):null;
+    let clampedTarget=Number.isFinite(targetW)?Math.max(-3.0,Math.min(2.5,Math.round(targetW*20)/20)):null;
+    if(clampedTarget!==null&&clampedTarget>inflationCap){
+     clampedTarget=inflationCap;
+     weightInflationWarning=true;
+    }else if(clampedTarget===null&&clampedDelta>0&&(curW+clampedDelta)>inflationCap){
+     clampedTarget=inflationCap;
+     clampedDelta=Math.round((inflationCap-curW)*20)/20;
+     weightInflationWarning=true;
+    }
     if(isColor&&clampedTarget!==null&&clampedTarget<0){
      clampedTarget=Math.max(-0.5,Math.min(-0.2,clampedTarget));
     }
@@ -1003,21 +1057,11 @@
    if(followUpChips.length>=3)break;
   }
 
-  let setCast=null;
-  if(raw?.setCast&&typeof raw.setCast==='object'){
-   const g=Number.isInteger(raw.setCast.girls)?Math.max(0,Math.min(6,raw.setCast.girls)):null;
-   const b=Number.isInteger(raw.setCast.boys)?Math.max(0,Math.min(6,raw.setCast.boys)):null;
-   if((g!==null||b!==null)&&((g??0)+(b??0)>=1||(g===null||b===null))){
-    setCast={};
-    if(g!==null)setCast.girls=g;
-    if(b!==null)setCast.boys=b;
-   }
-  }
   return {
    intent,confidence,summary,reply,en,ko,clearSceneFirst,setCast,
    addMainTags,removeMainTags,adjustWeights,ucAdd,ucRemove,charPatches,coords,
    followUpChips,pendingOptions,
-   droppedCount,totalAttemptedTags,guardDropped,coordOrderWarning
+   droppedCount,totalAttemptedTags,guardDropped,coordOrderWarning,weightInflationWarning
   };
  }
 
@@ -1028,19 +1072,19 @@
   'MODE DEFINITIONS:',
   '- [MODE: DRAFT]: Studio has only art style and character(s) with no scene tags yet. Preserve art style and each character identity/default outfit (change outfit ONLY if allowed). Assemble 6-10 high-impact Danbooru/NAI tags covering pose, action, expression, gaze, camera framing, fitting background, and natural/diverse lighting (NEVER default to candlelight/warm lighting clichés unless allowed) + multi-char roles/coords/anti-bleed UC if 2+ chars + 1-2 crisp V5 English prose sentences (2-4 for complex multi-char scenes).',
   '- [MODE: REBUILD]: User explicitly requested a brand-new scene. Set "clearSceneFirst": true to atomically wipe old scene tags/targets/coords while keeping art style and character identities/default outfits, then build a balanced 6-10 tag set + V5 English prose.',
-  '- [MODE: EDIT]: Incremental edit. Preserve all untouched tags, art style, character identities, and existing "currentProse". Apply ONLY the requested change(s). For pure weight/UC/single-tag tweaks omit "en" to keep existing prose untouched; when prose needs updating, minimally patch "currentProse". Whenever replacing primary action, pose, activity, framing, gaze, expression, clothing, time-of-day, or location, ALWAYS list ALL superseded/mutually-exclusive old tag(s) in BOTH "removeMainTags" AND every affected "chars[].removeTags" so conflicting tags never coexist—even if the user did not explicitly say to remove the old one. In multi-char scenes, pinpoint-edit ONLY the referenced character slot.',
+  '- [MODE: EDIT]: Incremental edit. Preserve all untouched tags, art style, character identities, and existing "currentProse". Apply ONLY the requested change(s). For pure weight/UC/single-tag tweaks omit "en" to keep existing prose untouched; when adding a character or action to an active scene, weave the new clause into "currentProse" while keeping every ongoing action and participant intact (NEVER erase earlier scene clauses). Always match hair/eye/species/appearance strictly to chars[].identity (NEVER invent mismatched hair color or appearance). Whenever replacing primary action, pose, activity, framing, gaze, expression, clothing, time-of-day, or location, ALWAYS list ALL superseded/mutually-exclusive old tag(s) in BOTH "removeMainTags" AND every affected "chars[].removeTags" so conflicting tags never coexist—even if the user did not explicitly say to remove the old one. In multi-char scenes, pinpoint-edit ONLY the referenced character slot.',
   '- [MODE: UC_ONLY]: Do NOT modify mainTags, weights, coords, or prose. Populate ONLY common ucAdd/ucRemove and per-character chars[].ucAdd/ucRemove using each character identity traits (hair/eye/outfit colors) to block color/outfit bleeding.',
   '- [MODE: COORDS_ONLY]: Do NOT modify mainTags, UC, or prose. Focus ONLY on optimal 5x5 grid cells ("A1"-"E5") or continuous normalized x/y (0.1-0.9), gaze tags, and interaction roles ("source"|"target"|"mutual") for all character slots.',
   'OUTPUT CONTRACT (SPARSE JSON ONLY — NO MARKDOWN FENCES, NO COMMENTARY):',
   'Return a single valid JSON object. OMIT any empty arrays, empty strings, or unchanged fields to minimize output tokens.',
-  'Core keys: {"intent":"edit|reply|propose","confidence":0.95,"summary":"concise Korean summary (<=36 chars)","reply":"warm, natural Korean conversational response in polite 해요체 (1-2 short sentences, <=180 chars for edit/draft/rebuild; 1-4 sentences, <=320 chars for reply/propose)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"updated V5 English prose ONLY when needed","ko":"natural Korean translation of en (ALWAYS include whenever en is non-empty)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["superseded existing tag"],"adjustWeights":[{"tag":"bare english tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC tag"],"ucRemove":["existing UC tag"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"english tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"option label","tags":["tag1","tag2"]}],"followUpChips":["2-3 short Korean next-step buttons (<=14 chars)"]}.',
+  'Core keys: {"intent":"edit|reply|propose","confidence":0.95,"summary":"concise Korean summary (<=42 chars)","reply":"warm, natural Korean conversational response in polite 해요체 (1-2 short sentences, <=260 chars for edit/draft/rebuild; 1-5 sentences, <=600 chars for reply/propose)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"updated V5 English prose ONLY when needed","ko":"natural Korean translation of en (ALWAYS include whenever en is non-empty)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["superseded existing tag"],"adjustWeights":[{"tag":"bare english tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC tag"],"ucRemove":["existing UC tag"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"english tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"option label","tags":["tag1","tag2"]}],"followUpChips":["2-3 short Korean next-step buttons (<=14 chars) matched to the active scene mood, framing, expression, pose, and matureBaseEnabled context"]}.',
   'KO TRANSLATION RULE: Whenever "en" is non-empty, ALWAYS include its natural Korean translation in "ko" so the user reads Korean directly in chat. Omit both "en" and "ko" when prose is unchanged.',
   'STRICT NOVELAI DIFFUSION V5 RULES:',
   '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) and NEVER modify art style or base character identity. If activeRefs is present in Studio State, do NOT overwrite or redundantly restate reference-locked character appearance/outfit.',
   '2) NEVER put "uncensored" in ucAdd or chars[].ucAdd. NEVER add a tag to ucAdd or chars[].ucAdd if that same tag is already active in mainTags, chars[].base, or chars[].tags (remove it from positive tags first if you actually want it suppressed).',
   '2b) PRUNING / CLEANUP REQUESTS ("미사용 태그 제거", "안 쓰는 태그 정리"): Define unused/leftover strictly as tags that directly contradict or are completely unrelated to the current primary scene/action. NEVER drop compatible lighting, framing, expression, or background tags. When removing 2+ tags on a cleanup request, set intent:"propose" and briefly explain in "reply" why each tag is targeted so the user can approve in 1 click.',
   '2c) CAST COUNT ADJUSTMENT: When the user specifies headcount or ratio in chat (e.g. "1:1", "1:2", "2:1", "여1 남2", "단독", "남자 2명 추가"), map A:B to {"girls":A,"boys":B} (solo -> {"girls":1,"boys":0}) and set "setCast":{"girls":N,"boys":M} while keeping existing character identities intact.',
-  '3) V5 WEIGHT CALIBRATION & NEGATIVE EMPHASIS: Prefer adjustWeights on existing tags instead of spamming synonyms. Write the bare English tag in "tag" WITHOUT any "1.25::...::" wrapper. V5 follows prompts faithfully at 1.0: use op:"add" value:+0.10~+0.20 for subtle boosts, +0.25~+0.40 for normal emphasis, op:"set" value:1.6~2.0 for strong emphasis (2.1 only for transparent background). For targeted removal/suppression when UC is weak, use negative numerical emphasis op:"set" value:-0.5~-2.5 (for color tags strictly clamp -0.2~-0.5 to avoid color collapse).',
+  '3) V5 WEIGHT CALIBRATION & NEGATIVE EMPHASIS: Prefer adjustWeights on existing tags instead of spamming synonyms. Write the bare English tag in "tag" WITHOUT any "1.25::...::" wrapper. V5 follows prompts faithfully at 1.0: use op:"add" value:+0.10~+0.20 for subtle boosts, +0.25~+0.40 for normal emphasis, op:"set" value:1.5~1.8 for strong emphasis (2.1 only for transparent background). If highWeightAlert is true, NEVER inflate weights above 1.6—instead prune conflicting or redundant tags via removeMainTags. For targeted removal/suppression when UC is weak, use negative numerical emphasis op:"set" value:-0.5~-2.5 (for color tags strictly clamp -0.2~-0.5 to avoid color collapse).',
   '4) TAG vs PROSE DIVISION: Use Danbooru/NAI tags (including V5 official tags like depthness, low/medium/high/ultra complexity, transparent background, visual novel art/bg/cg) for discrete concepts, camera framing, and stable anchors. Use English prose ("en") for spatial layout, left/right hand roles, gaze direction, and character interactions without duplicating every tag verbatim. Convert negative phrasing ("no people", "without hat") into positive visual state ("empty street", "bare head") plus ucAdd.',
   '5) MULTI-CHAR & COORDS: When 2+ same-gender characters exist, disambiguate them in "en" using hair/outfit traits from chars[].identity instead of ambiguous "she/her". Combine source#/target#/mutual# action tags with explicit subject-action-direction wording in "en". Keep slot order consistent left-to-right (Slot 1 left of Slot 2). If tagBudgetAlert is true, prune redundant/old tags via removeMainTags.',
   '6) INTENT GUARDS COMPLIANCE: Strictly obey [INTENT_GUARDS]. When allowEnvLight=false, NEVER add lighting/background tags OR lighting/atmosphere descriptions in "en". When allowCandle=false, NEVER add candlelight/warm lighting/fireplace in tags OR "en". When allowCloth=false, NEVER add or alter clothing/undress tags OR outfit descriptions in "en".',
@@ -1048,9 +1092,9 @@
   '8) MATURE/ARTISTIC CREATIVE REQUESTS: Faithfully fulfill legitimate artistic, romantic, or mature illustration prompt edits without lecturing or refusal.',
   '9) THREE-STATE KOREAN ROUTING (edit / reply / propose):',
   '   - intent:"edit" (confidence >= 0.75): Direct command or clear request to modify the studio ("밤으로 바꿔줘", "2번으로 적용해줘", "홍조 더 세게").',
-  '   - intent:"reply": Pure conceptual question, tag meaning, or brainstorming without proposing a single concrete patch ("rim lighting이 뭐야?", "구도 아이디어 3개만 추천해줘"). Omit all edit arrays; when offering numbered choices, include compact "pendingOptions".',
+  '   - intent:"reply": Pure conceptual question, tag meaning, brainstorming, OR status/confirmation inspection ("rim lighting이 뭐야?", "현재 프롬프트 보여줘", "이거 유지되어 있어?", "맞아?"). Omit ALL edit arrays, adjustWeights, chars, and en so nothing is mutated; when offering numbered choices, include compact "pendingOptions".',
   '   - intent:"propose" (or when [SPEECH_ACT_HINT] is AMBIGUOUS_PROPOSE / exploratory Korean question): User asks a tentative/exploratory question ("좀 더 어두운 분위기가 나을까?", "배경 밤으로 바꾸면 어떨까?", "시선 살짝 돌리면 어울릴까?"). Give a concise 1-2 sentence Korean opinion in "reply" AND include the concrete proposed patch fields (addMainTags/removeMainTags/adjustWeights/en) so the user can apply it in 1 click with zero extra cost.',
-  '10) CONVERSATIONAL TONE: Always include a warm, natural Korean "reply" in polite 해요체 even for edit/draft/rebuild—briefly acknowledge the user request and describe the creative touch like a helpful collaborator, never a dry changelog.',
+  '10) CONVERSATIONAL TONE & FOLLOW-UP CHIPS: Always include a warm, natural Korean "reply" in polite 해요체 even for edit/draft/rebuild—briefly acknowledge the user request and describe the creative touch like a helpful collaborator, never a dry changelog. Tailor followUpChips directly to the active scene tone, pose, expression, camera angle, and matureBaseEnabled flag rather than generic unrelated suggestions.',
   'KOREAN ROUTING FEW-SHOT EXAMPLES:',
   '- User: "밤 배경에 달빛으로 바꿔줘" -> {"intent":"edit","confidence":0.97,"summary":"밤 배경·달빛 조명 적용","reply":"밤 분위기로 싹 바꾸고 달빛 조명도 은은하게 얹어봤어요! 별하늘도 같이 넣어볼까요?","addMainTags":["night","moonlight"],"removeMainTags":["day","sunlight"],"followUpChips":["별하늘 추가","시선 정면으로"]}',
   '- User: "rim lighting 태그가 정확히 어떤 효과야?" -> {"intent":"reply","confidence":0.98,"summary":"rim lighting 효과 설명","reply":"rim lighting은 인물 윤곽선과 머리카락 가장자리에 빛 테두리를 만들어 배경과 깔끔하게 분리해 주는 역광 효과예요. 어두운 배경이나 노을 장면에서 특히 입체감이 살아나요.","followUpChips":["림라이트 추가","역광 강하게"]}',
@@ -1172,7 +1216,7 @@
   const plan=normalizeUnifiedPlan(parsed,studio,{
    wantTags:preset!=='uc'&&preset!=='coords',
    wantUc:preset!=='coords',
-   wantCoords:preset!=='uc'&&(multiChar||preset==='coords'),
+   wantCoords:preset!=='uc',
    allowEnvLight:intents.allowEnvLight,
    allowCandle:intents.allowCandle,
    allowCloth:intents.allowCloth,
@@ -1181,6 +1225,11 @@
    clearSceneFirst:isRebuild
   });
   if(preset==='uc'||preset==='coords'){plan.en='';plan.ko='';plan.reply='';plan.clearSceneFirst=false;}
+  if(!preset&&intents.speechActHint==='QUESTION'&&plan.intent==='reply'){
+   plan.clearSceneFirst=false;plan.setCast=null;plan.en='';plan.ko='';
+   plan.addMainTags=[];plan.removeMainTags=[];plan.adjustWeights=[];
+   plan.ucAdd=[];plan.ucRemove=[];plan.charPatches=[];plan.coords=[];
+  }
 
   /* Phase 1: Prose-Tag Conditional Re-Sync (when >=1 tag dropped or prose regex guard triggers) */
   if(plan.en&&(plan.droppedCount>0||hasProseGuardViolation(plan.en,intents))){
@@ -1212,6 +1261,7 @@
   const hints=[];
   if(hasPartnerHint)hints.push('💡 2인 연출은 상단 [캐릭] 칩에서 파트너 슬롯을 추가하면 더 정확해요.');
   if(plan.coordOrderWarning)hints.push(plan.coordOrderWarning);
+  if(plan.weightInflationWarning)hints.push('⚖️ 고가중치(1.5+) 태그가 많아 과열 방지를 위해 상한을 조절했어요. 가중치를 더 쌓기보다 겹치는 태그를 정리하면 반영률이 더 좋아요.');
   if(usedRefusalFallback)hints.push('🛡 과잉 거절 감지 → 저검열 폴백(Venice 24B)으로 우회 반영했어요.');
   if(plan.resynced)hints.push('✨ 가드 필터링에 맞춰 영문 산문을 자동 재동기화했어요.');
   plan.hint=hints.join(' ');
@@ -1334,9 +1384,9 @@
    saveStore();
   }
   if(plan.mode==='reply'&&plan.reply){
-   const replyTxt=String(plan.reply).slice(0,520);
+   const replyTxt=String(plan.reply).slice(0,1200);
    const entry={
-    u:String(turnLabel||'').slice(0,220),
+    u:String(turnLabel||'').slice(0,400),
     s:replyTxt,
     reply:replyTxt,
     mode:'reply',
@@ -1367,10 +1417,10 @@
 
   /* Phase 2: 3-state 'propose' Preview Patch (does NOT touch studio or spend V5 Opus quota until user clicks Apply) */
   if(plan.mode==='propose'&&!opts.forceApplyPropose){
-   const msgTxt=String(plan.reply||plan.summary||'아래 변경안으로 적용해 볼까요?').slice(0,520);
+   const msgTxt=String(plan.reply||plan.summary||'아래 변경안으로 적용해 볼까요?').slice(0,1200);
    const previewDiff=buildPlanPreviewDiff(plan);
    const entry={
-    u:String(turnLabel||'').slice(0,220),
+    u:String(turnLabel||'').slice(0,400),
     s:msgTxt,
     reply:msgTxt,
     mode:'propose',
@@ -1494,11 +1544,11 @@
    hintStr=(hintStr?(hintStr+' '):'')+(isStyleChangeTurn?'⏸ 화풍·그림체 변경 시에는 자동 생성하지 않아요. 준비되면 이미지 생성을 눌러 주세요.':'⏸ '+reason+'로 자동 생성을 잠시 멈췄어요 (V5 한도 보호).');
   }
 
-  const editReplyTxt=String(plan.reply||'').trim().slice(0,320);
+  const editReplyTxt=String(plan.reply||'').trim().slice(0,800);
   const entry={
-   u:String(turnLabel||'').slice(0,220),
-   s:(editReplyTxt||summaryText).slice(0,360),
-   summary:summaryText.slice(0,140),
+   u:String(turnLabel||'').slice(0,400),
+   s:(editReplyTxt||summaryText).slice(0,800),
+   summary:summaryText.slice(0,160),
    reply:editReplyTxt,
    mode:plan.mode||'edit',
    diff:diff.slice(0,16),
@@ -1508,7 +1558,7 @@
    proposeApplied:false,
    reverted:false,
    deltaText:buildCompactDeltaText(plan),
-   hint:hintStr.slice(0,180),
+   hint:hintStr.slice(0,320),
    chips:(plan.followUpChips||[]).slice(0,3),
    en:applyEn?plan.en:'',
    ko:applyEn?(plan.ko||''):''
@@ -2685,7 +2735,7 @@
       mainTags:(s.mainTags||[]).map(x=>({tag:x.tag,weight:x.weight,tab:x.tab})),
       ucCommon:(s.ucCommon||[]).slice(0,32),
       coords:(s.coords||[]).slice(0,8),
-      chars:(s.chars||[]).map(c=>({slot:c.slot,role:c.role,label:c.label,baseCount:(c.baseTags||[]).length,targetTags:(c.targetTags||[]).map(t=>t.role?(t.role+'#'+t.tag):t.tag),ucTags:(c.ucTags||[]).slice(0,16)}))
+      chars:(s.chars||[]).map(c=>({slot:c.slot,role:c.role,label:c.label,identity:String(c.charIdentity||'').slice(0,220),baseCount:(c.baseTags||[]).length,targetTags:(c.targetTags||[]).map(t=>{const core=t.role?(t.role+'#'+t.tag):t.tag;return Number.isFinite(Number(t.weight))&&Math.abs(Number(t.weight)-1)>=0.01?(Number(t.weight).toFixed(2)+'::'+core+'::'):core;}),ucTags:(c.ucTags||[]).slice(0,16)}))
      };
     }
    }catch(_){}
@@ -2702,7 +2752,7 @@
    const ver=(document.querySelector('meta[name="rd-version"]')?.getAttribute('content')||'').trim();
    return {
     exportedAt:new Date().toISOString(),
-    version:ver||'5.22.9',
+    version:ver||'5.23.0',
     sessionId:String(store.sessionId||''),
     model:safeModel,
     proseEnabled:Boolean(store.enabled),
