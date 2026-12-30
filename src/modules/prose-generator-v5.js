@@ -1022,15 +1022,15 @@
  }
 
  function isBarSendMode(){
-  return Boolean(isAssistDockOpen()&&!dockBusy&&barRefs?.inp);
+  return Boolean(!dockBusy&&barRefs?.inp);
  }
 
  function syncChatBar(){
   if(!barEl||!barRefs)return;
   const openNow=isAssistDockOpen();
   if(!openNow||dockBusy||document.activeElement!==barRefs.inp)barFocused=false;
-  const sendMode=openNow&&!dockBusy;
-  const mode=openNow?'send':'closed';
+  const sendMode=!dockBusy;
+  const mode='send';
   const hasChat=Array.isArray(store.chatLog)&&store.chatLog.length>0;
   const hasProse=Boolean(store.enabled&&getActiveClause());
   barEl.classList.toggle('is-open',openNow);
@@ -1038,11 +1038,11 @@
   barEl.classList.toggle('has-active',Boolean(openNow||hasChat||hasProse));
   if(barLastMode!==mode){
    barLastMode=mode;
-   barRefs.icoBtn.replaceChildren(mode==='send'?mkToolbarSvg('send',17):mkDirectorIconSvg(17));
+   barRefs.icoBtn.replaceChildren(mkToolbarSvg('send',17));
   }
-  barRefs.icoBtn.disabled=Boolean(openNow&&dockBusy);
+  barRefs.icoBtn.disabled=Boolean(dockBusy);
   barRefs.icoBtn.setAttribute('aria-pressed','false');
-  const btnLbl=openNow?'전송':'AI 채팅 열기';
+  const btnLbl='전송';
   barRefs.icoBtn.setAttribute('aria-label',btnLbl);
   barRefs.icoBtn.title=btnLbl;
   barRefs.inp.readOnly=!openNow;
@@ -1151,6 +1151,11 @@
   form.append(inp);
 
   const icoBtn=mkBtn('','mb52143-bar-ico',()=>{
+   if(!isAssistDockOpen()){
+    openAssistDock(icoBtn,{fromBarFocus:true});
+    if((inp.value||'').trim())submitBar();
+    return;
+   }
    if(isBarSendMode()){
     submitBar();
     return;

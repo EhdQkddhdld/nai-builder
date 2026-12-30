@@ -4844,20 +4844,14 @@
    const syncGrabberState=()=>{
     const g=dock.querySelector('.mb513-dock-grabber');
     if(!g)return;
-    const hint=g.querySelector('.mb513-dock-hint');
     const expanded=document.body.classList.contains('mb513-tray-expanded');
     const aiExpanded=document.body.classList.contains('mb52155-ai-expanded');
     const folded=document.body.classList.contains('mb513-dock-folded');
     const isAi=document.body.classList.contains('mb52141-ai-open');
     g.dataset.state=expanded?'expanded':(aiExpanded?'ai-expanded':(folded?'folded':'open'));
     g.setAttribute('aria-expanded',String(!folded));
-    if(hint){
-     if(expanded)hint.textContent='▶ 우로 스와이프 · ▼ AI 채팅으로';
-     else if(aiExpanded)hint.textContent='▼ 아래로 내려서 기본 크기로';
-     else if(folded)hint.textContent=isAi?'▲ 위로 올려서 AI 채팅 펼치기':'▲ 위로 올려서 12탭 펼치기';
-     else if(isAi)hint.textContent='◀ 12탭 · ▲채팅 · ▼이미지 · 프롬프트 ▶';
-     else hint.textContent='▲ 전체 프롬프트 · ▼ 이미지 · 챗탭 ▶';
-    }
+    const lbl=expanded?'전체 프롬프트 펼침 핸들':(aiExpanded?'채팅 크게 보기 핸들':(folded?'이미지 크게 보기 핸들':(isAi?'AI 채팅 스와이프 핸들':'12탭 스와이프 핸들')));
+    g.setAttribute('aria-label',lbl);
    };
    dock._mb513SyncGrabber=syncGrabberState;
    let inDragPreview=false,lastOpenStageH=0;
@@ -4870,6 +4864,7 @@
    };
    const setTrayOpen=(open,skipPulse)=>{
     if(tray.hidden)return;
+    if(!open)document.body.classList.remove('mb52156-tray-keep-pos');
     const prevOpen=!list.hidden;
     list.hidden=!open;
     syncTrayExpandClass();
@@ -5055,8 +5050,7 @@
     grabber.className='mb513-dock-grabber';
     grabber.setAttribute('aria-label','전체 프롬프트 · 12탭 스와이프 손잡이');
     grabber.append(
-     node('span',null,'mb513-dock-pill',''),
-     node('span',null,'mb513-dock-hint','▼ 내려서 이미지창 크게')
+     node('span',null,'mb513-dock-pill','')
     );
     dock.prepend(grabber);
 window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.());
@@ -5165,6 +5159,48 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       }
      }
     };
+    let savedHandlePos='open',lastHSwipeT=0;
+    const handleHorizontalSwipe=dx=>{
+     const nowT=performance.now();
+     if(nowT-lastHSwipeT<180)return;
+     lastHSwipeT=nowT;
+     const haptic=()=>{try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}};
+     const isAi=document.body.classList.contains('mb52141-ai-open');
+     const isTray=document.body.classList.contains('mb513-tray-expanded');
+     if(isTray&&dx>0){
+      haptic();
+      document.body.classList.remove('mb52156-tray-keep-pos');
+      setTrayOpen(false,true);
+      if(!isAi)window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
+      document.body.classList.toggle('mb52155-ai-expanded',savedHandlePos==='ai-expanded');
+      document.body.classList.toggle('mb513-dock-folded',savedHandlePos==='folded');
+      syncGrabberState();
+     }else if(isAi&&!isTray&&dx>0){
+      haptic();
+      document.body.classList.remove('mb52155-ai-expanded','mb52156-tray-keep-pos');
+      window.rdCloseAiAssistDock?.({userToggle:true});
+      syncGrabberState();
+     }else if(isAi&&!isTray&&dx<0){
+      haptic();
+      savedHandlePos=document.body.classList.contains('mb52155-ai-expanded')?'ai-expanded':(document.body.classList.contains('mb513-dock-folded')?'folded':'open');
+      if(!tray.hidden){
+       if(savedHandlePos==='ai-expanded'){
+        document.body.classList.remove('mb52155-ai-expanded','mb52156-tray-keep-pos');
+       }else{
+        document.body.classList.add('mb52156-tray-keep-pos');
+       }
+       setTrayOpen(true,true);
+       syncGrabberState();
+      }else{
+       window.rdShowStudioPrompt?.();
+      }
+     }else if(!isAi&&!isTray&&dx<0){
+      haptic();
+      document.body.classList.remove('mb52156-tray-keep-pos');
+      window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
+      syncGrabberState();
+     }
+    };
     const onSwipeStart=e=>{
      if(e.touches.length!==1||document.body.classList.contains('mb513-tag-dragging'))return;
      vFromList=e.currentTarget===list;
@@ -5271,32 +5307,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const haptic=()=>{try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}};
      if(wasHDrag){
       if(Math.abs(dx)>=42&&Math.abs(dx)>Math.abs(dy)*1.15){
-       const isAi=document.body.classList.contains('mb52141-ai-open');
-       const isTray=document.body.classList.contains('mb513-tray-expanded');
-       if(isTray&&dx>0){
-        haptic();
-        setTrayOpen(false,true);
-        if(!isAi)window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
-        syncGrabberState();
-       }else if(isAi&&!isTray&&dx>0){
-        haptic();
-        document.body.classList.remove('mb52155-ai-expanded');
-        window.rdCloseAiAssistDock?.({userToggle:true});
-        syncGrabberState();
-       }else if(isAi&&!isTray&&dx<0){
-        haptic();
-        document.body.classList.remove('mb52155-ai-expanded');
-        if(!tray.hidden){
-         setTrayOpen(true,true);
-         syncGrabberState();
-        }else{
-         window.rdShowStudioPrompt?.();
-        }
-       }else if(!isAi&&!isTray&&dx<0){
-        haptic();
-        window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
-        syncGrabberState();
-       }
+       handleHorizontalSwipe(dx);
       }
       setTimeout(()=>{suppressGrabClick=false;},60);
       return;
@@ -5387,6 +5398,32 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     };
     [grabber,summary,list].forEach(el=>{
      el.addEventListener('touchstart',onSwipeStart,{passive:true});
+    // v5.21.56: Expand horizontal swipe zone from grabber down through chat pane & dock
+    let dhx0=0,dhy0=0,dhTrack=false,dhLocked=false;
+    dock.addEventListener('touchstart',e=>{
+     if(e.touches.length!==1||document.body.classList.contains('mb513-tag-dragging'))return;
+     const t=e.target;
+     if(!t||t.closest('.mb513-dock-grabber,.mb551-tray-summary,input,textarea,select,[contenteditable]'))return;
+     dhx0=e.touches[0].clientX;dhy0=e.touches[0].clientY;dhTrack=true;dhLocked=false;
+    },{passive:true});
+    dock.addEventListener('touchmove',e=>{
+     if(!dhTrack||!e.touches.length)return;
+     const dx=e.touches[0].clientX-dhx0,dy=e.touches[0].clientY-dhy0;
+     if(!dhLocked){
+      if(Math.abs(dx)<12&&Math.abs(dy)<12)return;
+      if(Math.abs(dx)>Math.abs(dy)*1.25){dhLocked=true;}
+      else{dhTrack=false;}
+     }
+    },{passive:true});
+    dock.addEventListener('touchend',e=>{
+     if(!dhTrack||!e.changedTouches.length){dhTrack=false;dhLocked=false;return;}
+     const dx=e.changedTouches[0].clientX-dhx0,dy=e.changedTouches[0].clientY-dhy0;
+     const ok=dhLocked&&Math.abs(dx)>=44&&Math.abs(dx)>Math.abs(dy)*1.2;
+     dhTrack=false;dhLocked=false;
+     if(ok)handleHorizontalSwipe(dx);
+    },{passive:true});
+    dock.addEventListener('touchcancel',()=>{dhTrack=false;dhLocked=false;},{passive:true});
+
      el.addEventListener('touchmove',onSwipeMove,{passive:true});
      el.addEventListener('touchcancel',onSwipeCancel,{passive:true});
      el.addEventListener('touchend',onSwipeEnd,{passive:true});
