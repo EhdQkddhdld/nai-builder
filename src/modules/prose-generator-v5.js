@@ -1039,7 +1039,7 @@
   '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) and NEVER modify art style or base character identity. If activeRefs is present in Studio State, do NOT overwrite or redundantly restate reference-locked character appearance/outfit.',
   '2) NEVER put "uncensored" in ucAdd or chars[].ucAdd. NEVER add a tag to ucAdd or chars[].ucAdd if that same tag is already active in mainTags, chars[].base, or chars[].tags (remove it from positive tags first if you actually want it suppressed).',
   '2b) PRUNING / CLEANUP REQUESTS ("미사용 태그 제거", "안 쓰는 태그 정리"): Define unused/leftover strictly as tags that directly contradict or are completely unrelated to the current primary scene/action. NEVER drop compatible lighting, framing, expression, or background tags. When removing 2+ tags on a cleanup request, set intent:"propose" and briefly explain in "reply" why each tag is targeted so the user can approve in 1 click.',
-  '2c) CAST COUNT ADJUSTMENT: When the user asks to add/remove people in chat (e.g. "남자 2명 추가", "1:1로 줄여줘"), set "setCast":{"girls":N,"boys":M} while keeping existing character identities intact.',
+  '2c) CAST COUNT ADJUSTMENT: When the user specifies headcount or ratio in chat (e.g. "1:1", "1:2", "2:1", "여1 남2", "단독", "남자 2명 추가"), map A:B to {"girls":A,"boys":B} (solo -> {"girls":1,"boys":0}) and set "setCast":{"girls":N,"boys":M} while keeping existing character identities intact.',
   '3) V5 WEIGHT CALIBRATION & NEGATIVE EMPHASIS: Prefer adjustWeights on existing tags instead of spamming synonyms. Write the bare English tag in "tag" WITHOUT any "1.25::...::" wrapper. V5 follows prompts faithfully at 1.0: use op:"add" value:+0.10~+0.20 for subtle boosts, +0.25~+0.40 for normal emphasis, op:"set" value:1.6~2.0 for strong emphasis (2.1 only for transparent background). For targeted removal/suppression when UC is weak, use negative numerical emphasis op:"set" value:-0.5~-2.5 (for color tags strictly clamp -0.2~-0.5 to avoid color collapse).',
   '4) TAG vs PROSE DIVISION: Use Danbooru/NAI tags (including V5 official tags like depthness, low/medium/high/ultra complexity, transparent background, visual novel art/bg/cg) for discrete concepts, camera framing, and stable anchors. Use English prose ("en") for spatial layout, left/right hand roles, gaze direction, and character interactions without duplicating every tag verbatim. Convert negative phrasing ("no people", "without hat") into positive visual state ("empty street", "bare head") plus ucAdd.',
   '5) MULTI-CHAR & COORDS: When 2+ same-gender characters exist, disambiguate them in "en" using hair/outfit traits from chars[].identity instead of ambiguous "she/her". Combine source#/target#/mutual# action tags with explicit subject-action-direction wording in "en". Keep slot order consistent left-to-right (Slot 1 left of Slot 2). If tagBudgetAlert is true, prune redundant/old tags via removeMainTags.',
@@ -1479,13 +1479,19 @@
   if(applyEn)parts.push('자연어');
   const summaryText=plan.summary||(parts.length?parts.join(' · '):'프롬프트 반영 완료');
 
-  /* Phase 2: autoGen protection gate (pause on conflicts or >=50% guard drops to protect V5 Opus quota) */
+  /* Phase 2: autoGen protection gate (pause on style changes, conflicts, or >=50% guard drops to protect V5 Opus quota) */
+  const STYLE_TURN_RE=/(?:화풍|그림체|작화|아트\s*스타일|스타일|작가|art\s*style|artist|셀\s*채색|수채화|유화|반실사|도트풍?|픽셀\s*아트|애니풍|선화)/i;
+  const KEEP_STYLE_RE=/(?:화풍|그림체|작화|스타일)\s*(?:은|는)?\s*(?:유지|그대로|냅두|놔두|건들지|바꾸지)/i;
+  const STYLE_TAG_RE=/(?:^artist:|style$|coloring$|lineart|cel\s+shading|watercolor|oil\s+painting|pixel\s+art|sketch|impasto|flat\s+color|semi-?realistic|photorealistic|monochrome|greyscale|pastel\s+colors?|anime\s+coloring|painting\s*\(medium\))/i;
+  const touchedMainTags=[...(plan.addMainTags||[]),...(plan.removeMainTags||[])].map(x=>stripWeightWrapper(x.tag||'').trim()).filter(Boolean);
+  const styleOnlyPatch=touchedMainTags.length>0&&!(plan.charPatches||[]).length&&!(plan.coords||[]).length&&!plan.clearSceneFirst&&touchedMainTags.every(t=>STYLE_TAG_RE.test(t));
+  const isStyleChangeTurn=Boolean((STYLE_TURN_RE.test(String(turnLabel||''))&&!KEEP_STYLE_RE.test(String(turnLabel||'')))||styleOnlyPatch);
   const dropRatio=(plan.totalAttemptedTags>0)?((plan.guardDropped?.length||0)/plan.totalAttemptedTags):0;
-  const pauseAutoGen=Boolean(conflicts.length>0||dropRatio>=0.5);
+  const pauseAutoGen=Boolean(isStyleChangeTurn||conflicts.length>0||dropRatio>=0.5);
   let hintStr=String(plan.hint||'');
   if(pauseAutoGen&&store.autoGen){
-   const reason=conflicts.length>0?'태그 충돌 감지':'의도 가드 다수 제외';
-   hintStr=(hintStr?(hintStr+' '):'')+'⏸ '+reason+'로 자동 생성을 잠시 멈췄어요 (V5 한도 보호).';
+   const reason=isStyleChangeTurn?'화풍·그림체 변경':(conflicts.length>0?'태그 충돌 감지':'의도 가드 다수 제외');
+   hintStr=(hintStr?(hintStr+' '):'')+(isStyleChangeTurn?'⏸ 화풍·그림체 변경 시에는 자동 생성하지 않아요. 준비되면 이미지 생성을 눌러 주세요.':'⏸ '+reason+'로 자동 생성을 잠시 멈췄어요 (V5 한도 보호).');
   }
 
   const editReplyTxt=String(plan.reply||'').trim().slice(0,320);
@@ -1819,14 +1825,23 @@
   return false;
  }
 
- let pipDismissedUrl='';
+ let pipStageObs=null;
  function syncPipPreview(){
   if(!dockRefs?.pipWrap||!dockRefs?.pipImg)return;
-  const curUrl=window.rdNai?.getCurUrl?.()||'';
-  const show=Boolean(curUrl&&curUrl!==pipDismissedUrl);
-  if(show&&dockRefs.pipImg.src!==curUrl)dockRefs.pipImg.src=curUrl;
+  const stageImgSrc=document.getElementById('rd-nai-img')?.getAttribute('src')||'';
+  const curUrl=window.rdNai?.getCurUrl?.()||stageImgSrc||'';
+  const show=Boolean(curUrl);
+  if(show&&dockRefs.pipImg.getAttribute('src')!==curUrl)dockRefs.pipImg.src=curUrl;
+  else if(show&&dockRefs.pipImg.complete&&dockRefs.pipImg.naturalWidth)dockRefs.pipImg.dispatchEvent(new Event('load'));
   dockRefs.pipWrap.hidden=!show;
   dockRefs.stream?.classList.toggle('has-pip',show);
+  if(!pipStageObs){
+   const stageEl=document.getElementById('rd-nai-stage');
+   if(stageEl&&typeof MutationObserver==='function'){
+    pipStageObs=new MutationObserver(()=>{syncPipPreview();});
+    pipStageObs.observe(stageEl,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+   }
+  }
  }
 
  function syncAiToolbarSeed(){
@@ -1849,8 +1864,6 @@
 
  if(typeof window!=='undefined'){
   window.addEventListener('rd:gallery-updated',()=>{
-   const cur=window.rdNai?.getCurUrl?.()||'';
-   if(cur&&cur!==pipDismissedUrl)pipDismissedUrl='';
    syncPipPreview();
   });
  }
@@ -1882,7 +1895,8 @@
    const stState=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[]};
    const hasScene=Boolean((stState.mainTags&&stState.mainTags.length)||String(store.customText||'').trim());
    const hasChat=Boolean(store.chatLog?.length||store.chatHistory?.length||String(store.dirInput||'').trim());
-   if(!hasScene&&!hasChat&&!undoneBubbleStack.length){
+   const hasImage=Boolean(window.rdNai?.getCurUrl?.()||document.getElementById('rd-nai-img'));
+   if(!hasScene&&!hasChat&&!hasImage&&!undoneBubbleStack.length){
     window.rdToast?.('이미 새 작업 상태예요','warn');
     return;
    }
@@ -1894,14 +1908,16 @@
    store.dirInput='';store.customText='';store.koBackText='';store.sourceKind='';store.enabled=false;
    store.sessionId=makeSessionUuid();
    saveStore();
+   window.rdNai?.resetRefineSession?.();
    window.rdNai?.newWorkGroup?.();
    window.generate?.();
    window.rdSyncCoordBadges?.();
    window.rdSyncCanvasDock?.();
    window.rdFlowSyncStudioBadges?.();
+   syncPipPreview();
    dockStatusMsg='';dockStatusKind='muted';
    paintAssistDock();
-   window.rdToast?.('새 작업을 시작했어요 (화풍·캐릭터 유지, 되돌리기 가능)','ok');
+   window.rdToast?.('새 작업을 시작했어요 (화면·챗 초기화, 화풍·캐릭터 유지)','ok');
   });
   clearBtn.append(mkToolbarSvg('chatClear',18));
   clearBtn.setAttribute('aria-label','새 작업 (장면·챗 초기화)');
@@ -1932,25 +1948,129 @@
   creditBar.hidden=true;
   topMetaRow.append(seedBar,creditBar);
 
-  /* Floating PiP image preview when chat is expanded all the way up (tap -> lightbox) */
+  /* Draggable + edge-stashable floating PiP preview (drag to move, push to edge to stash, tap -> lightbox) */
   const pipWrap=mkEl('div','mb5222-pip-wrap');
   pipWrap.id='mb5222-pip-wrap';
   pipWrap.hidden=true;
+  let pipDragged=false,pipStashed='';
   const pipImgBtn=mkBtn('','mb5222-pip-btn',()=>{
+   if(pipDragged){pipDragged=false;return;}
+   if(pipStashed){unstashPip();return;}
    window.rdNai?.openFullscreen?.();
   });
-  pipImgBtn.setAttribute('aria-label','생성 이미지 크게 보기');
+  pipImgBtn.setAttribute('aria-label','생성 이미지 크게 보기 (드래그하여 이동 · 옆으로 밀어 숨기기)');
   const pipImg=document.createElement('img');
   pipImg.className='mb5222-pip-img';
   pipImg.alt='현재 생성 이미지';
+  pipImg.draggable=false;
+  const syncPipOrient=()=>{
+   const nw=pipImg.naturalWidth||0,nh=pipImg.naturalHeight||0;
+   if(!nw||!nh)return;
+   const r=nw/nh;
+   const orient=r>1.14?'landscape':(r<0.88?'portrait':'square');
+   pipWrap.dataset.orient=orient;
+   if(!pipStashed&&pipWrap.style.left){
+    const b=getPipBounds();
+    const curL=parseFloat(pipWrap.style.left);
+    const curT=parseFloat(pipWrap.style.top);
+    if(Number.isFinite(curL))pipWrap.style.setProperty('left',Math.round(Math.max(6,Math.min(b.maxL,curL)))+'px','important');
+    if(Number.isFinite(curT))pipWrap.style.setProperty('top',Math.round(Math.max(6,Math.min(b.maxT,curT)))+'px','important');
+   }
+  };
+  pipImg.addEventListener('load',syncPipOrient);
   pipImgBtn.append(pipImg);
-  const pipClose=mkBtn('×','mb5222-pip-close',(ev)=>{
-   ev.stopPropagation();
-   pipDismissedUrl=window.rdNai?.getCurUrl?.()||'__dismissed';
-   syncPipPreview();
-  });
-  pipClose.setAttribute('aria-label','미리보기 숨기기');
-  pipWrap.append(pipImgBtn,pipClose);
+  const pipHandle=mkBtn('','mb5222-pip-handle',()=>{unstashPip();});
+  pipHandle.setAttribute('aria-label','숨긴 미리보기 다시 꺼내기');
+  pipHandle.hidden=true;
+  pipWrap.append(pipImgBtn,pipHandle);
+  const getPipBounds=()=>{
+   const host=pipWrap.offsetParent||chatBox;
+   const hw=host?.clientWidth||320,hh=host?.clientHeight||420;
+   const pw=pipWrap.offsetWidth||116,ph=pipWrap.offsetHeight||158;
+   return {hw,hh,pw,ph,maxL:Math.max(6,hw-pw-6),maxT:Math.max(6,hh-ph-6)};
+  };
+  const unstashPip=()=>{
+   if(!pipStashed)return;
+   const side=pipStashed;
+   pipStashed='';
+   pipWrap.classList.remove('is-stashed-left','is-stashed-right');
+   pipHandle.hidden=true;
+   const b=getPipBounds();
+   const nx=side==='right'?b.maxL:10;
+   const ny=Math.max(6,Math.min(b.maxT,pipWrap.offsetTop||38));
+   pipWrap.style.setProperty('left',Math.round(nx)+'px','important');
+   pipWrap.style.setProperty('top',Math.round(ny)+'px','important');
+   pipWrap.style.setProperty('right','auto','important');
+  };
+  const stashPip=(side)=>{
+   pipStashed=side;
+   pipWrap.classList.toggle('is-stashed-left',side==='left');
+   pipWrap.classList.toggle('is-stashed-right',side==='right');
+   pipHandle.textContent=side==='left'?'›':'‹';
+   pipHandle.hidden=false;
+   const b=getPipBounds();
+   const ny=Math.max(6,Math.min(b.maxT,pipWrap.offsetTop||38));
+   pipWrap.style.setProperty('top',Math.round(ny)+'px','important');
+   if(side==='left'){
+    pipWrap.style.setProperty('left','0px','important');
+    pipWrap.style.setProperty('right','auto','important');
+   }else{
+    pipWrap.style.setProperty('left','auto','important');
+    pipWrap.style.setProperty('right','0px','important');
+   }
+  };
+  {
+   let dragging=false,pid=-1,startX=0,startY=0,origLeft=0,origTop=0,lastRawLeft=0;
+   pipWrap.addEventListener('pointerdown',e=>{
+    if(e.button&&e.button!==0)return;
+    if(e.target===pipHandle)return;
+    dragging=true;pid=e.pointerId;pipDragged=false;
+    startX=e.clientX;startY=e.clientY;
+    origLeft=pipWrap.offsetLeft;origTop=pipWrap.offsetTop;
+    lastRawLeft=origLeft;
+    try{pipWrap.setPointerCapture(pid);}catch(_){}
+   });
+   pipWrap.addEventListener('pointermove',e=>{
+    if(!dragging||e.pointerId!==pid)return;
+    const dx=e.clientX-startX,dy=e.clientY-startY;
+    if(!pipDragged&&Math.hypot(dx,dy)>8){
+     pipDragged=true;
+     if(pipStashed){
+      pipStashed='';
+      pipWrap.classList.remove('is-stashed-left','is-stashed-right');
+      pipHandle.hidden=true;
+     }
+     pipWrap.classList.add('is-dragging');
+    }
+    if(pipDragged){
+     const b=getPipBounds();
+     lastRawLeft=origLeft+dx;
+     const clampedL=Math.max(-b.pw*0.6,Math.min(b.maxL+b.pw*0.6,lastRawLeft));
+     const clampedT=Math.max(6,Math.min(b.maxT,origTop+dy));
+     pipWrap.style.setProperty('left',Math.round(clampedL)+'px','important');
+     pipWrap.style.setProperty('top',Math.round(clampedT)+'px','important');
+     pipWrap.style.setProperty('right','auto','important');
+    }
+   });
+   const endDrag=e=>{
+    if(!dragging||(e&&e.pointerId!==pid))return;
+    dragging=false;
+    pipWrap.classList.remove('is-dragging');
+    try{if(pipWrap.hasPointerCapture?.(pid))pipWrap.releasePointerCapture(pid);}catch(_){}
+    if(pipDragged){
+     const b=getPipBounds();
+     if(lastRawLeft<-22){stashPip('left');}
+     else if(lastRawLeft>b.maxL+22){stashPip('right');}
+     else{
+      const nx=Math.max(6,Math.min(b.maxL,lastRawLeft));
+      pipWrap.style.setProperty('left',Math.round(nx)+'px','important');
+     }
+     setTimeout(()=>{pipDragged=false;},60);
+    }
+   };
+   pipWrap.addEventListener('pointerup',endDrag);
+   pipWrap.addEventListener('pointercancel',endDrag);
+  }
 
   const stream=mkEl('div','mb52141-chat-stream');
   stream.setAttribute('aria-live','polite');
