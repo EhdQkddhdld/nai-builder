@@ -2150,9 +2150,39 @@ function mb313ImageTools(){
   const dHead=node('div','mb5234-hist-drawer-head','mb5234-hist-drawer-head');
   const dTitle=node('div',null,'mb5234-hd-title');
   dTitle.append(node('span',null,null,'히스토리'),node('em','mb5234-hd-cnt',null,'0장'));
+  const dActs=node('div',null,'mb5234-hd-acts');
+  const dDel=node('button','mb5234-hd-del','mb5234-hd-del');
+  dDel.type='button';
+  dDel.setAttribute('aria-label','현재 컷 삭제 (길게 누르면 전체 삭제)');
+  dDel.title='현재 컷 삭제 · 길게 누르면 전체 삭제';
+  const NS='http://www.w3.org/2000/svg';
+  const dSvg=document.createElementNS(NS,'svg');
+  dSvg.setAttribute('viewBox','0 0 24 24');dSvg.setAttribute('width','16');dSvg.setAttribute('height','16');
+  dSvg.setAttribute('fill','none');dSvg.setAttribute('stroke','currentColor');dSvg.setAttribute('stroke-width','2');
+  dSvg.setAttribute('stroke-linecap','round');dSvg.setAttribute('stroke-linejoin','round');dSvg.setAttribute('aria-hidden','true');
+  for(const d of ['M3 6h18','M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2','M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6','M10 11v6','M14 11v6']){
+   const p=document.createElementNS(NS,'path');p.setAttribute('d',d);dSvg.append(p);
+  }
+  dDel.append(dSvg);
+  let hdDelLp=0,hdDelFired=false;
+  const clrHdDelLp=()=>{if(hdDelLp){clearTimeout(hdDelLp);hdDelLp=0;}};
+  dDel.addEventListener('pointerdown',e=>{
+   if(dDel.disabled||(e.button&&e.button!==0))return;
+   hdDelFired=false;clrHdDelLp();
+   hdDelLp=setTimeout(()=>{hdDelLp=0;hdDelFired=true;window.rdHaptic?.('tap');window.rdNaiClearAllHistory?.();},550);
+  });
+  dDel.addEventListener('pointerup',clrHdDelLp);
+  dDel.addEventListener('pointercancel',clrHdDelLp);
+  dDel.addEventListener('pointerleave',clrHdDelLp);
+  dDel.addEventListener('contextmenu',e=>e.preventDefault());
+  dDel.addEventListener('click',e=>{
+   if(hdDelFired){e.preventDefault();hdDelFired=false;return;}
+   if(!dDel.disabled)window.rdNaiDeleteCurrentCut?.();
+  });
   const dClose=button('✕',()=>window.rdCloseHistDrawer?.());
   dClose.type='button';dClose.className='mb5234-hd-close';dClose.setAttribute('aria-label','히스토리 서랍 닫기');
-  dHead.append(dTitle,dClose);
+  dActs.append(dDel,dClose);
+  dHead.append(dTitle,dActs);
   const dGrid=node('div','mb5234-hist-grid','mb5234-hist-grid');
   drawer.append(dHead,dGrid);
   document.body.append(scrim,drawer);
@@ -2160,11 +2190,14 @@ function mb313ImageTools(){
   const syncHistDrawer=()=>{
    const src=$('rd-nai-hist');
    const items=src?[...src.querySelectorAll('.rd-nai-th')]:[];
-   const n=items.length;
+   const totalAttr=Number(src?.dataset?.totalHist);
+   const n=Number.isFinite(totalAttr)&&totalAttr>items.length?totalAttr:items.length;
    const c1=$('mb5234-hist-cnt'),c2=$('mb5234-hd-cnt');
    if(c1)c1.textContent=String(n);
    if(c2)c2.textContent=n+'장';
    histTab.dataset.count=String(n);
+   const delEl=$('mb5234-hd-del');
+   if(delEl)delEl.disabled=n===0;
    if(!B.classList.contains('mb5234-hist-open'))return;
    dGrid.replaceChildren();
    if(!n){
@@ -2187,7 +2220,7 @@ function mb313ImageTools(){
    drawer.setAttribute('aria-hidden',String(!on));
    histTab.setAttribute('aria-expanded',String(on));
    histTab.setAttribute('aria-label',on?'히스토리 서랍 닫기':'히스토리 서랍 열기');
-   if(on)syncHistDrawer();
+   if(on){syncHistDrawer();Promise.resolve(window.rdNaiLoadAllHist?.()).then(()=>syncHistDrawer());}
   };
   window.rdOpenHistDrawer=()=>setHistDrawer(true);
   window.rdCloseHistDrawer=()=>setHistDrawer(false);
@@ -2197,7 +2230,7 @@ function mb313ImageTools(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.classList.contains('mb5234-hist-open')){e.stopPropagation();setHistDrawer(false);}});
   const histBox=$('rd-nai-hist');
   if(histBox){
-   new MutationObserver(syncHistDrawer).observe(histBox,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+   new MutationObserver(syncHistDrawer).observe(histBox,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-total-hist']});
   }
   syncHistDrawer();
  }

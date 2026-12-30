@@ -2470,6 +2470,8 @@
     const box=$("rd-nai-hist");if(!box)return;const list=await galList();if(window.rdV30Current&&window.rdV30Current()!=="studio")return;
     histItems=list;
     const total=list.length;
+    box.dataset.totalHist=String(total);
+    if(document.body.classList.contains("mb5234-hist-open")&&total>histLimit)histLimit=total;
     const items=list.slice(0,histLimit);
     box.hidden=!items.length;
     box.replaceChildren(...items.map((r,i)=>{
@@ -2512,6 +2514,12 @@
     syncHistBar();
     pruneThumbUrls();
   }
+  window.rdNaiLoadAllHist=async()=>{
+    const list=histItems.length?histItems:(await galList());
+    if(list.length>histLimit){histLimit=list.length;await paintHist();}
+  };
+  window.rdNaiDeleteCurrentCut=()=>deleteCurrentHistoryCut();
+  window.rdNaiClearAllHistory=()=>clearAllHistoryCuts();
   function applyHistoryGenSettings(m){
     if(!m||typeof m!=="object")return false;
     buildModal();
