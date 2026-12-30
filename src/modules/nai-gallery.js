@@ -2492,13 +2492,23 @@
       if(isA||isB){const abTag=document.createElement("span");abTag.className="mb315-ab-badge";abTag.textContent=isA?"A":"B";b.append(abTag);}
       return b;
     }));
-    if(total>histLimit){
-      const left=total-histLimit;
-      const more=studioNode("button","+ 더 보기 ("+left+")","mb315-hist-more");more.type="button";
-      more.addEventListener("click",()=>{histLimit+=12;paintHist();});
-      box.append(more);
-    }
     const all=studioNode("button","전체 보기","mb313-all-history");all.type="button";all.addEventListener("click",()=>galOpen(null,"hist"));box.prepend(all);
+    if(!box.dataset.mb52155AutoScroll){
+      box.dataset.mb52155AutoScroll="1";
+      let loadingMore=false;
+      box.addEventListener("scroll",()=>{
+        if(loadingMore||histItems.length<=histLimit)return;
+        if(box.scrollLeft+box.clientWidth>=box.scrollWidth-96){
+          loadingMore=true;
+          const prevLeft=box.scrollLeft;
+          histLimit+=12;
+          Promise.resolve(paintHist()).finally(()=>{
+            if(box.isConnected)box.scrollLeft=prevLeft;
+            loadingMore=false;
+          });
+        }
+      },{passive:true});
+    }
     syncHistBar();
     pruneThumbUrls();
   }
