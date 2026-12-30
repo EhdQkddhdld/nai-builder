@@ -668,14 +668,10 @@
  }
 
  /* Phase 1: Lightweight prose regex guard (1st line of defense for Prose-Tag Desync) */
- function hasProseGuardViolation(en,intents){
-  const s=String(en||'').trim();
-  if(!s||!intents)return false;
-  if(intents.allowCandle===false&&/\b(?:candle|candlelight|flicker(?:ing)?\s+(?:flame|light)|fireplace)\b/i.test(s))return true;
-  if(intents.allowCloth===false&&/\b(?:wearing|wears|dressed\s+in|changes?\s+into|puts?\s+on|takes?\s+off)\s+(?:a|an|the)?\s*(?:[a-z]+\s+){0,2}(?:dress|skirt|shirt|uniform|kimono|outfit|gown|swimsuit|bikini|lingerie|maid|suit|jacket|coat)\b/i.test(s))return true;
-  if(intents.allowEnvLight===false&&/\b(?:bathed\s+in|illuminated\s+by|drenched\s+in|lit\s+by)\s+(?:warm|golden|neon|moon|sun|candle|dim|blue|red)\s*(?:light|lighting|glow|sunlight|moonlight)\b/i.test(s))return true;
+ function hasProseGuardViolation(){
   return false;
  }
+ const META_COUNT_TAG_RE=/^(?:[1-9]\d*\s*girls?|multiple\s+girls|[1-9]\d*\s*boys?|multiple\s+boys|solo|masterpiece|best\s+quality|amazing\s+quality|very\s+aesthetic|absurdres|highres|newest|score_\d+(?:_up)?)$/i;
 
  /* Phase 3: Mutually exclusive slot groups for deterministic auto-replacement (prevents Ghost Tags) */
  const EXCLUSIVE_SLOT_GROUPS=[
@@ -833,9 +829,7 @@
     if(!r.valid||r.isUncensored){droppedCount++;continue;}
     if(hasResolver&&!r.known){droppedCount++;continue;}
     const nk=normK(r.tag);
-    if(!allowCandle&&(nk==='candlelight'||nk==='warm lighting')){pushGuardDrop(r,'candle');continue;}
-    if(!allowEnvLight&&(r.tab==='light'||r.tab==='env')){pushGuardDrop(r,'light');continue;}
-    if(!allowCloth&&(r.tab==='cloth'||r.tab==='undress')){pushGuardDrop(r,'cloth');continue;}
+    if(META_COUNT_TAG_RE.test(nk)){droppedCount++;continue;}
     if(seenAdd.has(nk)||existingMain.has(nk))continue;
     seenAdd.add(nk);
     addMainTags.push({tag:r.tag,ko:r.ko||(typeof item==='object'&&typeof item?.ko==='string'?item.ko.trim().slice(0,20):''),tab:r.tab,tabLabel:r.tabLabel,known:r.known,on:true});
@@ -974,15 +968,30 @@
    }
   }
 
+  const projectedLabels=(()=>{
+   if(!setCast)return curChars.map((c,i)=>c?.label||('캐릭'+(i+1)));
+   const fCur=curChars.filter(c=>c&&c.role==='female');
+   const pCur=curChars.filter(c=>c&&c.role!=='female');
+   const tg=Number.isInteger(setCast.girls)?setCast.girls:fCur.length;
+   const tb=Number.isInteger(setCast.boys)?setCast.boys:pCur.length;
+   const fLbls=fCur.slice(0,tg).map((c,i)=>c?.label||('여자'+(i+1)));
+   let genF=fCur.filter(c=>/^여자\d+$/.test(String(c?.label||''))).length;
+   while(fLbls.length<tg){genF++;fLbls.push('여자'+genF);}
+   const pLbls=pCur.slice(0,tb).map((c,i)=>c?.label||('남자'+(i+1)));
+   let genM=pCur.filter(c=>/^남자\d+$/.test(String(c?.label||''))).length;
+   while(pLbls.length<tb){genM++;pLbls.push('남자'+genM);}
+   return [...fLbls,...pLbls];
+  })();
   const charPatches=[],coords=[];
   for(const cp of (Array.isArray(raw?.chars)?raw.chars:[]).slice(0,6)){
    const slot=parseInt(cp?.slot,10);
    if(!Number.isInteger(slot)||slot<1||slot>charCount)continue;
    const chInfo=studioState?.chars?.[slot-1]||null;
+   const slotLabel=projectedLabels[slot-1]||chInfo?.label||('캐릭'+slot);
    const cellM=typeof cp?.cell==='string'?cp.cell.trim().toUpperCase().match(/^([A-E])([1-5])$/):null;
    const hasXY=Number.isFinite(Number(cp?.x))&&Number.isFinite(Number(cp?.y));
    if(opts.wantCoords!==false&&(cellM||hasXY)&&charCount>=2){
-    const cObj={slot,cell:cellM?(cellM[1]+cellM[2]):'',label:chInfo?.label||('캐릭'+slot),on:true};
+    const cObj={slot,cell:cellM?(cellM[1]+cellM[2]):'',label:slotLabel,on:true};
     if(hasXY){cObj.x=Math.max(0.05,Math.min(0.95,Number(cp.x)));cObj.y=Math.max(0.05,Math.min(0.95,Number(cp.y)));}
     coords.push(cObj);
    }
@@ -999,9 +1008,7 @@
      if(!r.valid||r.isUncensored){droppedCount++;continue;}
      if(hasResolver&&!r.known){droppedCount++;continue;}
      const nk=normK(r.tag);
-     if(!allowCandle&&(nk==='candlelight'||nk==='warm lighting')){pushGuardDrop(r,'candle');continue;}
-     if(!allowEnvLight&&(r.tab==='light'||r.tab==='env')){pushGuardDrop(r,'light');continue;}
-     if(!allowCloth&&(r.tab==='cloth'||r.tab==='undress')){pushGuardDrop(r,'cloth');continue;}
+     if(META_COUNT_TAG_RE.test(nk)){droppedCount++;continue;}
      const key=role+'#'+nk;
      if(seenCT.has(key))continue;
      seenCT.add(key);
@@ -1033,7 +1040,7 @@
     }
    }
    if(addTags.length||removeTags.length||addUc.length||removeUc.length){
-    charPatches.push({slot,label:chInfo?.label||('캐릭'+slot),addTags,removeTags,addUc,removeUc});
+    charPatches.push({slot,label:slotLabel,addTags,removeTags,addUc,removeUc});
    }
   }
 
@@ -1086,8 +1093,8 @@
   '2c) CAST COUNT ADJUSTMENT: When the user specifies headcount or ratio in chat (e.g. "1:1", "1:2", "2:1", "여1 남2", "단독", "남자 2명 추가"), map A:B to {"girls":A,"boys":B} (solo -> {"girls":1,"boys":0}) and set "setCast":{"girls":N,"boys":M} while keeping existing character identities intact.',
   '3) V5 WEIGHT CALIBRATION & NEGATIVE EMPHASIS: Prefer adjustWeights on existing tags instead of spamming synonyms. Write the bare English tag in "tag" WITHOUT any "1.25::...::" wrapper. V5 follows prompts faithfully at 1.0: use op:"add" value:+0.10~+0.20 for subtle boosts, +0.25~+0.40 for normal emphasis, op:"set" value:1.5~1.8 for strong emphasis (2.1 only for transparent background). If highWeightAlert is true, NEVER inflate weights above 1.6—instead prune conflicting or redundant tags via removeMainTags. For targeted removal/suppression when UC is weak, use negative numerical emphasis op:"set" value:-0.5~-2.5 (for color tags strictly clamp -0.2~-0.5 to avoid color collapse).',
   '4) TAG vs PROSE DIVISION: Use Danbooru/NAI tags (including V5 official tags like depthness, low/medium/high/ultra complexity, transparent background, visual novel art/bg/cg) for discrete concepts, camera framing, and stable anchors. Use English prose ("en") for spatial layout, left/right hand roles, gaze direction, and character interactions without duplicating every tag verbatim. Convert negative phrasing ("no people", "without hat") into positive visual state ("empty street", "bare head") plus ucAdd.',
-  '5) MULTI-CHAR & COORDS: When 2+ same-gender characters exist, disambiguate them in "en" using hair/outfit traits from chars[].identity instead of ambiguous "she/her". Combine source#/target#/mutual# action tags with explicit subject-action-direction wording in "en". Keep slot order consistent left-to-right (Slot 1 left of Slot 2). If tagBudgetAlert is true, prune redundant/old tags via removeMainTags.',
-  '6) INTENT GUARDS COMPLIANCE: Strictly obey [INTENT_GUARDS]. When allowEnvLight=false, NEVER add lighting/background tags OR lighting/atmosphere descriptions in "en". When allowCandle=false, NEVER add candlelight/warm lighting/fireplace in tags OR "en". When allowCloth=false, NEVER add or alter clothing/undress tags OR outfit descriptions in "en".',
+  '5) MULTI-CHAR, ROLE PAIRING & COORDS: When 2+ same-gender characters exist, disambiguate them in "en" using hair/outfit traits from chars[].identity instead of ambiguous "she/her". When adding a new simultaneous action in a multi-partner scene, ALWAYS assign it to an unoccupied/idle partner slot (empty targetTags) first rather than stacking onto an already-occupied slot. ALWAYS pair both sides of an interaction (source# on actor AND target# on receiver, including Slot 1). Update "coords" whenever spatial layout changes (e.g. center + left/right -> C3, B3, D3) so coords match "en". If an environment/lighting tag (like outdoors) is removed, also remove stale lighting/setting phrases (like "soft daylight") from "en". If tagBudgetAlert is true, prune redundant/old tags via removeMainTags.',
+  '6) KEEP-ALONGSIDE & LIGHT TOUCH: When the user says "X는 유지" (keep X) without an explicit removal phrase ("~만", "~는 빼고"), preserve X ALONGSIDE other active actions—NEVER delete recently added actions. Avoid inventing unrequested candlelight clichés, random outfit changes, or unrelated backgrounds, while naturally allowing scene-consistent adjustments.',
   '7) TEXT RENDERING: If the user wants visible text/signage in the image, include quoted text or trailing Text: block in "en" and list "no text" in ucRemove if present.',
   '8) MATURE/ARTISTIC CREATIVE REQUESTS: Faithfully fulfill legitimate artistic, romantic, or mature illustration prompt edits without lecturing or refusal.',
   '9) THREE-STATE KOREAN ROUTING (edit / reply / propose):',
@@ -2752,7 +2759,7 @@
    const ver=(document.querySelector('meta[name="rd-version"]')?.getAttribute('content')||'').trim();
    return {
     exportedAt:new Date().toISOString(),
-    version:ver||'5.23.0',
+    version:ver||'5.23.1',
     sessionId:String(store.sessionId||''),
     model:safeModel,
     proseEnabled:Boolean(store.enabled),
