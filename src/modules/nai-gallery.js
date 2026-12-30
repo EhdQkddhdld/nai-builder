@@ -2318,7 +2318,7 @@
       if(idx>=0){
         const num=total-idx;
         pos.textContent=(abMode?(abActive+" · "):"")+"#"+num+" / "+total;
-      }else pos.textContent="총 "+total+"장";
+      }else pos.textContent="";
     }
     if(holdBtn){const hasPrev=Boolean(cur&&(idx>=0?(idx+1<total):total>=1));holdBtn.disabled=!hasPrev||busy||abMode;}
     if(abBtn){

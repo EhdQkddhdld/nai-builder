@@ -6011,7 +6011,9 @@ body.rd-v30 #mb52141-ai-dock .mb5232-chip-wt{
  background:rgba(99,102,241,.28)!important;color:#C7D2FE!important;
 }
 
-/* v5.23.2 Studio top cleanup: hide #126/126 counter & in-image glass bar, merge 5-btn toolbar into history strip row */
+/* v5.23.3 Studio 3-toolbar pinned row: [초기화] | <-- 히스토리 가로 스와이프 --> | [시드잠금][삭제], hide 총 N장 & prev-cut/coord */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb315-hist-bar #mb315-hist-pos,
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb315-hist-bar #mb315-hist-pos,
 body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb315-hist-pos{
  display:none!important;
 }
@@ -6024,22 +6026,49 @@ body.rd-v30[data-rd-workspace=studio] #rd-nai-modal .mb313-media:has(#rd-nai-img
 body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip{
  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
  align-items:center!important;gap:6px!important;
- width:100%!important;min-width:0!important;
- overflow-x:auto!important;overflow-y:hidden!important;
- -webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;
- padding:2px 0!important;margin:0!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ overflow:hidden!important;
+ padding:2px 0!important;margin:0!important;box-sizing:border-box!important;
 }
-body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip::-webkit-scrollbar{display:none!important;}
 body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar:not([hidden]),
-body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar{
- flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;
- overflow:visible!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;
- display:inline-flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
- align-items:center!important;justify-content:flex-start!important;gap:4px!important;
-}
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar,
 body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar .mb315-hist-acts,
 body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar .mb315-hist-acts{
- flex:0 0 auto!important;width:auto!important;margin-left:0!important;gap:4px!important;justify-content:flex-start!important;
+ display:contents!important;
+}
+/* Left pinned: 초기화 (#mb52144-ai-toolbar) */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar:not([hidden]){
+ order:1!important;flex:0 0 auto!important;
+ display:inline-flex!important;align-items:center!important;gap:0!important;
+ margin:0!important;padding:0!important;
+}
+/* Hide coord & previous-cut compare from the 3-toolbar strip */
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip,
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip #mb3372-hold-cmp{
+ display:none!important;
+}
+/* Middle scrollable: history thumbs + 전체 보기 */
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist{
+ order:2!important;flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:100%!important;
+ display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+ align-items:center!important;gap:6px!important;
+ overflow-x:auto!important;overflow-y:hidden!important;
+ -webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;
+ margin:0!important;padding:0!important;
+}
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist::-webkit-scrollbar{display:none!important;}
+/* Keep empty middle spacer flexible so Seed & Delete stay pinned right even with 0 history */
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist:empty{
+ display:flex!important;flex:1 1 0!important;min-height:1px!important;overflow:hidden!important;
+}
+/* Right pinned: 시드잠금 & 히스토리 삭제 */
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip{
+ order:3!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;
+ height:42px!important;min-height:42px!important;margin:0!important;
+}
+body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip #mb315-hist-del{
+ order:4!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;
+ height:42px!important;min-height:42px!important;margin:0!important;
 }
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5232-sec-hdr{
  border-top-color:rgba(15,23,42,.10)!important;color:#4338CA!important;
@@ -6054,11 +6083,7 @@ body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5232-tag-chip{
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5232-chip-wt{
  background:rgba(79,70,229,.18)!important;color:#312E81!important;
 }
-body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist{
- flex:0 0 auto!important;width:auto!important;overflow:visible!important;
- display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
- align-items:center!important;gap:6px!important;margin:0!important;padding:0!important;
-}
+/* v5.23.3: superseded by pinned 3-toolbar rule below */
 body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist:empty{
  display:none!important;
 }
@@ -6718,5 +6743,64 @@ body.rd-v30.rd-theme-light #rd-v27-appbar #mb5227-appbar-credit .mb5227-cr-dot{b
  body.rd-v30 #rd-v27-appbar #mb3372-sub-bar{gap:3px!important;}
  body.rd-v30 #rd-v27-appbar #mb3372-sub-bar .mb3386-sub-gauge{flex:0 0 14px!important;width:14px!important;min-width:14px!important;max-width:14px!important;}
  body.rd-v30 #rd-v27-appbar #mb5227-appbar-credit{padding:0 6px!important;font-size:10.5px!important;gap:3px!important;}
+}
+
+/* v5.23.3 final cascade lock: 3-toolbar pinned left/right + scrollable middle history */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip{
+ display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+ align-items:center!important;gap:6px!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ overflow:hidden!important;box-sizing:border-box!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar:not([hidden]),
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar .mb315-hist-acts{
+ display:contents!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb315-hist-bar #mb315-hist-pos,
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip,
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb3372-hold-cmp,
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #rd-nai-hist .mb313-all-history{
+ display:none!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar:not([hidden]){
+ order:1!important;flex:0 0 auto!important;width:auto!important;
+ display:inline-flex!important;align-items:center!important;gap:0!important;margin:0!important;padding:0!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist{
+ order:2!important;flex:1 1 0!important;width:0!important;min-width:0!important;max-width:100%!important;
+ display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+ align-items:center!important;gap:6px!important;
+ overflow-x:auto!important;overflow-y:hidden!important;
+ -webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;
+ margin:0!important;padding:0 10px!important;box-sizing:border-box!important;
+ border-left:1px solid rgba(148,163,184,0.20)!important;
+ border-right:1px solid rgba(148,163,184,0.20)!important;
+ -webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)!important;
+ mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)!important;
+}
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist{
+ border-left-color:rgba(15,23,42,0.14)!important;
+ border-right-color:rgba(15,23,42,0.14)!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist::-webkit-scrollbar{display:none!important;}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip{
+ order:3!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;
+ height:42px!important;min-height:42px!important;margin:0!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb315-hist-del{
+ order:4!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;
+ height:42px!important;min-height:42px!important;margin:0!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar .mb52144-tb-btn{
+ flex:0 0 42px!important;width:42px!important;min-width:42px!important;max-width:42px!important;
+ height:42px!important;min-height:42px!important;
+}
+@media (max-width:390px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar .mb52144-tb-btn,
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip,
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb315-hist-del{
+  flex:0 0 38px!important;width:38px!important;min-width:38px!important;max-width:38px!important;
+  height:40px!important;min-height:40px!important;
+ }
 }
 </style>
