@@ -5077,7 +5077,45 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const vh=window.innerHeight||660;
      const openStageRef=lastOpenStageH>60?lastOpenStageH:Math.round(vh*0.36);
      const foldedStageRef=Math.min(520,Math.round(vh*0.62));
-     if(dState==='open'){
+     if(dState==='open'&&document.body.classList.contains('mb52141-ai-open')&&dy<0){
+      const maxPull=Math.max(150,startStageH||220);
+      const raw=-dy,pull=Math.min(maxPull,raw);
+      const over=raw>maxPull?rubber(raw-maxPull,96):0;
+      const p=clamp01(pull/maxPull);
+      const fade=smoothstep((p-0.06)/0.84);
+      document.body.classList.add('mb513-shade-live');
+      setShadeVars(Math.max(0,startStageH-pull),1-fade,0,0,1,0,1,1-p*0.03,-over,(startDockH||222)+pull);
+     }else if(dState==='ai-expanded'){
+      if(dy>0){
+       const maxPull=Math.max(150,openStageRef);
+       const pull=Math.min(maxPull,dy);
+       const p=clamp01(pull/maxPull);
+       const fade=smoothstep((p-0.06)/0.84);
+       document.body.classList.add('mb513-shade-live');
+       setShadeVars(pull,fade,0,0,1,0,1,0.97+p*0.03,0,Math.max(220,(startDockH||420)-pull));
+      }else if(dy<0){
+       document.body.classList.add('mb513-shade-live');
+       setShadeVars(0,0,0,0,1,0,1,0.97,rubber(dy,96),startDockH||420);
+      }
+     }else if(dState==='tray-keep'){
+      if(dy<0){
+       const maxPull=Math.max(150,startStageH||220);
+       const raw=-dy,pull=Math.min(maxPull,raw);
+       const over=raw>maxPull?rubber(raw-maxPull,96):0;
+       const p=clamp01(pull/maxPull);
+       const fade=smoothstep((p-0.06)/0.84);
+       document.body.classList.add('mb513-shade-live');
+       setShadeVars(Math.max(0,startStageH-pull),1-fade,0,1,1,0,1,1-p*0.03,-over,(startDockH||222)+pull);
+      }else if(dy>0){
+       const foldDockRef=getFoldedDockH();
+       const openDockRef=startDockH>80?startDockH:222;
+       const maxPull=Math.max(120,openDockRef-foldDockRef);
+       const pull=Math.min(maxPull,dy);
+       const p=clamp01(pull/maxPull);
+       document.body.classList.add('mb513-shade-live');
+       setShadeVars(startStageH+pull,1,0,1-p,1-p,p*16,1-p*0.04,1,0,openDockRef-pull);
+      }
+     }else if(dState==='open'){
       if(dy<0&&!tray.hidden){
        if(!previewOpened){
         inDragPreview=true;
@@ -5160,7 +5198,26 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      }
     };
     let savedHandlePos='open',lastHSwipeT=0;
+    const pulseTabSlide=dir=>{
+     if(isReducedMotion())return;
+     dock.classList.remove('mb52157-slide-from-left','mb52157-slide-from-right');
+     void dock.offsetWidth;
+     dock.classList.add(dir==='left'?'mb52157-slide-from-left':'mb52157-slide-from-right');
+     clearTimeout(dock._mb52157SlideT);
+     dock._mb52157SlideT=setTimeout(()=>dock.classList.remove('mb52157-slide-from-left','mb52157-slide-from-right'),250);
+    };
+    const clearLiveHOffset=()=>{
+     dock.style.removeProperty('--mb52157-h-dx');
+     dock.classList.remove('mb52157-h-dragging');
+    };
+    const setLiveHOffset=dx=>{
+     if(isReducedMotion())return;
+     const clamped=Math.max(-56,Math.min(56,dx*0.32));
+     dock.style.setProperty('--mb52157-h-dx',clamped.toFixed(1)+'px');
+     dock.classList.add('mb52157-h-dragging');
+    };
     const handleHorizontalSwipe=dx=>{
+     clearLiveHOffset();
      const nowT=performance.now();
      if(nowT-lastHSwipeT<180)return;
      lastHSwipeT=nowT;
@@ -5170,15 +5227,19 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      if(isTray&&dx>0){
       haptic();
       document.body.classList.remove('mb52156-tray-keep-pos');
+      dock.style.removeProperty('--mb52157-keep-dock-h');
       setTrayOpen(false,true);
       if(!isAi)window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
       document.body.classList.toggle('mb52155-ai-expanded',savedHandlePos==='ai-expanded');
       document.body.classList.toggle('mb513-dock-folded',savedHandlePos==='folded');
+      pulseTabSlide('left');
       syncGrabberState();
      }else if(isAi&&!isTray&&dx>0){
       haptic();
       document.body.classList.remove('mb52155-ai-expanded','mb52156-tray-keep-pos');
+      dock.style.removeProperty('--mb52157-keep-dock-h');
       window.rdCloseAiAssistDock?.({userToggle:true});
+      pulseTabSlide('left');
       syncGrabberState();
      }else if(isAi&&!isTray&&dx<0){
       haptic();
@@ -5186,10 +5247,14 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       if(!tray.hidden){
        if(savedHandlePos==='ai-expanded'){
         document.body.classList.remove('mb52155-ai-expanded','mb52156-tray-keep-pos');
+        dock.style.removeProperty('--mb52157-keep-dock-h');
        }else{
+        const curH=dock.getBoundingClientRect().height;
+        if(curH>80)dock.style.setProperty('--mb52157-keep-dock-h',curH.toFixed(1)+'px');
         document.body.classList.add('mb52156-tray-keep-pos');
        }
        setTrayOpen(true,true);
+       pulseTabSlide('right');
        syncGrabberState();
       }else{
        window.rdShowStudioPrompt?.();
@@ -5197,7 +5262,9 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      }else if(!isAi&&!isTray&&dx<0){
       haptic();
       document.body.classList.remove('mb52156-tray-keep-pos');
+      dock.style.removeProperty('--mb52157-keep-dock-h');
       window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
+      pulseTabSlide('right');
       syncGrabberState();
      }
     };
@@ -5218,7 +5285,8 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      vLastT=performance.now();vVel=0;
      vTrack=true;vDragging=false;hDragging=false;previewOpened=false;targetListH=0;
      const aiExp=document.body.classList.contains('mb52155-ai-expanded');
-     dState=expanded?'expanded':(aiExp?'ai-expanded':(folded?'folded':'open'));
+     const trayKeep=expanded&&document.body.classList.contains('mb52156-tray-keep-pos');
+     dState=trayKeep?'tray-keep':(expanded?'expanded':(aiExp?'ai-expanded':(folded?'folded':'open')));
      const media=getMedia()||getStage();
      startStageH=media?media.getBoundingClientRect().height:0;
      startDockH=dock.getBoundingClientRect().height||0;
@@ -5253,10 +5321,8 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       document.body.classList.add('mb513-is-dragging');
       grabber.classList.add('is-dragging');
      }
-     if(hDragging)return;
+     if(hDragging){setLiveHOffset(dx);return;}
      if(isReducedMotion())return;
-     if(dState==='ai-expanded')return;
-     if(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open'))return;
      vPending={dy};
      if(!vRaf)vRaf=requestAnimationFrame(applyDragFrame);
     };
@@ -5306,6 +5372,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const dx=e.changedTouches[0].clientX-vx0,dy=e.changedTouches[0].clientY-vy0;
      const haptic=()=>{try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}};
      if(wasHDrag){
+      clearLiveHOffset();
       if(Math.abs(dx)>=42&&Math.abs(dx)>Math.abs(dy)*1.15){
        handleHorizontalSwipe(dx);
       }
@@ -5320,9 +5387,8 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const passed=(Math.abs(dy)>=42||isAlignedFlick)&&!reversedFlick&&Math.abs(dy)>Math.abs(dx)*1.15;
      if(!wasDrag||!passed){
       if(wasDrag){
-       if(dState==='ai-expanded'||(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open'))){
-        document.body.classList.remove('mb513-is-dragging');
-        grabber.classList.remove('is-dragging');
+       if(dState==='ai-expanded'||dState==='tray-keep'||(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open'))){
+        clearShadeVars();
         setTimeout(()=>{suppressGrabClick=false;},60);
        }else finishCancel();
       }
@@ -5333,14 +5399,33 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const foldedStageRef=Math.min(520,Math.round(vh*0.62));
      if(dState==='ai-expanded'&&dy>0){
       haptic();
-      document.body.classList.remove('mb513-is-dragging','mb52155-ai-expanded');
-      grabber.classList.remove('is-dragging');
-      syncGrabberState();
+      settleShade(openStageRef,1,0,0,1,()=>{
+       document.body.classList.remove('mb52155-ai-expanded');
+       syncGrabberState();
+      },0,1,1,0,computeSettleMs(Math.max(0,openStageRef-dy),freshVel),lastOpenDockH>80?lastOpenDockH:222);
      }else if(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open')){
       haptic();
-      document.body.classList.remove('mb513-is-dragging','mb513-dock-folded');
-      document.body.classList.add('mb52155-ai-expanded');
-      grabber.classList.remove('is-dragging');
+      const targetDockH=Math.max(360,(startDockH||222)+(startStageH||openStageRef));
+      settleShade(0,0,0,0,1,()=>{
+       document.body.classList.remove('mb513-dock-folded');
+       document.body.classList.add('mb52155-ai-expanded');
+       syncGrabberState();
+      },0,1,0.97,0,computeSettleMs(Math.max(0,(startStageH||openStageRef)+dy),freshVel),targetDockH);
+     }else if(dState==='tray-keep'&&dy<0){
+      haptic();
+      const targetDockH=Math.max(360,(startDockH||222)+(startStageH||openStageRef));
+      settleShade(0,0,0,1,1,()=>{
+       document.body.classList.remove('mb52156-tray-keep-pos','mb513-dock-folded');
+       dock.style.removeProperty('--mb52157-keep-dock-h');
+       syncGrabberState();
+      },0,1,0.97,0,computeSettleMs(Math.max(0,(startStageH||openStageRef)+dy),freshVel),targetDockH);
+     }else if(dState==='tray-keep'&&dy>0){
+      haptic();
+      clearShadeVars();
+      document.body.classList.remove('mb52156-tray-keep-pos');
+      dock.style.removeProperty('--mb52157-keep-dock-h');
+      setTrayOpen(false,true);
+      document.body.classList.add('mb513-dock-folded');
       syncGrabberState();
      }else if(dState==='expanded'&&dy>0){
       haptic();
@@ -5412,17 +5497,19 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      if(!dhLocked){
       if(Math.abs(dx)<12&&Math.abs(dy)<12)return;
       if(Math.abs(dx)>Math.abs(dy)*1.25){dhLocked=true;}
-      else{dhTrack=false;}
+      else{dhTrack=false;return;}
      }
+     if(dhLocked)setLiveHOffset(dx);
     },{passive:true});
     dock.addEventListener('touchend',e=>{
-     if(!dhTrack||!e.changedTouches.length){dhTrack=false;dhLocked=false;return;}
+     if(!dhTrack||!e.changedTouches.length){dhTrack=false;dhLocked=false;clearLiveHOffset();return;}
      const dx=e.changedTouches[0].clientX-dhx0,dy=e.changedTouches[0].clientY-dhy0;
      const ok=dhLocked&&Math.abs(dx)>=44&&Math.abs(dx)>Math.abs(dy)*1.2;
      dhTrack=false;dhLocked=false;
+     clearLiveHOffset();
      if(ok)handleHorizontalSwipe(dx);
     },{passive:true});
-    dock.addEventListener('touchcancel',()=>{dhTrack=false;dhLocked=false;},{passive:true});
+    dock.addEventListener('touchcancel',()=>{dhTrack=false;dhLocked=false;clearLiveHOffset();},{passive:true});
 
      el.addEventListener('touchmove',onSwipeMove,{passive:true});
      el.addEventListener('touchcancel',onSwipeCancel,{passive:true});

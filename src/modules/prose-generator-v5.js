@@ -529,6 +529,7 @@
   const en=String(raw?.en||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
   const ko=String(raw?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
   const summary=String(raw?.summary||'').trim().slice(0,56);
+  const reply=String(raw?.reply||'').replace(/\r\n/g,'\n').trim().slice(0,520);
 
   const addMainTags=[],seenAdd=new Set();
   if(opts.wantTags!==false){
@@ -672,7 +673,7 @@
    if(followUpChips.length>=3)break;
   }
 
-  return {summary,en,ko,clearSceneFirst,addMainTags,removeMainTags,adjustWeights,ucAdd,ucRemove,charPatches,coords,followUpChips};
+  return {summary,reply,en,ko,clearSceneFirst,addMainTags,removeMainTags,adjustWeights,ucAdd,ucRemove,charPatches,coords,followUpChips};
  }
 
  /* Unified AI Assist v3 Brain: 3 Modes (Balanced Draft / Incremental Edit / Scene Rebuild) */
@@ -708,7 +709,7 @@
    'You are the integrated NovelAI Diffusion V5 AI Assistant inside NAI Builder.',
    modeDirective,
    'Return ONLY a single valid JSON object (no markdown fences, no commentary):',
-   '{"summary":"concise Korean summary (<=36 chars)","clearSceneFirst":false,"en":"updated V5 English prose ONLY when prose helps or user asked, else empty string","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove when replaced/conflicting/unwanted"],"adjustWeights":[{"tag":"bare english tag without 1.25:: wrapper","delta":0.3,"weight":null,"slot":null}],"ucAdd":["common UC tag"],"ucRemove":["existing common UC tag"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"followUpChips":["2-3 short Korean next-step button labels (<=14 chars each)"]}.',
+   '{"summary":"concise Korean summary (<=36 chars)","reply":"concise Korean answer (2-4 sentences, <=320 chars) ONLY when the user asks a work/prompt/composition/tag question or asks for ideas without commanding an immediate studio edit, else empty string","clearSceneFirst":false,"en":"updated V5 English prose ONLY when prose helps or user asked, else empty string","ko":"natural Korean back-translation of en (or empty string)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["existing tag to remove when replaced/conflicting/unwanted"],"adjustWeights":[{"tag":"bare english tag without 1.25:: wrapper","delta":0.3,"weight":null,"slot":null}],"ucAdd":["common UC tag"],"ucRemove":["existing common UC tag"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"english tag","role":"source|target|mutual|null"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"followUpChips":["2-3 short Korean next-step button labels (<=14 chars each)"]}.',
    'Strict NAI V5 rules:',
    '1) NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) and NEVER modify art style or base character identity.',
    '2) NEVER put "uncensored" in ucAdd or chars[].ucAdd.',
@@ -718,17 +719,18 @@
    intents.allowEnvLight?'6) Choose natural, scene-fitting lighting (daylight, window light, overcast, neon, moonlight, etc.) — NEVER default to candlelight/warm lighting unless explicitly requested.':'6) STRICTLY DO NOT add or alter lighting (no candlelight/warm lighting) or background tags.',
    intents.allowCloth?'7) Clothing adjustments allowed as requested.':'7) STRICTLY DO NOT add or alter clothing/undress tags (preserve character default outfit).',
    '8) Always include 2-3 practical Korean followUpChips tailored to the scene right after this edit (e.g. "시선 정면으로", "배경 어둡게", "손 UC 추가").',
-   '9) Faithfully handle mature/artistic creative requests without lecturing or refusal.'
+   '9) Faithfully handle mature/artistic creative requests without lecturing or refusal.',
+   '10) WORK Q&A / CONSULTATION: If the user asks a question, tag meaning, composition/lighting advice, or scene ideas without requesting an immediate edit, keep all edit fields empty ("en":"", "addMainTags":[], "removeMainTags":[], "adjustWeights":[], "ucAdd":[], "ucRemove":[], "chars":[]), put a concise Korean answer (2-4 sentences) in "reply", a short label in "summary", and 2-3 actionable Korean followUpChips to apply the ideas. Stay focused on NAI/illustration prompt work.'
   ].join(' ');
 
-  const hist=Array.isArray(store.chatLog)?store.chatLog.slice(-4):[];
+  const hist=Array.isArray(store.chatLog)?store.chatLog.slice(-8):[];
   const defaultReq=preset==='uc'
    ?'현재 캐릭터 외형(identity)과 스튜디오 태그를 보고 공통 UC와 다인 블리딩 방지용 개별 UC만 보강해 줘.'
    :'현재 캐릭터들과 포즈·상호작용을 보고 5x5 좌표와 시선·역할(source/target/mutual)만 정리해 줘.';
   const userMsg=[
    'Current Studio State JSON:',
    JSON.stringify(slimState),
-   hist.length?('\nRecent chat turns:\n'+hist.map((h,i)=>`${i+1}. User: ${h.u} -> Applied: ${h.s}`).join('\n')):'',
+   hist.length?('\nRecent chat turns:\n'+hist.map((h,i)=>`${i+1}. User: ${h.u} -> ${h.mode==='reply'?'Reply: '+(h.reply||h.s):'Applied: '+h.s}`).join('\n')):'',
    '\nUser Request:\n'+(text||defaultReq)
   ].filter(Boolean).join('\n');
 
@@ -746,10 +748,11 @@
    isDraftLike,
    clearSceneFirst:isRebuild
   });
-  if(preset==='uc'||preset==='coords'){plan.en='';plan.ko='';plan.clearSceneFirst=false;}
+  if(preset==='uc'||preset==='coords'){plan.en='';plan.ko='';plan.reply='';plan.clearSceneFirst=false;}
   const hasChange=Boolean(plan.clearSceneFirst||plan.en||plan.addMainTags.length||plan.removeMainTags.length||plan.adjustWeights.length||plan.ucAdd.length||plan.ucRemove.length||plan.charPatches.length||plan.coords.length);
-  if(!hasChange)throw new Error('새로 반영할 변경 사항이 없어요. 조금 더 구체적으로 말해 보세요.');
-  plan.mode=isRebuild?'rebuild':(isDraft?'draft':'edit');
+  const isReplyOnly=!hasChange&&Boolean(plan.reply);
+  if(!hasChange&&!isReplyOnly)throw new Error('새로 반영할 변경 사항이 없어요. 조금 더 구체적으로 말해 보세요.');
+  plan.mode=isReplyOnly?'reply':(isRebuild?'rebuild':(isDraft?'draft':'edit'));
   plan.applyEn=Boolean(plan.en);
   plan.hint=hasPartnerHint?'💡 2인 연출은 상단 [캐릭] 칩에서 파트너 슬롯을 추가하면 더 정확해요.':'';
   return plan;
@@ -822,6 +825,25 @@
   if(opts.clearInput&&store.dirInput){
    store.dirInput='';
    saveStore();
+  }
+  if(plan.mode==='reply'&&plan.reply){
+   const replyTxt=String(plan.reply).slice(0,520);
+   const entry={
+    u:String(turnLabel||'').slice(0,220),
+    s:replyTxt,
+    reply:replyTxt,
+    mode:'reply',
+    diff:[],
+    conflicts:[],
+    hint:String(plan.hint||'').slice(0,140),
+    chips:(plan.followUpChips||[]).slice(0,3),
+    en:'',
+    ko:''
+   };
+   store.chatLog=[...(store.chatLog||[]),entry].slice(-8);
+   store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:String(plan.summary||replyTxt).slice(0,120)}].slice(-8);
+   saveStore();
+   return {ok:true,res:{totalChanges:0},replyOnly:true};
   }
   const payload={
    clearSceneFirst:Boolean(plan.clearSceneFirst),
@@ -906,7 +928,7 @@
   };
   undoneBubbleStack=[];
   store.chatLog=[...(store.chatLog||[]),entry].slice(-8);
-  store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.s}].slice(-6);
+  store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.s}].slice(-8);
   saveStore();
   window.generate?.();
   window.rdSyncCoordBadges?.();
@@ -1070,9 +1092,9 @@
 
   const form=mkEl('form','mb52144-bar-form');
 
-  const inp=mkEl('input','mb52143-bar-inp');
-  inp.type='text';
-  inp.setAttribute('enterkeyhint','send');
+  const inp=mkEl('textarea','mb52143-bar-inp');
+  inp.rows=1;
+  inp.setAttribute('enterkeyhint','enter');
   inp.setAttribute('autocomplete','off');
   inp.placeholder=CHAT_PLACEHOLDER;
   inp.setAttribute('aria-label','AI 채팅 입력');
@@ -1134,12 +1156,18 @@
    syncChatBar();
    window.__rdSyncKeyboard?.();
   });
+  const autoSizeInp=()=>{
+   inp.style.height='44px';
+   const sh=inp.scrollHeight||44;
+   inp.style.height=Math.min(88,Math.max(44,sh))+'px';
+  };
   inp.addEventListener('input',()=>{
    store.dirInput=inp.value;
+   autoSizeInp();
    saveStore();
   });
   inp.addEventListener('keydown',e=>{
-   if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){
+   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing&&e.keyCode!==229){
     e.preventDefault();
     submitBar();
    }
@@ -1252,7 +1280,7 @@
   toolbar.setAttribute('data-rd-ephemeral','');
   toolbar.setAttribute('role','group');
   toolbar.setAttribute('aria-label','AI 도구');
-  toolbar.hidden=true;
+  toolbar.hidden=false;
 
   const clearBtn=mkBtn('','mb52144-tb-btn is-ico is-danger',()=>{
    const hadPersisted=Boolean(store.chatLog?.length||store.chatHistory?.length||String(store.dirInput||'').trim());
@@ -1473,7 +1501,7 @@
     }
     dockStatusKind='ok';
     dockStatusMsg='';
-    if(store.autoGen&&!window.rdNai?.isBusy?.()){
+    if(!committed.replyOnly&&store.autoGen&&!window.rdNai?.isBusy?.()){
      setTimeout(()=>triggerStudioGenerate(),80);
     }
    }
@@ -1546,7 +1574,7 @@
    const visible=logs.slice(-8);
    let lastEditableIdx=-1;
    for(let i=visible.length-1;i>=0;i--){
-    if(visible[i]&&visible[i].mode!=='info'){lastEditableIdx=i;break;}
+    if(visible[i]&&visible[i].mode!=='info'&&visible[i].mode!=='reply'){lastEditableIdx=i;break;}
    }
    const chatSig=()=>{
     const l=Array.isArray(store.chatLog)?store.chatLog:[];
@@ -1780,7 +1808,7 @@
    document.activeElement.blur();
   }
   if(dockEl)dockEl.hidden=true;
-  if(dockRefs?.toolbar)dockRefs.toolbar.hidden=true;
+  if(dockRefs?.toolbar)dockRefs.toolbar.hidden=false;
   const modalEl=document.getElementById('rd-nai-modal');
   if(modalEl)modalEl.style.removeProperty('--mb52144-stage-h');
   document.body.classList.remove('mb52141-ai-open','mb52141-ai-kbd','mb52155-ai-expanded');
