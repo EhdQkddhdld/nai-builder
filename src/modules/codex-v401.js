@@ -8633,6 +8633,22 @@ const customGroups=readTabCustomGroups(tabId);
    return getCastSlotDisplay(slot,idx).full;
   }
   function getCastSummary(){
+   const customList=typeof listCustomChips==='function'?listCustomChips():[];
+   const named=[];
+   castSlots.forEach((s,i)=>{
+    const disp=getCastSlotDisplay(s,i);
+    if(disp&&(disp.mode==='named'||disp.mode==='custom')&&disp.short){
+     named.push(disp.short);
+     return;
+    }
+    const pIds=Array.isArray(s?.presetIds)?s.presetIds:[];
+    for(const pid of pIds){
+     const ch=customList.find(c=>c&&c.id===pid&&((c.sourceTab||c.cat)==='char'));
+     if(ch&&ch.name){named.push(String(ch.name).trim());break;}
+    }
+   });
+   if(named.length===1)return named[0];
+   if(named.length>1)return named[0]+' 외 '+(named.length-1);
    const fSlots=castSlots.filter(s=>s.role==='female');
    const pSlots=castSlots.filter(s=>s.role==='partner'&&!isTentacleOnlySlot(s));
    const hasTent=castSlots.some(isTentacleOnlySlot);

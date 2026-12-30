@@ -2673,7 +2673,10 @@ function installStudioTools(){
     subV5mBtn.hidden=true;
    });
    subV5mBtn.id='mb3372-sub-v5m';subV5mBtn.className='mb3372-sub-v5m';subV5mBtn.hidden=true;
-   subBar.append(subChip,subV5mBtn);
+   const aiCreditChip=button('',()=>{window.rdRefreshOpenRouterCredits?.(true);});
+   aiCreditChip.id='mb5227-appbar-credit';aiCreditChip.className='mb5227-appbar-credit';aiCreditChip.hidden=true;
+   aiCreditChip.setAttribute('aria-label','OpenRouter 잔여 크레딧 새로고침');
+   subBar.append(subChip,subV5mBtn,aiCreditChip);
    const topAppbar=$('rd-v27-appbar'),menuAnchor=$('mb313-menu');
    if(topAppbar&&menuAnchor)topAppbar.insertBefore(subBar,menuAnchor);
    else if(topAppbar)topAppbar.append(subBar);
@@ -2831,9 +2834,10 @@ function build(){
    lastSubInfo=info||null;
    window.__mb5153ApiAuthSummary=info?(info.tierTxt+(info.batteryPct!==null?' · 배터리 '+info.batteryPct+'%':'')+' · '+info.totalAnlas.toLocaleString()+' Anlas'):'';
    status();
-   const bar=$('mb3372-sub-bar'),chip=$('mb3372-sub-chip'),v5mBtn=$('mb3372-sub-v5m');
+   const bar=$('mb3372-sub-bar'),chip=$('mb3372-sub-chip'),v5mBtn=$('mb3372-sub-v5m'),aiCr=$('mb5227-appbar-credit');
    if(!bar||!chip)return;
-   if(!info){bar.hidden=true;chip.textContent="";chip.removeAttribute("title");delete chip.dataset.low;if(v5mBtn)v5mBtn.hidden=true;return;}
+   if(!info){chip.hidden=true;chip.textContent="";chip.removeAttribute("title");delete chip.dataset.low;if(v5mBtn)v5mBtn.hidden=true;bar.hidden=!(aiCr&&!aiCr.hidden);return;}
+   chip.hidden=false;
    chip.replaceChildren();
    chip.append(node('span',null,'mb3386-sub-tier',info.tierTxt));
    if(info.batteryPct!==null){
@@ -2856,6 +2860,25 @@ function build(){
    bar.hidden=false;
   };
   window.rdV3372SyncSubSuggest=()=>{if(lastSubInfo)paintSubBar(lastSubInfo);};
+  window.rdSyncAppbarCredit=(opts={})=>{
+   const bar=$('mb3372-sub-bar'),chip=$('mb3372-sub-chip'),aiCr=$('mb5227-appbar-credit');
+   if(!bar||!aiCr)return;
+   const vis=Boolean(opts&&opts.visible&&opts.text);
+   if(!vis){
+    aiCr.hidden=true;aiCr.textContent='';aiCr.removeAttribute('title');delete aiCr.dataset.state;
+    bar.hidden=!(lastSubInfo&&chip&&!chip.hidden);
+    return;
+   }
+   aiCr.hidden=false;
+   aiCr.dataset.state=String(opts.state||'ok');
+   aiCr.replaceChildren();
+   const dot=document.createElement('span');dot.className='mb5227-cr-dot';dot.setAttribute('aria-hidden','true');
+   const val=document.createElement('span');val.className='mb5227-cr-val';val.textContent=String(opts.text);
+   aiCr.append(dot,val);
+   if(opts.title)aiCr.title=String(opts.title);else aiCr.removeAttribute('title');
+   if(!lastSubInfo&&chip)chip.hidden=true;
+   bar.hidden=false;
+  };
   const resetSubBar=()=>{
    subController?.abort();subController=null;
    subFetchKey="";lastSubFetchAt=0;
@@ -6008,7 +6031,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      };
      const isEmptyFemaleSlot=s=>Boolean(s&&s.role==='female'&&!s.charId&&!(s.presetIds&&s.presetIds.length)&&!(s.targets?.char?.length)&&!(s.tags&&s.tags.length));
      const isDefaultCastLayout=(castSlotsNow.length===1&&isEmptyFemaleSlot(castSlotsNow[0]))||(castSlotsNow.length===2&&isEmptyFemaleSlot(castSlotsNow[0])&&isDefaultPartnerSlot(castSlotsNow[1]));
-     const slotHasUserEdit=s=>Boolean(s.charId||(s.presetIds&&s.presetIds.length)||(s.targets?.char?.length)||(!isDefaultPartnerSlot(s)&&s.tags&&s.tags.length));
+     const slotHasUserEdit=s=>Boolean(s.charId||String(s.customName||'').trim()||(s.presetIds&&s.presetIds.length)||(s.targets?.char?.length)||(!isDefaultPartnerSlot(s)&&s.tags&&s.tags.length));
      const charHas=castSlotsNow.some(slotHasUserEdit)||(castSlotsNow.length>0&&!isDefaultCastLayout)||tabTagCnt('char')>0||tabCustomCnt('char')>0||Boolean(document.querySelector('#group-char .chip.active:not(.hidden):not([hidden])'));
      const charRaw=api401?.getCastSummary?.()||mb332ActiveChipLabel('group-char','선택');
      const charSub=tabTagCnt('char')?charRaw+' · '+tabTagCnt('char'):charRaw.length>8?charRaw.slice(0,8)+'…':charRaw;

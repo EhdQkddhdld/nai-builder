@@ -1825,24 +1825,6 @@
   return false;
  }
 
- let pipStageObs=null;
- function syncPipPreview(){
-  if(!dockRefs?.pipWrap||!dockRefs?.pipImg)return;
-  const stageImgSrc=document.getElementById('rd-nai-img')?.getAttribute('src')||'';
-  const curUrl=window.rdNai?.getCurUrl?.()||stageImgSrc||'';
-  const show=Boolean(curUrl);
-  if(show&&dockRefs.pipImg.getAttribute('src')!==curUrl)dockRefs.pipImg.src=curUrl;
-  else if(show&&dockRefs.pipImg.complete&&dockRefs.pipImg.naturalWidth)dockRefs.pipImg.dispatchEvent(new Event('load'));
-  dockRefs.pipWrap.hidden=!show;
-  dockRefs.stream?.classList.toggle('has-pip',show);
-  if(!pipStageObs){
-   const stageEl=document.getElementById('rd-nai-stage');
-   if(stageEl&&typeof MutationObserver==='function'){
-    pipStageObs=new MutationObserver(()=>{syncPipPreview();});
-    pipStageObs.observe(stageEl,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
-   }
-  }
- }
 
  function syncAiToolbarSeed(){
   if(!dockRefs)return;
@@ -1859,14 +1841,8 @@
    dockRefs.seedCharBtn.textContent=chFilled?('캐릭: '+chLbl):'캐릭터 선택';
    dockRefs.seedCharBtn.classList.toggle('is-filled',chFilled);
   }
-  syncPipPreview();
  }
 
- if(typeof window!=='undefined'){
-  window.addEventListener('rd:gallery-updated',()=>{
-   syncPipPreview();
-  });
- }
 
  function ensureAssistDock(){
   const mainDock=document.getElementById('mb332-canvas-dock');
@@ -1893,17 +1869,29 @@
 
   const clearBtn=mkBtn('','mb52144-tb-btn is-ico is-danger',()=>{
    const stState=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[]};
+   const sumNow=window.rdGetStudioQuickSummary?.();
+   const hasStyle=Boolean(sumNow?.filled?.style);
+   const hasChar=Boolean(sumNow?.filled?.char);
    const hasScene=Boolean((stState.mainTags&&stState.mainTags.length)||String(store.customText||'').trim());
    const hasChat=Boolean(store.chatLog?.length||store.chatHistory?.length||String(store.dirInput||'').trim());
    const hasImage=Boolean(window.rdNai?.getCurUrl?.()||document.getElementById('rd-nai-img'));
-   if(!hasScene&&!hasChat&&!hasImage&&!undoneBubbleStack.length){
+   if(!hasStyle&&!hasChar&&!hasScene&&!hasChat&&!hasImage&&!undoneBubbleStack.length){
     window.rdToast?.('이미 새 작업 상태예요','warn');
     return;
    }
    dockAbort?.abort();
    pendingTurn=null;
    undoneBubbleStack=[];
-   window.rdMb401Codex?.applyDirectorPatch?.({clearSceneFirst:true,forceUndo:true,deferGenerate:true});
+   const undoBefore=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot(['mb_tab_tags_v1','mb_cast_slots_v1','mb_custom_chips_active_v1','rd_v5_prose_studio_v1']):null;
+   const doReset=()=>{
+    window.resetAllSelections?.();
+    window.rdMb401Codex?.clearActiveCustom?.();
+    window.rdMb401Codex?.clearTabTags?.();
+    window.rdMb401Codex?.resetCastSlots?.();
+   };
+   if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(doReset);
+   else doReset();
+   if(undoBefore&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(undoBefore);
    store.chatLog=[];store.chatHistory=[];store.pendingOptions=[];store.pendingOptionsAge=0;
    store.dirInput='';store.customText='';store.koBackText='';store.sourceKind='';store.enabled=false;
    store.sessionId=makeSessionUuid();
@@ -1914,14 +1902,13 @@
    window.rdSyncCoordBadges?.();
    window.rdSyncCanvasDock?.();
    window.rdFlowSyncStudioBadges?.();
-   syncPipPreview();
-   dockStatusMsg='';dockStatusKind='muted';
+    dockStatusMsg='';dockStatusKind='muted';
    paintAssistDock();
-   window.rdToast?.('새 작업을 시작했어요 (화면·챗 초기화, 화풍·캐릭터 유지)','ok');
+   window.rdToast?.('새 작업을 시작했어요 (화풍·캐릭터·화면·챗 초기화)','ok');
   });
   clearBtn.append(mkToolbarSvg('chatClear',18));
-  clearBtn.setAttribute('aria-label','새 작업 (장면·챗 초기화)');
-  clearBtn.title='새 작업 (장면·챗 초기화)';
+  clearBtn.setAttribute('aria-label','새 작업 (화풍·캐릭터·챗 초기화)');
+  clearBtn.title='새 작업 (화풍·캐릭터·챗 초기화)';
 
   toolbar.append(clearBtn);
   mountToolbarInHistBar(toolbar);
@@ -1948,130 +1935,6 @@
   creditBar.hidden=true;
   topMetaRow.append(seedBar,creditBar);
 
-  /* Draggable + edge-stashable floating PiP preview (drag to move, push to edge to stash, tap -> lightbox) */
-  const pipWrap=mkEl('div','mb5222-pip-wrap');
-  pipWrap.id='mb5222-pip-wrap';
-  pipWrap.hidden=true;
-  let pipDragged=false,pipStashed='';
-  const pipImgBtn=mkBtn('','mb5222-pip-btn',()=>{
-   if(pipDragged){pipDragged=false;return;}
-   if(pipStashed){unstashPip();return;}
-   window.rdNai?.openFullscreen?.();
-  });
-  pipImgBtn.setAttribute('aria-label','생성 이미지 크게 보기 (드래그하여 이동 · 옆으로 밀어 숨기기)');
-  const pipImg=document.createElement('img');
-  pipImg.className='mb5222-pip-img';
-  pipImg.alt='현재 생성 이미지';
-  pipImg.draggable=false;
-  const syncPipOrient=()=>{
-   const nw=pipImg.naturalWidth||0,nh=pipImg.naturalHeight||0;
-   if(!nw||!nh)return;
-   const r=nw/nh;
-   const orient=r>1.14?'landscape':(r<0.88?'portrait':'square');
-   pipWrap.dataset.orient=orient;
-   if(!pipStashed&&pipWrap.style.left){
-    const b=getPipBounds();
-    const curL=parseFloat(pipWrap.style.left);
-    const curT=parseFloat(pipWrap.style.top);
-    if(Number.isFinite(curL))pipWrap.style.setProperty('left',Math.round(Math.max(6,Math.min(b.maxL,curL)))+'px','important');
-    if(Number.isFinite(curT))pipWrap.style.setProperty('top',Math.round(Math.max(6,Math.min(b.maxT,curT)))+'px','important');
-   }
-  };
-  pipImg.addEventListener('load',syncPipOrient);
-  pipImgBtn.append(pipImg);
-  const pipHandle=mkBtn('','mb5222-pip-handle',()=>{unstashPip();});
-  pipHandle.setAttribute('aria-label','숨긴 미리보기 다시 꺼내기');
-  pipHandle.hidden=true;
-  pipWrap.append(pipImgBtn,pipHandle);
-  const getPipBounds=()=>{
-   const host=pipWrap.offsetParent||chatBox;
-   const hw=host?.clientWidth||320,hh=host?.clientHeight||420;
-   const pw=pipWrap.offsetWidth||116,ph=pipWrap.offsetHeight||158;
-   return {hw,hh,pw,ph,maxL:Math.max(6,hw-pw-6),maxT:Math.max(6,hh-ph-6)};
-  };
-  const unstashPip=()=>{
-   if(!pipStashed)return;
-   const side=pipStashed;
-   pipStashed='';
-   pipWrap.classList.remove('is-stashed-left','is-stashed-right');
-   pipHandle.hidden=true;
-   const b=getPipBounds();
-   const nx=side==='right'?b.maxL:10;
-   const ny=Math.max(6,Math.min(b.maxT,pipWrap.offsetTop||38));
-   pipWrap.style.setProperty('left',Math.round(nx)+'px','important');
-   pipWrap.style.setProperty('top',Math.round(ny)+'px','important');
-   pipWrap.style.setProperty('right','auto','important');
-  };
-  const stashPip=(side)=>{
-   pipStashed=side;
-   pipWrap.classList.toggle('is-stashed-left',side==='left');
-   pipWrap.classList.toggle('is-stashed-right',side==='right');
-   pipHandle.textContent=side==='left'?'›':'‹';
-   pipHandle.hidden=false;
-   const b=getPipBounds();
-   const ny=Math.max(6,Math.min(b.maxT,pipWrap.offsetTop||38));
-   pipWrap.style.setProperty('top',Math.round(ny)+'px','important');
-   if(side==='left'){
-    pipWrap.style.setProperty('left','0px','important');
-    pipWrap.style.setProperty('right','auto','important');
-   }else{
-    pipWrap.style.setProperty('left','auto','important');
-    pipWrap.style.setProperty('right','0px','important');
-   }
-  };
-  {
-   let dragging=false,pid=-1,startX=0,startY=0,origLeft=0,origTop=0,lastRawLeft=0;
-   pipWrap.addEventListener('pointerdown',e=>{
-    if(e.button&&e.button!==0)return;
-    if(e.target===pipHandle)return;
-    dragging=true;pid=e.pointerId;pipDragged=false;
-    startX=e.clientX;startY=e.clientY;
-    origLeft=pipWrap.offsetLeft;origTop=pipWrap.offsetTop;
-    lastRawLeft=origLeft;
-    try{pipWrap.setPointerCapture(pid);}catch(_){}
-   });
-   pipWrap.addEventListener('pointermove',e=>{
-    if(!dragging||e.pointerId!==pid)return;
-    const dx=e.clientX-startX,dy=e.clientY-startY;
-    if(!pipDragged&&Math.hypot(dx,dy)>8){
-     pipDragged=true;
-     if(pipStashed){
-      pipStashed='';
-      pipWrap.classList.remove('is-stashed-left','is-stashed-right');
-      pipHandle.hidden=true;
-     }
-     pipWrap.classList.add('is-dragging');
-    }
-    if(pipDragged){
-     const b=getPipBounds();
-     lastRawLeft=origLeft+dx;
-     const clampedL=Math.max(-b.pw*0.6,Math.min(b.maxL+b.pw*0.6,lastRawLeft));
-     const clampedT=Math.max(6,Math.min(b.maxT,origTop+dy));
-     pipWrap.style.setProperty('left',Math.round(clampedL)+'px','important');
-     pipWrap.style.setProperty('top',Math.round(clampedT)+'px','important');
-     pipWrap.style.setProperty('right','auto','important');
-    }
-   });
-   const endDrag=e=>{
-    if(!dragging||(e&&e.pointerId!==pid))return;
-    dragging=false;
-    pipWrap.classList.remove('is-dragging');
-    try{if(pipWrap.hasPointerCapture?.(pid))pipWrap.releasePointerCapture(pid);}catch(_){}
-    if(pipDragged){
-     const b=getPipBounds();
-     if(lastRawLeft<-22){stashPip('left');}
-     else if(lastRawLeft>b.maxL+22){stashPip('right');}
-     else{
-      const nx=Math.max(6,Math.min(b.maxL,lastRawLeft));
-      pipWrap.style.setProperty('left',Math.round(nx)+'px','important');
-     }
-     setTimeout(()=>{pipDragged=false;},60);
-    }
-   };
-   pipWrap.addEventListener('pointerup',endDrag);
-   pipWrap.addEventListener('pointercancel',endDrag);
-  }
-
   const stream=mkEl('div','mb52141-chat-stream');
   stream.setAttribute('aria-live','polite');
 
@@ -2085,11 +1948,11 @@
   keyBtn.hidden=true;
   statusRow.append(statusEl,cancelBtn,keyBtn);
 
-  chatBox.append(topMetaRow,pipWrap,stream,statusRow);
+  chatBox.append(topMetaRow,stream,statusRow);
   dockEl.append(chatBox);
   mainDock.append(dockEl);
 
-  dockRefs={toolbar,clearBtn,chatBox,topMetaRow,seedBar,seedStyleBtn,seedCharBtn,creditBar,pipWrap,pipImg,stream,statusRow,statusEl,cancelBtn,keyBtn};
+  dockRefs={toolbar,clearBtn,chatBox,topMetaRow,seedBar,seedStyleBtn,seedCharBtn,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
   syncAiToolbarSeed();
   return dockEl;
  }
@@ -2266,46 +2129,33 @@
 
   syncAiToolbarSeed();
 
-  /* Slim 1-line OpenRouter credit bar (remaining · cumulative · last turn cost) */
-  if(r.creditBar){
+  /* Sync OpenRouter remaining credit only to Studio top appbar beside Opus badge */
+  {
+   if(r.creditBar){r.creditBar.hidden=true;r.creditBar.textContent='';}
    const isORCfg=Boolean(cfg&&/openrouter\.ai/i.test(cfg.endpoint)&&cfg.key);
    if(!isORCfg){
-    r.creditBar.hidden=true;
-    r.creditBar.textContent='';
+    window.rdSyncAppbarCredit?.({visible:false});
    }else{
     const cr=window.rdGetOpenRouterCredits?.()||{};
     const info=cr.info||null;
     const fmt=typeof cr.fmtUsd==='function'?cr.fmtUsd:(v=>'$'+Number(v).toFixed(2));
-    const parts=[];
-    if(info){
-     if(Number.isFinite(info.remaining))parts.push('잔여 '+fmt(info.remaining));
-     if(Number.isFinite(info.used))parts.push('누적 '+fmt(info.used));
-    }
-    if(Number.isFinite(lastTurnCost))parts.push('직전 '+fmtTurnCost(lastTurnCost));
+    const tipParts=[];
+    if(info&&Number.isFinite(info.remaining))tipParts.push('잔여 '+fmt(info.remaining));
+    if(info&&Number.isFinite(info.used))tipParts.push('누적 '+fmt(info.used));
+    if(Number.isFinite(lastTurnCost))tipParts.push('직전 '+fmtTurnCost(lastTurnCost));
     if(lastTurnCacheStats&&lastTurnCacheStats.cachedTokens>0&&lastTurnCacheStats.promptTokens>0){
      const pct=Math.min(99,Math.round((lastTurnCacheStats.cachedTokens/lastTurnCacheStats.promptTokens)*100));
-     if(pct>0)parts.push('캐시 '+pct+'%');
+     if(pct>0)tipParts.push('캐시 '+pct+'%');
     }
-    if(lastTurnCacheStats){
-     r.creditBar.title=`프롬프트 ${lastTurnCacheStats.promptTokens}tok · 캐시 적중 ${lastTurnCacheStats.cachedTokens}tok · 캐시 쓰기 ${lastTurnCacheStats.cacheWriteTokens}tok · 출력 ${lastTurnCacheStats.completionTokens}tok`;
-    }else{
-     r.creditBar.title='';
-    }
-    if(parts.length){
-     r.creditBar.hidden=false;
-     r.creditBar.dataset.state='ok';
-     r.creditBar.textContent=parts.join(' · ');
+    const tip=tipParts.length?(tipParts.join(' · ')+' (탭하여 새로고침)'):'OpenRouter 잔여 크레딧 (탭하여 새로고침)';
+    if(info&&Number.isFinite(info.remaining)){
+     window.rdSyncAppbarCredit?.({visible:true,state:'ok',text:fmt(info.remaining),title:tip});
     }else if(cr.loading){
-     r.creditBar.hidden=false;
-     r.creditBar.dataset.state='muted';
-     r.creditBar.textContent='크레딧 조회 중…';
+     window.rdSyncAppbarCredit?.({visible:true,state:'muted',text:'…',title:'크레딧 조회 중…'});
     }else if(cr.error){
-     r.creditBar.hidden=false;
-     r.creditBar.dataset.state='warn';
-     r.creditBar.textContent=String(cr.error);
+     window.rdSyncAppbarCredit?.({visible:true,state:'warn',text:'!',title:String(cr.error)});
     }else{
-     r.creditBar.hidden=true;
-     r.creditBar.textContent='';
+     window.rdSyncAppbarCredit?.({visible:false});
     }
    }
   }
@@ -2824,7 +2674,6 @@
   ensureAiChatBar,
   shortChipLabel,
   normalizeUnifiedPlan,
-  syncPipPreview,
   exportHistorySnapshot:()=>({
    enabled:Boolean(store.enabled),
    en:String(store.customText||'').slice(0,960),
