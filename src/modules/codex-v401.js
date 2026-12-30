@@ -10581,6 +10581,37 @@ const customGroups=readTabCustomGroups(tabId);
    if(snap&&(patch.clearSceneFirst||(Array.isArray(patch.coords)&&patch.coords.length)))snap._mbPrevCoords=prevCoords;
    let addedMain=0,removedMain=0,addedUc=0,removedUc=0,charChanges=0,coordsSet=0,weightsAdjusted=0,weightTouchedSlot=false;
    const appliedWeights=[];
+   if(patch.setCast&&typeof patch.setCast==='object'){
+    const wantGirls=Number.isInteger(patch.setCast.girls)?Math.max(0,Math.min(6,patch.setCast.girls)):null;
+    const wantBoys=Number.isInteger(patch.setCast.boys)?Math.max(0,Math.min(6,patch.setCast.boys)):null;
+    const curFemales=castSlots.filter(s=>s&&s.role!=='partner');
+    const curPartners=castSlots.filter(s=>s&&s.role==='partner');
+    const targetGirls=wantGirls!==null?wantGirls:curFemales.length;
+    const targetBoys=wantBoys!==null?wantBoys:curPartners.length;
+    if(targetGirls+targetBoys>=1&&targetGirls+targetBoys<=6){
+     let fList=[...curFemales];
+     let pList=[...curPartners];
+     while(fList.length<targetGirls){
+      castSlotSeq+=1;
+      fList.push({id:'cs_'+Date.now().toString(36)+'_'+castSlotSeq,role:'female',charId:'',tags:[],presetIds:[]});
+      charChanges++;
+     }
+     while(fList.length>targetGirls&&fList.length>0){fList.pop();charChanges++;}
+     while(pList.length<targetBoys){
+      castSlotSeq+=1;
+      pList.push({id:'cs_'+Date.now().toString(36)+'_'+castSlotSeq,role:'partner',charId:'',partnerKind:'male',kindAuto:true,tags:partnerDefaults('male'),presetIds:[]});
+      charChanges++;
+     }
+     while(pList.length>targetBoys&&pList.length>0){pList.pop();charChanges++;}
+     if(charChanges>0){
+      castSlots=[...fList,...pList];
+      if(activeCastIdx>=castSlots.length)activeCastIdx=Math.max(0,castSlots.length-1);
+      cleanupOrphanSlotRoles(castSlots,true);
+      saveCastSlots();
+      window.withUndoSuppressed?.(syncLegacyCountFromCast);
+     }
+    }
+   }
    if(patch.clearSceneFirst){
     for(const tid of TAB_TAG_IDS){
      if(tid==='uc'||tid==='all')continue;
