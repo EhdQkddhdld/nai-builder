@@ -6141,6 +6141,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       const retAi=mb332ReturnToAi&&!mb332ActiveTool&&!opts.skipAiReturn;
       if(!mb332ActiveTool)mb332ReturnToAi=false;
       mb332Sheet.classList.remove('mb52151-ai-quick-mode');
+      B.classList.remove('mb5226-ai-sheet-open');
       mb332Sheet.hidden=true;mb332Sheet.replaceChildren();
       if(retAi){
        mb332SyncDockLabels();
@@ -6164,6 +6165,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      mb332Dock.style.setProperty('display','none','important');
      const aiQuickOnly=Boolean(mb332ReturnToAi&&(mb332ActiveTool==='style'||mb332ActiveTool==='char'));
      mb332Sheet.classList.toggle('mb52151-ai-quick-mode',aiQuickOnly);
+     B.classList.toggle('mb5226-ai-sheet-open',aiQuickOnly);
      mb332Sheet.hidden=false;
      mb332Sheet.replaceChildren();
      window.__rdSyncKeyboard?.();
@@ -6677,8 +6679,14 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
      }else if(mb332ActiveTool==='char'){
       const api401=window.rdMb401Codex;
       const slots=api401?.getCastSlots?.()||[{id:'cs_0',role:'female',charId:'',tags:[],presetIds:[]}];
-      const activeIdx=Math.max(0,Math.min(slots.length-1,api401?.getActiveCastIdx?.()||0));
+      let activeIdx=Math.max(0,Math.min(slots.length-1,api401?.getActiveCastIdx?.()||0));
+      if(aiQuickOnly&&slots[activeIdx]?.role==='partner'){
+       const firstCharIdx=slots.findIndex(s=>s.role!=='partner');
+       if(firstCharIdx>=0){activeIdx=firstCharIdx;api401?.setActiveCastIdx?.(firstCharIdx);}
+      }
       const activeSlot=slots[activeIdx]||slots[0];
+      const charOnlySlots=slots.filter(s=>s.role!=='partner');
+      const hideCastBar=Boolean(aiQuickOnly&&charOnlySlots.length<=1);
 
       const castBar=node('div',null,'mb530-cast-bar mb5207-cast-shell');
       castBar.setAttribute('role','group');castBar.setAttribute('aria-label','등장인물 슬롯');
@@ -6814,13 +6822,13 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         }
        },true);
       }
-      body.append(castBar);
+      if(!hideCastBar)body.append(castBar);
       if(typeof window._mb5208CastScrollLeft==='number'&&window._mb5208CastScrollLeft>0){
        const restoreSL=window._mb5208CastScrollLeft;
        requestAnimationFrame(()=>{if(castScroll.isConnected)castScroll.scrollLeft=restoreSL;});
       }
       // v5.20.9: removed body touch slot-swipe to stop unintended swipe inside character tab
-      {
+      if(!aiQuickOnly){
        const castAddPin=node('div',null,'mb5207-cast-add-pin mb52025-cast-pin');
        if(slots.length<6){
         const addF=button('',()=>{
