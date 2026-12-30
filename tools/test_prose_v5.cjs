@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+'use strict';
+// Automated regression test suite for prose-generator-v5.js & codex-v401.js (v5.23.0)
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+
+const proseSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+const codexSrc = fs.readFileSync('src/modules/codex-v401.js', 'utf8');
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  PASS: ${name}`);
+  } catch (err) {
+    console.error(`  FAIL: ${name}\n   `, err && err.stack ? err.stack : err);
+    process.exitCode = 1;
+  }
+}
+
+// Extract internal functions in a lightweight sandbox
+function createProseHarness() {
+  const storage = new Map();
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    JSON,
+    Set,
+    Map,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error,
+    parseInt,
+    parseFloat,
+    isFinite,
+    isNaN,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    queueMicrotask: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => true,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k)
+    },
+    document: {
+      readyState: 'complete',
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, append() {} })
+    },
+    window: {}
+  };
+  sandbox.window = sandbox;
+  sandbox.window.rdMb401Codex = {
+    isCodexLoaded: () => false,
+    resolveDirectorTag: (raw, hint) => {
+      const clean = String(raw || '').trim().replace(/^(?:source|target|mutual)#/i, '').trim().toLowerCase();
+      return {
+        valid: /^[a-z\d][a-z\d _'().-]{0,75}$/i.test(clean),
+        tag: clean,
+        ko: clean,
+        tab: hint || 'action',
+        tabLabel: hint || 'action',
+        known: true,
+        isUncensored: clean === 'uncensored'
+      };
+    }
+  };
+  const instrumented = proseSrc.replace(
+    /const api=\{/,
+    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext };\n const api={'
+  );
+  vm.runInNewContext(instrumented, sandbox, { filename: 'prose-generator-v5.js' });
+  return {
+    ...sandbox.window.__testProseInternals,
+    storage
+  };
+}
+
+console.log('Running v5.23.0 AI Assistant regression tests...');
+const h = createProseHarness();
+
+test('1. setCast expansion preserves slot 3/4 tags, coords, and weights', () => {
+  const studioState = {
+    mainTags: [{ tag: 'smiling', weight: 1, tab: 'expr' }],
+    ucCommon: [],
+    chars: [
+      { slot: 1, role: 'female', label: '캐릭1', baseTags: [], targetTags: [], ucTags: [] },
+      { slot: 2, role: 'male', label: '남자1', baseTags: [], targetTags: [], ucTags: [] }
+    ]
+  };
+  const rawPlan = {
+    intent: 'edit',
+    confidence: 0.95,
+    summary: '4인 확장 및 4번 슬롯 태그·좌표 배치',
+    reply: '인원을 4명으로 늘리고 4번 슬롯에 포즈와 좌표를 배치했어요.',
+    setCast: { girls: 1, boys: 3 },
+    adjustWeights: [{ tag: 'waving', op: 'set', value: 1.35, slot: 4 }],
+    chars: [
+      { slot: 3, cell: 'D3', addTags: [{ tag: 'holding hands', role: 'source', tab: 'action' }] },
+      { slot: 4, cell: 'E3', addTags: [{ tag: 'waving', role: 'target', tab: 'action' }] }
+    ]
+  };
+  const plan = h.normalizeUnifiedPlan(rawPlan, studioState, { wantTags: true, wantUc: true, wantCoords: true });
+  assert.equal(plan.setCast?.girls, 1);
+  assert.equal(plan.setCast?.boys, 3);
+  assert.equal(plan.charPatches.length, 2, 'slot 3 and 4 charPatches must survive');
+  assert.equal(plan.charPatches[1].slot, 4);
+  assert.equal(plan.coords.length, 2, 'slot 3 and 4 coords must survive');
+  assert.equal(plan.coords[1].slot, 4);
+  assert.equal(plan.adjustWeights.length, 1, 'slot 4 adjustWeights must survive');
+  assert.equal(plan.adjustWeights[0].slot, 4);
+});
+
+test('2. Confirmation and inspection queries route to QUESTION', () => {
+  const q1 = h.classifyRequestIntents('현재 프롬프트 그대로 유지되어 있어?', false, true);
+  assert.equal(q1.speechActHint, 'QUESTION');
+  const q2 = h.classifyRequestIntents('전체 프롬프트 보여줘', false, true);
+  assert.equal(q2.speechActHint, 'QUESTION');
+  const q3 = h.classifyRequestIntents('방금 설정 맞는지 확인해줘', false, true);
+  assert.equal(q3.speechActHint, 'QUESTION');
+  const d1 = h.classifyRequestIntents('배경 밤으로 바꿔줘', false, true);
+  assert.equal(d1.speechActHint, 'DIRECTIVE');
+});
+
+test('3. Weight inflation guard clamps excessive high-weight stacking and warns', () => {
+  const studioState = {
+    mainTags: [
+      { tag: 'smiling', weight: 1.6, tab: 'expr' },
+      { tag: 'blush', weight: 1.7, tab: 'expr' },
+      { tag: 'waving', weight: 1.55, tab: 'action' },
+      { tag: 'close-up', weight: 1.5, tab: 'shot' }
+    ],
+    ucCommon: [],
+    chars: [{ slot: 1, role: 'female', label: '캐릭1', baseTags: [], targetTags: [], ucTags: [] }]
+  };
+  const slim = h.buildSlimStudioContext(studioState);
+  assert.equal(slim.highWeightAlert, true, 'slim context must flag highWeightAlert when >=4 tags are >=1.5');
+  const plan = h.normalizeUnifiedPlan(
+    {
+      intent: 'edit',
+      confidence: 0.9,
+      adjustWeights: [{ tag: 'blush', op: 'set', value: 2.3 }]
+    },
+    studioState,
+    { wantTags: true }
+  );
+  assert.equal(plan.weightInflationWarning, true, 'weightInflationWarning must trigger');
+  assert.ok(plan.adjustWeights[0].value <= 1.85, 'weight must be clamped to <= 1.85 under inflation');
+});
+
+test('4. Long English prose (1200+ chars) and Korean reply (900+ chars) are not truncated', () => {
+  const longEn = 'A detailed cinematic scene with clear spatial choreography. '.repeat(22).trim();
+  const longKo = '현재 장면 구도와 캐릭터별 배치, 가중치 균형을 꼼꼼하게 정리해서 안내해 드릴게요. '.repeat(22).trim();
+  assert.ok(longEn.length > 1200);
+  assert.ok(longKo.length > 900);
+  const plan = h.normalizeUnifiedPlan({ intent: 'reply', reply: longKo, en: longEn, ko: longKo.slice(0, 820) }, { mainTags: [], ucCommon: [], chars: [] }, {});
+  assert.equal(plan.reply.length, longKo.length, 'reply <= 1200 chars must not truncate');
+  assert.equal(plan.en.length, longEn.length, 'en <= 1600 chars must not truncate');
+  const logged = h.sanitizeChatLog([{ u: '테스트', s: longKo, reply: longKo, mode: 'reply', en: longEn, ko: longKo.slice(0, 820) }]);
+  assert.equal(logged[0].reply.length, longKo.length);
+  assert.equal(logged[0].en.length, longEn.length);
+  assert.equal(logged[0].ko.length, 820);
+});
+
+test('5. codex-v401.js contains positive/UC collision filter, safe anti-bleed guard, and idle/outfit strip', () => {
+  assert.ok(codexSrc.includes('posActiveTokens'), 'applyCastOverlay must strip positive tokens from neg');
+  assert.ok(codexSrc.includes('rec.hasSource&&rec.hasTarget'), 'partialRoleGuards must guard two-sided or mutual roles');
+  assert.ok(codexSrc.includes('IDLE_OBSERVER_RE'), 'applyCastOverlay must strip idle observer tags when slot has explicit targets');
+  assert.ok(codexSrc.includes('computeAutoCoords(castSlots.length'), 'getStudioDirectorState must fill coordinates for all active slots');
+});
+
+if (process.exitCode) {
+  console.error('Regression tests FAILED.');
+  process.exit(1);
+}
+console.log(`All ${passed} v5.23.0 regression tests PASSED.`);

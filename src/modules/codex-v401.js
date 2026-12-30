@@ -8938,7 +8938,7 @@ const customGroups=readTabCustomGroups(tabId);
      }
     });
     for(const rec of roleMap.values()){
-     if(actorSlots.length>=3&&rec.participants.size<actorSlots.length){
+     if(actorSlots.length>=3&&rec.participants.size<actorSlots.length&&((rec.hasSource&&rec.hasTarget)||rec.hasMutual)){
       partialRoleGuards.push(rec);
      }else{
       roleBaseTags.push(rec.base);
@@ -8958,26 +8958,48 @@ const customGroups=readTabCustomGroups(tabId);
     const nextNeg=soleUc?merge(neg,soleUc):neg;
     return {...promptObj,neg:nextNeg,tabUc:nextTabUc,pos:merge(pos,stripSlotRoles(actorSlots[0]?getSlotCombinedTags(actorSlots[0]).join(', '):'')),chars:[]};
    }
-   const antiBleedUcForSlot=slotIndex=>{
+   const posActiveTokens=new Set();
+   filterNaiAst(pos,nd=>{
+    if(Number.isFinite(nd.weight)&&nd.weight<0)return true;
+    const nk=normKey(String(nd.norm||nd.raw||'').replace(SLOT_ROLE_RE,''));
+    if(nk)posActiveTokens.add(nk);
+    return true;
+   });
+   const cleanNeg=filterNaiAst(neg,nd=>{
+    const nk=normKey(String(nd.norm||nd.raw||'').replace(SLOT_ROLE_RE,''));
+    return !(nk&&posActiveTokens.has(nk));
+   });
+   const antiBleedUcForSlot=(slotIndex,slotOwnText)=>{
     if(!partialRoleGuards.length)return '';
+    const ownSet=new Set();
+    filterNaiAst(slotOwnText||'',nd=>{
+     const nk=normKey(String(nd.norm||nd.raw||'').replace(SLOT_ROLE_RE,''));
+     if(nk)ownSet.add(nk);
+     return true;
+    });
     const extra=[];
     for(const rec of partialRoleGuards){
      if(rec.participants.has(slotIndex))continue;
-     if(rec.hasMutual)extra.push('mutual#'+rec.base,rec.base);
-     else extra.push('source#'+rec.base,rec.base);
+     const rnk=normKey(rec.base);
+     if(ownSet.has(rnk))continue;
+     if(rec.hasMutual)extra.push('mutual#'+rec.base);
+     else extra.push('source#'+rec.base);
+     if(!posActiveTokens.has(rnk))extra.push(rec.base);
     }
     return extra.join(', ');
    };
+   const IDLE_OBSERVER_RE=/^(?:standing|beside another|watching|waiting|in background|observing)$/i;
+   const CASUAL_OUTFIT_RE=/^(?:hoodie|t-shirt|open shirt|shirt|casual|pants|jeans|jacket)$/i;
    const chars=[];
    for(let i=0;i<actorSlots.length;i++){
     const slot=actorSlots[i];
     const pt=autoPts[i];
-    const bleedGuard=antiBleedUcForSlot(i);
     if(isFemaleCastSlot(slot)){
      const base=slot===first?original:null;
      const cell=useCoords?(pt?{x:pt.x,y:pt.y}:base?.cell||null):null;
      const joined=base?.text?merge(base.text,...getSlotCombinedTags(slot)):buildFemaleCharText(slot);
      const text=actorSlots.length<2?stripSlotRoles(joined):joined;
+     const bleedGuard=antiBleedUcForSlot(i,text);
      const hasMaleParts=/\b(?:futanari|penis|shemale|hermaphrodite)\b/i.test(text);
      const slotUc=Array.isArray(slot.ucTags)&&slot.ucTags.length?serializeWeightedTags(slot.ucTags):'';
      const uc=merge(base?.uc,'muscular male, beard, stubble, facial hair, bara',!hasMaleParts&&'penis',slotUc,bleedGuard);
@@ -8987,18 +9009,30 @@ const customGroups=readTabCustomGroups(tabId);
      const isMale=pKind==='male'||slotHasTag(slot,HUMAN_MALE_TAG);
      const origMale=isMale?(origMales[origMaleIdx++]||null):null;
      const extra=buildPartnerSlotText(slot);
-     const rawJoined=origMale?.text?merge(origMale.text,extra):extra;
+     const hasExplicitTargets=personTabs.some(tk=>(slot.targets?.[tk]||[]).some(x=>x&&!x.disabled&&x.tag));
+     const wantsUndressed=/\b(?:nude|naked|completely nude|undressed)\b/i.test(extra);
+     let baseMaleText=origMale?.text||'';
+     if(baseMaleText&&(hasExplicitTargets||wantsUndressed)){
+      baseMaleText=filterNaiAst(baseMaleText,nd=>{
+       const t=String(nd.norm||nd.raw||'').trim();
+       if(hasExplicitTargets&&IDLE_OBSERVER_RE.test(t))return false;
+       if(wantsUndressed&&CASUAL_OUTFIT_RE.test(t))return false;
+       return true;
+      });
+     }
+     const rawJoined=baseMaleText?merge(baseMaleText,extra):extra;
      const fallbackSeed=actorSlots.length>=2?(isMale?'boy':(pKind==='female'?'girl':'character')):'';
      const joined=rawJoined||fallbackSeed;
      const text=actorSlots.length<2?stripSlotRoles(joined):joined;
      if(!text)continue;
+     const bleedGuard=antiBleedUcForSlot(i,text);
      const cell=useCoords?(pt?{x:pt.x,y:pt.y}:origMale?.cell||null):null;
      const slotUc=Array.isArray(slot.ucTags)&&slot.ucTags.length?serializeWeightedTags(slot.ucTags):'';
      const uc=isMale?merge(origMale?.uc,'feminine face, lipstick, eyelashes, skirt, dress',slotUc,bleedGuard):merge(origMale?.uc,slotUc,bleedGuard);
      chars.push({...origMale,text,uc,userUc:merge(slotUc,bleedGuard),cell});
     }
    }
-   return {...promptObj,pos,neg,tabUc,chars};
+   return {...promptObj,pos,neg:cleanNeg,tabUc,chars};
   }
 
   function renderCastSlotTagEditor(host,slotIdx,opts={}){
@@ -10502,8 +10536,9 @@ const customGroups=readTabCustomGroups(tabId);
     const baseTags=(sl.tags||[]).filter(x=>x&&!x.disabled&&x.tag).map(x=>x.tag);
     let charIdentity='';
     try{
-     if(sl.charId&&charCatalog[sl.charId]){
-      const ch=charCatalog[sl.charId];
+     const effCharId=sl.charId||((idx===0&&sl.role!=='partner'&&typeof getActiveSingle==='function')?(getActiveSingle('group-char')||''):'');
+     if(effCharId&&charCatalog[effCharId]){
+      const ch=charCatalog[effCharId];
       const skKey=(idx===0&&typeof getActiveSingle==='function')?(getActiveSingle('group-skin')||'default'):'default';
       const skObj=ch.skins?.[skKey]||ch.skins?.default||null;
       charIdentity=[ch.baseTags||'',skObj?.tags||''].filter(Boolean).join(', ').slice(0,220);
@@ -10528,7 +10563,26 @@ const customGroups=readTabCustomGroups(tabId);
      ucTags:ucTags.slice(0,16)
     };
    });
-   const coords=window.rdNai?.getCoordCells?.()||[];
+   const rawCoords=window.rdNai?.getCoordCells?.()||[];
+   const coords=Array.isArray(rawCoords)?rawCoords.slice():[];
+   if(castSlots.length>=2&&coords.length<castSlots.length&&typeof window.rdSceneEngine?.computeAutoCoords==='function'){
+    const model=window.rdNai?.getOpts?.()?.model||'nai-diffusion-5-full';
+    const autoPts=window.rdSceneEngine.computeAutoCoords(castSlots.length,model)||[];
+    const colLetters=['A','B','C','D','E'];
+    const toCell=(x,y)=>{
+     const ci=Math.max(0,Math.min(4,Math.floor(Number(x||0.5)*5)));
+     const ri=Math.max(0,Math.min(4,Math.floor(Number(y||0.5)*5)));
+     return colLetters[ci]+String(ri+1);
+    };
+    const haveSlots=new Set(coords.map(c=>parseInt(c?.slot,10)));
+    for(let si=0;si<castSlots.length;si++){
+     const slotNo=si+1;
+     if(haveSlots.has(slotNo))continue;
+     const pt=autoPts[si];
+     if(pt)coords.push({slot:slotNo,idx:si,cell:toCell(pt.x,pt.y),x:pt.x,y:pt.y});
+    }
+    coords.sort((a,b)=>(a.slot||0)-(b.slot||0));
+   }
    let styleName='',dotMode=false;
    try{
     const actStyle=document.querySelector('#group-style .chip.active');
