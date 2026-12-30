@@ -4230,9 +4230,7 @@
     const inp=studioNode("button","🖌 인페인트","rd-fs-act");inp.type="button";inp.id="rd-fs-inpaint";
     const cov=studioNode("button","🖼 썸네일","rd-fs-act");cov.type="button";cov.id="rd-fs-cover";
     const cp=studioNode("button","📋 복사","rd-fs-act");cp.type="button";cp.id="rd-fs-copy";
-    const pure=studioNode("button","⛶ 감상","rd-fs-act");pure.type="button";pure.id="rd-fs-pure";
-    pure.addEventListener("click",()=>{const s=$("rd-fs-img")?.getAttribute("src")||"";closeFullscreen();window.rdOpenPureFullscreen?.(s||undefined);});
-    bottom.append(dl,pin,inp,cov,cp,pure);
+    bottom.append(dl,pin,inp,cov,cp);
 
     root.append(top,stage,bottom);
     document.body.append(root);
