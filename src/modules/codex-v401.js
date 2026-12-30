@@ -5216,6 +5216,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      dock.style.setProperty('--mb52157-h-dx',clamped.toFixed(1)+'px');
      dock.classList.add('mb52157-h-dragging');
     };
+    /* v5.22.1: 2-panel swipe only (12탭 <-> 챗탭); standalone prompt tab removed (use swipe-up from 12탭) */
     const handleHorizontalSwipe=dx=>{
      clearLiveHOffset();
      const nowT=performance.now();
@@ -5224,41 +5225,13 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const haptic=()=>{try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}};
      const isAi=document.body.classList.contains('mb52141-ai-open');
      const isTray=document.body.classList.contains('mb513-tray-expanded');
-     if(isTray&&dx>0){
-      haptic();
-      document.body.classList.remove('mb52156-tray-keep-pos');
-      dock.style.removeProperty('--mb52157-keep-dock-h');
-      setTrayOpen(false,true);
-      if(!isAi)window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
-      document.body.classList.toggle('mb52155-ai-expanded',savedHandlePos==='ai-expanded');
-      document.body.classList.toggle('mb513-dock-folded',savedHandlePos==='folded');
-      pulseTabSlide('left');
-      syncGrabberState();
-     }else if(isAi&&!isTray&&dx>0){
+     if(isAi&&!isTray&&dx>0){
       haptic();
       document.body.classList.remove('mb52155-ai-expanded','mb52156-tray-keep-pos');
       dock.style.removeProperty('--mb52157-keep-dock-h');
       window.rdCloseAiAssistDock?.({userToggle:true});
       pulseTabSlide('left');
       syncGrabberState();
-     }else if(isAi&&!isTray&&dx<0){
-      haptic();
-      savedHandlePos=document.body.classList.contains('mb52155-ai-expanded')?'ai-expanded':(document.body.classList.contains('mb513-dock-folded')?'folded':'open');
-      if(!tray.hidden){
-       if(savedHandlePos==='ai-expanded'){
-        document.body.classList.remove('mb52155-ai-expanded','mb52156-tray-keep-pos');
-        dock.style.removeProperty('--mb52157-keep-dock-h');
-       }else{
-        const curH=dock.getBoundingClientRect().height;
-        if(curH>80)dock.style.setProperty('--mb52157-keep-dock-h',curH.toFixed(1)+'px');
-        document.body.classList.add('mb52156-tray-keep-pos');
-       }
-       setTrayOpen(true,true);
-       pulseTabSlide('right');
-       syncGrabberState();
-      }else{
-       window.rdShowStudioPrompt?.();
-      }
      }else if(!isAi&&!isTray&&dx<0){
       haptic();
       document.body.classList.remove('mb52156-tray-keep-pos');
@@ -5321,7 +5294,13 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       document.body.classList.add('mb513-is-dragging');
       grabber.classList.add('is-dragging');
      }
-     if(hDragging){setLiveHOffset(dx);return;}
+     if(hDragging){
+      const isAiNow=document.body.classList.contains('mb52141-ai-open');
+      const isTrayNow=document.body.classList.contains('mb513-tray-expanded');
+      if(!isTrayNow&&((isAiNow&&dx>0)||(!isAiNow&&dx<0)))setLiveHOffset(dx);
+      else clearLiveHOffset();
+      return;
+     }
      if(isReducedMotion())return;
      vPending={dy};
      if(!vRaf)vRaf=requestAnimationFrame(applyDragFrame);

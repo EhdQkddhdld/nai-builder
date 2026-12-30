@@ -1,18 +1,18 @@
 {
-  "web": "5.22.0",
+  "web": "5.22.1",
   "web_file": "docs/index.html",
   "web_updated": "2026-12-30",
   "apk": "1.5.8",
   "apk_version_code": 15,
   "app_url": "https://ehdqkddhdld.github.io/nai-builder/",
-  "note": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백",
-  "web_notes": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백",
-  "web_version": "5.22.0",
-  "version": "5.22.0",
-  "notes": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백",
+  "note": "v5.22.1: 챗탭↔12탭 2패널 단순화, 툴바 위치 고정(Δ0px), 한글 자연어 즉시 표시 및 자연스러운 대화형 채팅 UI(즉시 말풍선·타이핑 버블·접이식 태그 내역·후속 추천 칩·스타터 칩)",
+  "web_notes": "v5.22.1: 챗탭↔12탭 2패널 단순화, 툴바 위치 고정(Δ0px), 한글 자연어 즉시 표시 및 자연스러운 대화형 채팅 UI(즉시 말풍선·타이핑 버블·접이식 태그 내역·후속 추천 칩·스타터 칩)",
+  "web_version": "5.22.1",
+  "version": "5.22.1",
+  "notes": "v5.22.1: 챗탭↔12탭 2패널 단순화, 툴바 위치 고정(Δ0px), 한글 자연어 즉시 표시 및 자연스러운 대화형 채팅 UI(즉시 말풍선·타이핑 버블·접이식 태그 내역·후속 추천 칩·스타터 칩)",
   "apk_version": "1.5.8",
-  "appVersion": "5.22.0",
-  "webVersion": "5.22.0",
+  "appVersion": "5.22.1",
+  "webVersion": "5.22.1",
   "updatedAt": "2026-12-30",
-  "webNotes": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백"
+  "webNotes": "v5.22.1: 챗탭↔12탭 2패널 단순화, 툴바 위치 고정(Δ0px), 한글 자연어 즉시 표시 및 자연스러운 대화형 채팅 UI(즉시 말풍선·타이핑 버블·접이식 태그 내역·후속 추천 칩·스타터 칩)"
 }
