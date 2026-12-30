@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Automated regression test suite for prose-generator-v5.js & codex-v401.js (v5.23.0)
+// Automated regression test suite for prose-generator-v5.js & codex-v401.js (v5.23.1)
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
@@ -20,7 +20,6 @@ function test(name, fn) {
   }
 }
 
-// Extract internal functions in a lightweight sandbox
 function createProseHarness() {
   const storage = new Map();
   const sandbox = {
@@ -89,7 +88,7 @@ function createProseHarness() {
   };
 }
 
-console.log('Running v5.23.0 AI Assistant regression tests...');
+console.log('Running v5.23.1 AI Assistant regression tests...');
 const h = createProseHarness();
 
 test('1. setCast expansion preserves slot 3/4 tags, coords, and weights', () => {
@@ -175,15 +174,68 @@ test('4. Long English prose (1200+ chars) and Korean reply (900+ chars) are not 
   assert.equal(logged[0].ko.length, 820);
 });
 
-test('5. codex-v401.js contains positive/UC collision filter, safe anti-bleed guard, and idle/outfit strip', () => {
+test('5. codex-v401.js contains positive/UC collision filter, safe anti-bleed guard, idle/outfit strip, and solo default', () => {
   assert.ok(codexSrc.includes('posActiveTokens'), 'applyCastOverlay must strip positive tokens from neg');
   assert.ok(codexSrc.includes('rec.hasSource&&rec.hasTarget'), 'partialRoleGuards must guard two-sided or mutual roles');
   assert.ok(codexSrc.includes('IDLE_OBSERVER_RE'), 'applyCastOverlay must strip idle observer tags when slot has explicit targets');
   assert.ok(codexSrc.includes('computeAutoCoords(castSlots.length'), 'getStudioDirectorState must fill coordinates for all active slots');
+  assert.ok(!codexSrc.includes("id:'cs_2',role:'partner'"), 'defaultCastSlots should start solo (1 female)');
+});
+
+test('6. META_COUNT_TAG_RE deterministically strips count and quality tags from addMainTags', () => {
+  const plan = h.normalizeUnifiedPlan(
+    {
+      intent: 'edit',
+      addMainTags: ['1girl', '2boys', '3girls', 'solo', 'masterpiece', 'smiling', 'sunset']
+    },
+    { mainTags: [], ucCommon: [], chars: [{ slot: 1, role: 'female', label: '캐릭1' }] },
+    { wantTags: true }
+  );
+  const kept = Array.from(plan.addMainTags, (x) => x.tag).join(',');
+  assert.equal(kept, 'smiling,sunset');
+});
+
+test('7. Post-setCast slot labels match new female-first ordering in coords and charPatches', () => {
+  const studioState = {
+    mainTags: [],
+    ucCommon: [],
+    chars: [
+      { slot: 1, role: 'female', label: '레제', baseTags: [], targetTags: [], ucTags: [] },
+      { slot: 2, role: 'male', label: '남자1', baseTags: [], targetTags: [], ucTags: [] }
+    ]
+  };
+  const plan = h.normalizeUnifiedPlan(
+    {
+      intent: 'edit',
+      setCast: { girls: 2, boys: 1 },
+      chars: [
+        { slot: 1, cell: 'B3', addTags: [{ tag: 'smiling', tab: 'expr' }] },
+        { slot: 2, cell: 'D3', addTags: [{ tag: 'waving', tab: 'action' }] },
+        { slot: 3, cell: 'C2', addTags: [{ tag: 'standing', tab: 'action' }] }
+      ]
+    },
+    studioState,
+    { wantTags: true, wantCoords: true }
+  );
+  assert.equal(Array.from(plan.coords, (c) => c.label).join(','), '레제,여자1,남자1');
+  assert.equal(Array.from(plan.charPatches, (c) => c.label).join(','), '레제,여자1,남자1');
+});
+
+test('8. No hard guardDropped blocking on cloth/light/env tags', () => {
+  const plan = h.normalizeUnifiedPlan(
+    {
+      intent: 'edit',
+      addMainTags: [{ tag: 'sunset', tab: 'light' }, { tag: 'red dress', tab: 'cloth' }]
+    },
+    { mainTags: [], ucCommon: [], chars: [{ slot: 1, role: 'female', label: '캐릭1' }] },
+    { wantTags: true, allowEnvLight: false, allowCloth: false, allowCandle: false }
+  );
+  assert.equal(plan.guardDropped.length, 0, 'guardDropped must remain empty');
+  assert.equal(plan.addMainTags.length, 2, 'tags must not be hard-dropped');
 });
 
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
-console.log(`All ${passed} v5.23.0 regression tests PASSED.`);
+console.log(`All ${passed} v5.23.1 regression tests PASSED.`);

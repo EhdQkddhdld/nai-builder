@@ -8511,8 +8511,7 @@ const customGroups=readTabCustomGroups(tabId);
   function defaultCastSlots(){
    const curChar=typeof getActiveSingle==='function'?(getActiveSingle('group-char')||''):'';
    return [
-    {id:'cs_1',role:'female',charId:curChar,tags:[],presetIds:[]},
-    {id:'cs_2',role:'partner',charId:'',partnerKind:'male',kindAuto:true,tags:partnerDefaults('male'),presetIds:[]}
+    {id:'cs_1',role:'female',charId:curChar,tags:[],presetIds:[]}
    ];
   }
   function loadCastSlots(){
