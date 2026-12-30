@@ -1,18 +1,18 @@
 {
-  "web": "5.21.59",
+  "web": "5.22.0",
   "web_file": "docs/index.html",
   "web_updated": "2026-12-30",
   "apk": "1.5.8",
   "apk_version_code": 15,
   "app_url": "https://ehdqkddhdld.github.io/nai-builder/",
-  "note": "v5.21.59 핫픽스: 344px 폴드 커버 7버튼 퀵툴바 우측 4버튼(좌표·시드·이전컷·삭제) ID 폭 정렬로 버튼 겹침·잘림 완전 해소",
-  "web_notes": "v5.21.59 핫픽스: 344px 폴드 커버 7버튼 퀵툴바 우측 4버튼(좌표·시드·이전컷·삭제) ID 폭 정렬로 버튼 겹침·잘림 완전 해소",
-  "web_version": "5.21.59",
-  "version": "5.21.59",
-  "notes": "v5.21.59 핫픽스: 344px 폴드 커버 7버튼 퀵툴바 우측 4버튼(좌표·시드·이전컷·삭제) ID 폭 정렬로 버튼 겹침·잘림 완전 해소",
+  "note": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백",
+  "web_notes": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백",
+  "web_version": "5.22.0",
+  "version": "5.22.0",
+  "notes": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백",
   "apk_version": "1.5.8",
-  "appVersion": "5.21.59",
-  "webVersion": "5.21.59",
+  "appVersion": "5.22.0",
+  "webVersion": "5.22.0",
   "updatedAt": "2026-12-30",
-  "webNotes": "v5.21.59 핫픽스: 344px 폴드 커버 7버튼 퀵툴바 우측 4버튼(좌표·시드·이전컷·삭제) ID 폭 정렬로 버튼 겹침·잘림 완전 해소"
+  "webNotes": "v5.22.0 AI 파이프라인 v4 대개편: 적응형 reasoning·모델 세대교체(DS V4.1/Haiku 5.5)·조건부 산문 재동기화·정적 Prefix 캐싱·Sparse JSON·지연 ko·3상태(edit/reply/propose) 프리뷰·State-First 압축·V5 공식 태그·음수 가중치·연속 좌표·Refusal 폴백"
 }

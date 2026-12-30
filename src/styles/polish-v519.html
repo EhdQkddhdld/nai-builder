@@ -6406,4 +6406,39 @@ body.rd-v30 #mb332-canvas-dock.mb52157-slide-from-left > :not(.mb513-dock-grabbe
   width:15px!important;height:15px!important;
  }
 }
+
+/* v5.22.0: 3-state propose preview patch, intent-guard unlock & lazy ko back-translation (100% Flat Solid) */
+.mb522-propose-wrap{
+ margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+}
+.mb522-propose-apply-btn{
+ min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid #6C7693;
+ background:#6C7693;color:#F8FAFC;font-size:13px;font-weight:600;line-height:1.25;
+ cursor:pointer;max-width:100%;box-shadow:none;
+}
+.mb522-propose-apply-btn:active{opacity:0.85;}
+.mb522-guard-wrap{
+ margin-top:7px;padding:6px 8px;border-radius:9px;
+ background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.28);
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;
+}
+.mb522-guard-txt{
+ font-size:12px;color:var(--rd-muted,#94A3B8);line-height:1.35;word-break:keep-all;
+}
+.mb522-guard-allow-btn{
+ min-height:30px;padding:4px 10px;border-radius:8px;
+ border:1px solid rgba(148,163,184,0.45);background:transparent;
+ color:var(--rd-fg,#E2E8F0);font-size:12px;font-weight:600;cursor:pointer;flex:0 0 auto;
+}
+.mb522-lazy-ko-wrap{margin-top:6px;}
+.mb522-lazy-ko-btn{
+ min-height:30px;padding:4px 10px;border-radius:8px;
+ border:1px solid rgba(148,163,184,0.32);background:transparent;
+ color:var(--rd-muted,#CBD5E1);font-size:12px;font-weight:500;cursor:pointer;
+}
+.mb522-lazy-ko-txt{
+ margin-top:6px;padding:6px 8px;border-radius:8px;
+ background:rgba(148,163,184,0.10);color:var(--rd-fg,#E2E8F0);
+ font-size:12.5px;line-height:1.45;word-break:break-word;
+}
 </style>

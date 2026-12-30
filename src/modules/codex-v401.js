@@ -6193,12 +6193,13 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
   }
   window.rdGetAiConnectionConfig=loadAiConfig;
   const AI_PRESETS=[
-   {id:'or-ds-v41-1214',label:'DeepSeek V4.1 Flash 1214 (추천)',short:'DeepSeek V4.1',desc:'최저가 · 빠름 ($0.02/$0.10 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
-   {id:'or-ds-v41',label:'DeepSeek V4.1 Flash (기본)',short:'DeepSeek V4.1',desc:'최신 안정 라우팅 ($0.05/$0.24 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash',needsKey:true},
-   {id:'or-ds-v4-flash',label:'DeepSeek V4 Flash',short:'DeepSeek V4',desc:'경량 · 안정 ($0.09/$0.18 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4-flash',needsKey:true},
-   {id:'or-ds-v32',label:'DeepSeek V3.2',short:'DeepSeek V3.2',desc:'검증된 균형 표현 ($0.26/$0.38)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v3.2',needsKey:true},
-   {id:'or-ds-v4-pro',label:'DeepSeek V4 Pro (0423)',short:'DeepSeek Pro',desc:'고품질 상세 묘사 ($0.86/$1.52 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4-pro',needsKey:true},
-   {id:'or-ds-v4-pro-0813',label:'DeepSeek V4 Pro (0813)',short:'DeepSeek Pro',desc:'최상위 플래그십 ($1.32/$3.96 · 1M)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4-pro-0813',needsKey:true},
+   {id:'or-ds-v41-1214',label:'DeepSeek V4.1 Flash 1214 (추천·최저가)',short:'DeepSeek V4.1',desc:'최강 가성비 · 초고속 ($0.015/$0.06 · json_object · 추론OFF)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
+   {id:'or-ds-v41',label:'DeepSeek V4.1 Flash (기본 권장)',short:'DeepSeek V4.1',desc:'가성비 1순위 · 최신 라우팅 ($0.05/$0.24 · 자동캐시)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash',needsKey:true},
+   {id:'or-haiku-55',label:'Claude Haiku 5.5 (안정성 1순위)',short:'Haiku 5.5',desc:'프리미엄 밸런스 · Strict JSON · 캐시 ($0.10/$0.50 · 토큰+30%)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'anthropic/claude-haiku-5.5',needsKey:true},
+   {id:'or-qwen-38',label:'Qwen 3.8 Flash (한국어 대안)',short:'Qwen 3.8',desc:'한국어 강세 · 명시 캐시 ($0.15/$0.47 · json_object)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'qwen/qwen3.8-flash',needsKey:true},
+   {id:'or-mistral-s4',label:'Mistral Small 4 (EU 대안)',short:'Mistral S4',desc:'Strict JSON · 유럽 호스팅 ($0.15/$0.60)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'mistralai/mistral-small-2603',needsKey:true},
+   {id:'or-gemini-38',label:'Gemini 3.8 Flash (고난도 · 2027-01-01 2배 인상)',short:'Gemini 3.8',desc:'⚠ 2027-01-01 단가 2배 ($1.50/$7.50) · 추론필수(low)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'google/gemini-3.8-flash',needsKey:true},
+   {id:'or-ds-v32',label:'DeepSeek V3.2 (레거시)',short:'DeepSeek V3.2',desc:'구세대 호환 ($0.26/$0.38 · 느림)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v3.2',needsKey:true},
    {id:'custom',label:'직접 입력 (고급)',short:'직접 입력',desc:'엔드포인트 · 모델 ID 수동 입력',endpoint:'',model:'',needsKey:false}
   ];
   const fmtOrUsd=v=>{
@@ -10546,7 +10547,9 @@ const customGroups=readTabCustomGroups(tabId);
      }
     }
    }catch(_){}
-   return {mainTags,ucCommon,chars,coords,hasImage:Boolean(document.getElementById('rd-nai-img')),style:{name:styleName,dotMode}};
+   const activeRefs=(()=>{try{return (window.rdNai?.getPreciseRefs?.()||[]).map(r=>({type:r.type,label:String(r.label||'').slice(0,32),strength:r.strength}));}catch(_){return [];}})();
+   const customCoords=(()=>{try{return window.rdNai?.getCustomCoords?.()||{};}catch(_){return {};}})();
+   return {mainTags,ucCommon,chars,coords,customCoords,activeRefs,hasImage:Boolean(document.getElementById('rd-nai-img')),style:{name:styleName,dotMode}};
   },
   resolveDirectorTag:(rawTag,fallbackTab='action')=>{
    const stripWt=s=>{let t=String(s||'').trim().replace(/^(?:source|target|mutual)#/i,'').trim();const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);if(m)t=m[1].trim();return t.replace(/^(?:source|target|mutual)#/i,'').trim();};
@@ -10555,17 +10558,39 @@ const customGroups=readTabCustomGroups(tabId);
     return {valid:false,tag:'',ko:'',tab:'',tabLabel:'',known:false};
    }
    const low=dispTag(clean).toLowerCase();
+   const V5_OFFICIAL_WHITELIST={
+    'depthness':{tab:'light',ko:'음영 깊이감 (V5)'},
+    'attractive male':{tab:'body',ko:'매력적인 남성 (V5)'},
+    'meta:novel era':{tab:'light',ko:'V5 노벨 에라'},
+    'meta:golden era':{tab:'light',ko:'V5 골든 에라'},
+    'visual novel art':{tab:'light',ko:'비주얼 노벨 화풍 (V5)'},
+    'visual novel bg':{tab:'env',ko:'비주얼 노벨 배경 (V5)'},
+    'visual novel cg':{tab:'shot',ko:'비주얼 노벨 CG (V5)'},
+    'visual novel chibi':{tab:'shot',ko:'비주얼 노벨 치비 (V5)'},
+    'visual novel sprite':{tab:'shot',ko:'비주얼 노벨 스탠딩 (V5)'},
+    'transparent background':{tab:'env',ko:'투명 배경 (V5 알파)'},
+    'has alpha':{tab:'env',ko:'알파 채널 (V5)'},
+    'alpha transparency':{tab:'env',ko:'알파 투명도 (V5)'},
+    'low complexity':{tab:'light',ko:'낮은 묘사 밀도 (V5)'},
+    'medium complexity':{tab:'light',ko:'보통 묘사 밀도 (V5)'},
+    'high complexity':{tab:'light',ko:'높은 묘사 밀도 (V5)'},
+    'ultra complexity':{tab:'light',ko:'초고밀도 묘사 (V5)'},
+    'fur dataset':{tab:'light',ko:'퍼 데이터셋 (V5)'},
+    'background dataset':{tab:'env',ko:'배경 데이터셋 (V5)'}
+   };
+   const v5Meta=V5_OFFICIAL_WHITELIST[low]||null;
    const rec=smartByTag.get(low)||null;
    const canonical=rec?.nai||rec?.tag||low;
-   const dst=resolveCanonicalTabId(TAB_TAG_IDS.includes(fallbackTab)&&fallbackTab!=='all'?fallbackTab:'all',canonical);
+   const dst=v5Meta?v5Meta.tab:resolveCanonicalTabId(TAB_TAG_IDS.includes(fallbackTab)&&fallbackTab!=='all'?fallbackTab:'all',canonical);
    const tab=(dst&&dst!=='all'&&dst!=='uc')?dst:(TAB_TAG_IDS.includes(fallbackTab)&&fallbackTab!=='all'&&fallbackTab!=='uc'?fallbackTab:'action');
    return {
     valid:true,
     tag:canonical,
-    ko:getKoForTag(canonical)||'',
+    ko:getKoForTag(canonical)||(v5Meta?.ko||''),
     tab,
     tabLabel:TAB_SEARCH_META[tab]?.label||tab,
-    known:Boolean(rec),
+    known:Boolean(rec||v5Meta),
+    v5Official:Boolean(v5Meta),
     isUncensored:normKey(canonical)==='uncensored'
    };
   },
@@ -10687,7 +10712,41 @@ const customGroups=readTabCustomGroups(tabId);
     }
    }
    if(Array.isArray(patch.coords)&&patch.coords.length){
-    coordsSet=window.rdNai?.setCoordCells?.(patch.coords)||0;
+    const cellOnly=patch.coords.filter(c=>c&&c.cell);
+    if(cellOnly.length&&typeof window.rdNai?.setCoordCells==='function'){
+     coordsSet=window.rdNai.setCoordCells(cellOnly)||0;
+    }
+    if(typeof window.rdNai?.setCustomCoord==='function'){
+     const colMap={A:0.1,B:0.3,C:0.5,D:0.7,E:0.9};
+     const rowMap={'1':0.1,'2':0.3,'3':0.5,'4':0.7,'5':0.9};
+     const cellBuckets=new Map();
+     for(const c of patch.coords){
+      const sIdx=(parseInt(c?.slot,10)||0)-1;
+      if(sIdx<0||sIdx>=castSlots.length)continue;
+      if(Number.isFinite(Number(c?.x))&&Number.isFinite(Number(c?.y))){
+       const nx=Math.max(0.05,Math.min(0.95,Number(c.x)));
+       const ny=Math.max(0.05,Math.min(0.95,Number(c.y)));
+       try{window.rdNai.setCustomCoord(sIdx,nx,ny);coordsSet=Math.max(coordsSet,1);}catch(_){}
+      }else if(typeof c?.cell==='string'){
+       const m=c.cell.trim().toUpperCase().match(/^([A-E])([1-5])$/);
+       if(m){
+        const k=m[1]+m[2];
+        if(!cellBuckets.has(k))cellBuckets.set(k,[]);
+        cellBuckets.get(k).push({sIdx,cx:colMap[m[1]],cy:rowMap[m[2]]});
+       }
+      }
+     }
+     for(const [,group] of cellBuckets.entries()){
+      if(group.length>1){
+       const step=0.1;
+       const start=-((group.length-1)*step)/2;
+       group.forEach((g,gi)=>{
+        const nx=Math.max(0.08,Math.min(0.92,Math.round((g.cx+start+gi*step)*100)/100));
+        try{window.rdNai.setCustomCoord(g.sIdx,nx,g.cy);coordsSet=Math.max(coordsSet,1);}catch(_){}
+       });
+      }
+     }
+    }
    }
    for(const wItem of (Array.isArray(patch.adjustWeights)?patch.adjustWeights:[])){
     const nk=normKey(stripWt(wItem?.tag));
@@ -10702,7 +10761,12 @@ const customGroups=readTabCustomGroups(tabId);
       const parsedW=Number(inlineM[1]);
       if(Number.isFinite(parsedW))curW=parsedW;
      }
-     const nextW=(wItem.weight!==null&&wItem.weight!==undefined&&Number.isFinite(Number(wItem.weight)))?setLiveWeight(Number(wItem.weight)):setLiveWeight(curW+Number(wItem.delta||0));
+     let rawNext;
+     if(wItem.op==='set'&&Number.isFinite(Number(wItem.value)))rawNext=Number(wItem.value);
+     else if(wItem.op==='add'&&Number.isFinite(Number(wItem.value)))rawNext=curW+Number(wItem.value);
+     else if(wItem.weight!==null&&wItem.weight!==undefined&&Number.isFinite(Number(wItem.weight)))rawNext=Number(wItem.weight);
+     else rawNext=curW+Number(wItem.delta||0);
+     const nextW=setLiveWeight(rawNext);
      if(Math.abs(nextW-curW)<0.005)return false;
      if(inlineM)hit.tag=inlineM[2].trim();
      hit.weight=nextW;
