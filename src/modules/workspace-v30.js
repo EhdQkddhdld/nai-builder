@@ -2129,7 +2129,7 @@ function mb313ImageTools(){
  view.dataset.mb313Mounted='1';
  const media=node('section',null,'mb313-media');
  view.prepend(media);
- media.append($('pose-ab-results'),stage,$('rd-nai-meta'),$('rd-nai-hist'));
+ media.append($('pose-ab-results'),stage,$('rd-nai-meta'),$('mb5232-hist-strip')||$('rd-nai-hist'));
  let imgTapDownX=0,imgTapDownY=0,imgTapMoved=false,imgTapActive=false,lastImgTapAt=0,lastImgTapX=0,lastImgTapY=0;
  stage.addEventListener('pointerdown',e=>{
   if(!e.target.closest('#rd-nai-img')||busy()){imgTapActive=false;return;}

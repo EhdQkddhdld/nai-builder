@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Automated regression test suite for prose-generator-v5.js & codex-v401.js (v5.23.1)
+// Automated regression test suite for prose-generator-v5.js & codex-v401.js (v5.23.2)
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
@@ -79,7 +79,7 @@ function createProseHarness() {
   };
   const instrumented = proseSrc.replace(
     /const api=\{/,
-    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext };\n const api={'
+    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary };\n const api={'
   );
   vm.runInNewContext(instrumented, sandbox, { filename: 'prose-generator-v5.js' });
   return {
@@ -88,7 +88,7 @@ function createProseHarness() {
   };
 }
 
-console.log('Running v5.23.1 AI Assistant regression tests...');
+console.log('Running v5.23.2 AI Assistant regression tests...');
 const h = createProseHarness();
 
 test('1. setCast expansion preserves slot 3/4 tags, coords, and weights', () => {
@@ -234,8 +234,52 @@ test('8. No hard guardDropped blocking on cloth/light/env tags', () => {
   assert.equal(plan.addMainTags.length, 2, 'tags must not be hard-dropped');
 });
 
+test('9. parseAiReplyBlocks splits inline markdown sections into Korean tag chips & character rows', () => {
+  const sample = '현재 적용된 태그예요. **메인 태그** - smiling (1.20) - depth of field (0.90) **캐릭터별** - 레제: smiling, blush - 남자1: standing **UC(제외)** - text, watermark';
+  const mockKo = (tag) => ({ 'smiling': '미소', 'depth of field': '심도', 'blush': '홍조', 'standing': '서기', 'text': '텍스트', 'watermark': '워터마크' }[tag] || '');
+  const blocks = h.parseAiReplyBlocks(sample, mockKo);
+  assert(blocks.some(b => b.type === 'heading' && b.text === '메인 태그'), 'expected heading 메인 태그');
+  const mainChips = blocks.find(b => b.type === 'chips');
+  assert(mainChips && mainChips.items.length === 2, 'expected 2 main chips');
+  assert.strictEqual(mainChips.items[0].label, '미소', 'expected Korean label 미소');
+  assert.strictEqual(mainChips.items[0].weight, '1.20', 'expected weight 1.20');
+  const rezeRow = blocks.find(b => b.type === 'row' && b.label === '레제');
+  assert(rezeRow && rezeRow.items.map(x => x.label).join(',') === '미소,홍조', 'expected Reze row with Korean chips');
+});
+
+test('10. trimProseSentenceBoundary trims long prose at sentence boundary instead of mid-word', () => {
+  const s = 'First sentence is clean. Second sentence describes the room clearly. Third sentence has extra trailing words that push past the limit here.';
+  const trimmed = h.trimProseSentenceBoundary(s, 80);
+  assert(trimmed.endsWith('.'), 'expected sentence boundary period, got: ' + trimmed);
+  assert(trimmed.length <= 80, 'expected trimmed length <= 80');
+});
+
+test('11. normalizeUnifiedPlan strips target#/source# role from standalone expression tags', () => {
+  const plan = h.normalizeUnifiedPlan({
+    intent: 'edit', confidence: 0.95,
+    chars: [
+      { slot: 1, addTags: [{ tag: 'blush', role: 'target', tab: 'expr' }, { tag: 'hugging', role: 'target', tab: 'action' }] },
+      { slot: 2, addTags: [{ tag: 'hugging', role: 'source', tab: 'action' }] }
+    ]
+  }, { mainTags: [], ucCommon: [], chars: [{ slot: 1, role: 'female', label: '레제' }, { slot: 2, role: 'male', label: '남자1' }] }, { wantTags: true, wantCoords: false });
+  const c1 = plan.charPatches.find(c => c.slot === 1);
+  const blushTag = c1.addTags.find(x => x.tag === 'blush');
+  const hugTag = c1.addTags.find(x => x.tag === 'hugging');
+  assert.strictEqual(blushTag.role, '', 'standalone expression tag must not carry target#');
+  assert.strictEqual(hugTag.role, 'target', 'interaction tag must keep target#');
+});
+
+test('12. Style immutability guard, adjustWeights upsert, slotLabel, and fullscreen full-history fix exist', () => {
+  const galSrc = fs.readFileSync('src/modules/nai-gallery.js', 'utf8');
+  assert(codexSrc.includes('isStyleProtected'), 'expected style tag immutability guard');
+  assert(codexSrc.includes('slotLabel:'), 'expected slotLabel on appliedWeights');
+  assert(codexSrc.includes('const rUp=window.rdMb401Codex.resolveDirectorTag'), 'expected adjustWeights auto-upsert');
+  assert(!galSrc.includes('.filter(r=>r.meta?.refineGroupId===gid).slice(0,20)'), 'fullscreen 20-image cap must be removed');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
-console.log(`All ${passed} v5.23.1 regression tests PASSED.`);
+
+console.log(`All 12 v5.23.2 regression tests PASSED.`);

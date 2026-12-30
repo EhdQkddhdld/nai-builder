@@ -10696,10 +10696,28 @@ const customGroups=readTabCustomGroups(tabId);
     }
     if(prevCoords.length){window.rdNai?.clearCoordCells?.();coordsSet++;}
    }
+   const styleProtected=new Set();
+   try{
+    const actStyle=document.querySelector('#group-style .chip.active');
+    if(actStyle){
+     const sid=actStyle.dataset?.val||actStyle.dataset?.artId||'';
+     const readFn=typeof readArtStyles==='function'?readArtStyles:(typeof getArtStyles==='function'?getArtStyles:null);
+     const so=readFn?readFn().find(s=>s.id===sid):null;
+     const rawStyleStrs=so?[so.pos,so.neg,so.skin,so.tags,so.prompt].filter(Boolean):[];
+     for(const rawS of rawStyleStrs){
+      for(const part of String(rawS).split(',')){
+       const cleaned=stripWt(String(part||'').replace(/^[{[\s]+|[}\]\s]+$/g,''));
+       const k=normKey(cleaned);
+       if(k)styleProtected.add(k);
+      }
+     }
+    }
+   }catch(_){}
+   const isStyleProtected=t=>styleProtected.size>0&&styleProtected.has(normKey(stripWt(t)));
    const rmMain=Array.isArray(patch.removeMainTags)?patch.removeMainTags:[];
    for(const raw of rmMain){
     const nk=normKey(stripWt(raw));
-    if(!nk)continue;
+    if(!nk||isStyleProtected(raw))continue;
     for(const tid of TAB_TAG_IDS){
      if(tid==='uc'||tid==='all')continue;
      const arr=state.tabTags?.[tid];
@@ -10731,8 +10749,9 @@ const customGroups=readTabCustomGroups(tabId);
    }
    const addUc=Array.isArray(patch.addUcCommon)?patch.addUcCommon:[];
    for(const raw of addUc){
+    if(isStyleProtected(raw))continue;
     const r=window.rdMb401Codex.resolveDirectorTag(raw,'uc');
-    if(!r.valid||r.isUncensored)continue;
+    if(!r.valid||r.isUncensored||isStyleProtected(r.tag))continue;
     if(!state.tabTags.uc.some(x=>normKey(stripWt(x.tag))===normKey(r.tag))){
      state.tabTags.uc.push({tag:r.tag,weight:1});
      rememberTag(r.tag);
@@ -10829,7 +10848,7 @@ const customGroups=readTabCustomGroups(tabId);
    }
    for(const wItem of (Array.isArray(patch.adjustWeights)?patch.adjustWeights:[])){
     const nk=normKey(stripWt(wItem?.tag));
-    if(!nk)continue;
+    if(!nk||isStyleProtected(wItem?.tag))continue;
     const applyW=(arr,isSlot,slotNum)=>{
      if(!Array.isArray(arr))return false;
      const hit=arr.find(x=>x&&normKey(stripWt(x.tag))===nk);
@@ -10852,7 +10871,7 @@ const customGroups=readTabCustomGroups(tabId);
      weightsAdjusted++;
      if(isSlot)weightTouchedSlot=true;
      const bare=stripWt(hit.tag);
-     appliedWeights.push({tag:bare,ko:getKoForTag(bare)||'',prevW:curW,nextW,slot:slotNum});
+     appliedWeights.push({tag:bare,ko:getKoForTag(bare)||'',prevW:curW,nextW,slot:slotNum,slotLabel:slotNum?getCastSlotLabel(slotNum-1):''});
      return true;
     };
     let done=false;
@@ -10870,6 +10889,28 @@ const customGroups=readTabCustomGroups(tabId);
        for(const tid of personTabs){if(applyW(sl.targets?.[tid],true,ci+1)){done=true;break;}}
        if(!done)done=applyW(sl.tags,true,ci+1);
        if(done)break;
+      }
+     }
+    }
+    if(!done){
+     const rUp=window.rdMb401Codex.resolveDirectorTag(wItem?.tag,'action');
+     if(rUp.valid&&!isStyleProtected(rUp.tag)){
+      const targetW=setLiveWeight(wItem.op==='set'&&Number.isFinite(Number(wItem.value))?Number(wItem.value):(1+Number(wItem.value||wItem.delta||0)));
+      if(sIdx>=0&&sIdx<castSlots.length){
+       const sl=castSlots[sIdx];
+       if(!sl.targets)sl.targets={};
+       const dstTab=personTabs.includes(rUp.tab)?rUp.tab:'action';
+       const arr=sl.targets[dstTab]||(sl.targets[dstTab]=[]);
+       arr.push({tag:rUp.tag,weight:targetW});
+       rememberTag(rUp.tag);
+       charChanges++;weightsAdjusted++;weightTouchedSlot=true;
+       appliedWeights.push({tag:rUp.tag,ko:getKoForTag(rUp.tag)||'',prevW:1,nextW:targetW,slot:sIdx+1,slotLabel:getCastSlotLabel(sIdx)});
+      }else{
+       const arr=state.tabTags[rUp.tab]||(state.tabTags[rUp.tab]=[]);
+       arr.push({tag:rUp.tag,weight:targetW});
+       rememberTag(rUp.tag);
+       addedMain++;weightsAdjusted++;
+       appliedWeights.push({tag:rUp.tag,ko:getKoForTag(rUp.tag)||'',prevW:1,nextW:targetW,slot:null,slotLabel:''});
       }
      }
     }
