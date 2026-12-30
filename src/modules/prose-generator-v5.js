@@ -65,8 +65,9 @@
   if(!Array.isArray(arr))return [];
   return arr.filter(x=>x&&typeof x.u==='string').slice(-8).map(x=>({
    u:String(x.u||'').slice(0,220),
-   s:String(x.s||'').slice(0,120),
-   mode:x.mode==='draft'?'draft':(x.mode==='rebuild'?'rebuild':(x.mode==='info'?'info':'edit')),
+   s:String(x.s||'').slice(0,x.mode==='reply'?520:120),
+   reply:typeof x.reply==='string'?x.reply.slice(0,520):'',
+   mode:x.mode==='draft'?'draft':(x.mode==='rebuild'?'rebuild':(x.mode==='info'?'info':(x.mode==='reply'?'reply':'edit'))),
    diff:Array.isArray(x.diff)?x.diff.filter(d=>d&&typeof d.text==='string').slice(0,16).map(d=>({kind:String(d.kind||'add').slice(0,12),text:String(d.text).slice(0,80)})):[],
    blocks:Array.isArray(x.blocks)?x.blocks.filter(b=>b&&typeof b.text==='string').slice(0,10).map(b=>({label:String(b.label||'').slice(0,48),text:String(b.text||'').slice(0,2200),sub:typeof b.sub==='string'?b.sub.slice(0,800):''})):[],
    conflicts:Array.isArray(x.conflicts)?x.conflicts.filter(c=>c&&typeof c.label==='string'&&Array.isArray(c.removeTags)&&c.removeTags.length).slice(0,6).map(c=>({label:String(c.label).slice(0,48),removeTags:c.removeTags.filter(t=>typeof t==='string'&&t.trim()).slice(0,8).map(t=>t.trim().slice(0,60))})):[],
@@ -82,7 +83,7 @@
  function loadStore(){
   try{
    const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
-   const chatHistory=Array.isArray(raw?.chatHistory)?raw.chatHistory.filter(x=>x&&typeof x.u==='string').slice(-6).map(x=>({u:x.u.slice(0,220),s:String(x.s||'').slice(0,120)})):[];
+   const chatHistory=Array.isArray(raw?.chatHistory)?raw.chatHistory.filter(x=>x&&typeof x.u==='string').slice(-8).map(x=>({u:x.u.slice(0,220),s:String(x.s||'').slice(0,120)})):[];
    const chatLog=Array.isArray(raw?.chatLog)?sanitizeChatLog(raw.chatLog):chatHistory.map(x=>({u:x.u,s:x.s,mode:'edit',diff:[],chips:[],en:'',ko:''}));
    return {
     enabled:raw?.enabled===true,
