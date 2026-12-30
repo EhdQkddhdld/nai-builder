@@ -1487,7 +1487,7 @@
         '<section class="rd-st-view" aria-label="결과">'+
           '<div id="mb315-offline-bar" class="mb315-offline-bar" role="status" hidden>오프라인 상태예요 — 인터넷 연결을 확인한 뒤 생성해 주세요.</div>'+
           '<div id="rd-nai-stage" class="rd-nai-stage"></div><div id="rd-nai-meta" class="rd-nai-meta"></div>'+
-          '<div id="rd-nai-hist" class="rd-nai-hist" aria-label="최근 결과"></div>'+
+          '<div id="mb5232-hist-strip" class="mb5232-hist-strip"><div id="rd-nai-hist" class="rd-nai-hist" aria-label="최근 결과"></div></div>'+
         '</section>'+
         '<section id="rd-nai-form" class="rd-st-form" aria-label="생성 설정">'+
           '<details id="rd-nai-settings" class="rd-st-sec rd-st-key"><summary><span class="mb5153-sum-lbl">'+SVG_ICO_KEY+'<span>API 키</span></span><span id="rd-nai-keyinfo" class="rd-st-sum"></span></summary>'+
@@ -4230,7 +4230,9 @@
     const inp=studioNode("button","🖌 인페인트","rd-fs-act");inp.type="button";inp.id="rd-fs-inpaint";
     const cov=studioNode("button","🖼 썸네일","rd-fs-act");cov.type="button";cov.id="rd-fs-cover";
     const cp=studioNode("button","📋 복사","rd-fs-act");cp.type="button";cp.id="rd-fs-copy";
-    bottom.append(dl,pin,inp,cov,cp);
+    const pure=studioNode("button","⛶ 감상","rd-fs-act");pure.type="button";pure.id="rd-fs-pure";
+    pure.addEventListener("click",()=>{const s=$("rd-fs-img")?.getAttribute("src")||"";closeFullscreen();window.rdOpenPureFullscreen?.(s||undefined);});
+    bottom.append(dl,pin,inp,cov,cp,pure);
 
     root.append(top,stage,bottom);
     document.body.append(root);
@@ -4499,12 +4501,14 @@
       try{
         const list=await galList();
         const gid=cur.meta?.refineGroupId||"";
-        const group=gid?list.filter(r=>r.meta?.refineGroupId===gid).slice(0,20):[];
-        const sourceList=group.length>=2?group:list.slice(0,30);
+        const group=gid?list.filter(r=>r.meta?.refineGroupId===gid):[];
+        const inGroup=group.length>=2&&group.some(r=>r.id===cur.id);
+        const sourceList=inGroup?group:list;
         if(sourceList.length>=2){
           fsItems=sourceList.map(r=>Object.assign({saved:true},r));
           const found=fsItems.findIndex(r=>r.id===cur.id);
-          fsIdx=found>=0?found:0;
+          if(found>=0)fsIdx=found;
+          else{fsItems.unshift(Object.assign({saved:Boolean(cur.saved)},cur));fsIdx=0;}
         }
       }catch(_){}
     }
