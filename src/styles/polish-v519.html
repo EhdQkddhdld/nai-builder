@@ -6803,4 +6803,230 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb52
   height:40px!important;min-height:40px!important;
  }
 }
+
+/* v5.23.4: in-canvas 3-toolbar + right-side history drawer */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal .mb313-media{
+ position:relative!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip{
+ position:static!important;
+ display:block!important;
+ height:0!important;min-height:0!important;max-height:0!important;
+ margin:0!important;padding:0!important;border:0!important;
+ overflow:visible!important;pointer-events:none!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #rd-nai-hist{
+ display:none!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar:not([hidden]),
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip > #mb315-hist-bar .mb315-hist-acts{
+ display:contents!important;
+}
+/* In-canvas bottom-left: 초기화 (cleanly inside rounded stage border) */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar:not([hidden]){
+ position:absolute!important;
+ left:12px!important;bottom:18px!important;
+ z-index:12!important;
+ pointer-events:auto!important;
+ display:inline-flex!important;align-items:center!important;
+ margin:0!important;padding:0!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar .mb52144-tb-btn{
+ width:40px!important;min-width:40px!important;max-width:40px!important;
+ height:40px!important;min-height:40px!important;
+ border-radius:12px!important;
+ background:rgba(15,17,24,0.82)!important;
+ -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
+ border:1px solid rgba(248,113,113,0.40)!important;
+ box-shadow:0 4px 14px rgba(0,0,0,0.40)!important;
+}
+/* In-canvas bottom-right: 시드잠금 + 히스토리 삭제 */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip{
+ position:absolute!important;
+ right:58px!important;bottom:18px!important;
+ z-index:12!important;
+ pointer-events:auto!important;
+ width:40px!important;min-width:40px!important;max-width:40px!important;
+ height:40px!important;min-height:40px!important;
+ border-radius:12px!important;
+ background:rgba(15,17,24,0.82)!important;
+ -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
+ border:1px solid rgba(148,163,184,0.30)!important;
+ box-shadow:0 4px 14px rgba(0,0,0,0.40)!important;
+ margin:0!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip.is-locked{
+ background:rgba(99,102,241,0.38)!important;
+ border-color:rgba(129,140,248,0.72)!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb315-hist-del{
+ position:absolute!important;
+ right:12px!important;bottom:18px!important;
+ z-index:12!important;
+ pointer-events:auto!important;
+ width:40px!important;min-width:40px!important;max-width:40px!important;
+ height:40px!important;min-height:40px!important;
+ border-radius:12px!important;
+ background:rgba(15,17,24,0.82)!important;
+ -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
+ border:1px solid rgba(248,113,113,0.40)!important;
+ box-shadow:0 4px 14px rgba(0,0,0,0.40)!important;
+ margin:0!important;
+}
+/* Right-edge pull tab for History Drawer */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab{
+ position:absolute!important;
+ right:0!important;top:50%!important;transform:translateY(-50%)!important;
+ z-index:13!important;
+ width:28px!important;min-width:28px!important;min-height:66px!important;
+ padding:8px 3px 8px 5px!important;
+ border-radius:12px 0 0 12px!important;
+ border:1px solid rgba(148,163,184,0.30)!important;
+ border-right:0!important;
+ background:rgba(16,18,28,0.86)!important;
+ -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
+ color:#E2E8F0!important;
+ display:inline-flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;
+ cursor:pointer!important;
+ box-shadow:-4px 4px 16px rgba(0,0,0,0.40)!important;
+ transition:background 160ms ease,border-color 160ms ease,opacity 160ms ease!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab:active{
+ background:rgba(99,102,241,0.32)!important;
+ border-color:rgba(129,140,248,0.68)!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab .mb5234-ht-chev{
+ font-size:16px!important;font-weight:800!important;line-height:1!important;color:#A5B4FC!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab .mb5234-ht-cnt{
+ font-size:10.5px!important;font-weight:700!important;line-height:1!important;color:#CBD5E1!important;
+ font-variant-numeric:tabular-nums!important;
+}
+/* Hide in-canvas overlays when modals/fullscreen/quick-sheet open */
+body.rd-v30:not([data-rd-workspace=studio]) #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio]:not([data-studio-tab=image]) #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio].mb518-pure-fs-open #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio].rd-gv-open #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio]:has(#rd-fs-viewer:not([hidden])) #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio]:has(#mb518-pure-fs:not([hidden])) #mb5234-hist-tab,
+body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5232-hist-strip #mb52144-ai-toolbar,
+body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5232-hist-strip #mb5156-main-seed-chip,
+body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5232-hist-strip #mb315-hist-del,
+body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5232-hist-strip #mb52144-ai-toolbar,
+body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5232-hist-strip #mb5156-main-seed-chip,
+body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5232-hist-strip #mb315-hist-del{
+ opacity:0!important;pointer-events:none!important;
+}
+/* Body-mounted Scrim & Right-side Slide-out History Drawer (above appbar & footer) */
+#mb5234-hist-scrim{
+ position:fixed!important;inset:0!important;z-index:2590!important;
+ background:rgba(4,6,12,0.56)!important;
+ -webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important;
+}
+#mb5234-hist-scrim[hidden]{display:none!important;}
+#mb5234-hist-drawer{
+ position:fixed!important;top:0!important;right:0!important;bottom:0!important;
+ width:min(264px,76vw)!important;max-width:100vw!important;
+ z-index:2600!important;
+ display:flex!important;flex-direction:column!important;
+ background:rgba(13,15,23,0.98)!important;
+ -webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;
+ border-left:1px solid rgba(148,163,184,0.20)!important;
+ box-shadow:-14px 0 36px rgba(0,0,0,0.56)!important;
+ transform:translateX(105%)!important;
+ pointer-events:none!important;
+ transition:transform 220ms cubic-bezier(.22,1,.36,1)!important;
+}
+body.rd-v30.mb5234-hist-open #mb5234-hist-drawer{
+ transform:translateX(0)!important;
+ pointer-events:auto!important;
+}
+#mb5234-hist-drawer-head{
+ flex:0 0 auto!important;
+ display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+ padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px 14px!important;
+ border-bottom:1px solid rgba(148,163,184,0.14)!important;
+}
+#mb5234-hist-drawer-head .mb5234-hd-title{
+ display:inline-flex!important;align-items:center!important;gap:7px!important;
+ font-size:14.5px!important;font-weight:800!important;color:#F1F5F9!important;
+}
+#mb5234-hist-drawer-head .mb5234-hd-title em{
+ font-style:normal!important;font-size:11.5px!important;font-weight:700!important;
+ padding:2px 8px!important;border-radius:999px!important;
+ background:rgba(99,102,241,0.24)!important;color:#C7D2FE!important;
+}
+#mb5234-hist-drawer-head .mb5234-hd-close{
+ width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;
+ border-radius:10px!important;border:1px solid rgba(148,163,184,0.22)!important;
+ background:rgba(30,34,48,0.85)!important;color:#E2E8F0!important;
+ font-size:15px!important;font-weight:700!important;cursor:pointer!important;
+ display:inline-grid!important;place-items:center!important;
+}
+#mb5234-hist-grid{
+ flex:1 1 auto!important;min-height:0!important;
+ overflow-y:auto!important;overflow-x:hidden!important;
+ -webkit-overflow-scrolling:touch!important;
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ align-content:start!important;
+ gap:8px!important;
+ padding:10px 10px calc(20px + env(safe-area-inset-bottom,0px))!important;
+}
+#mb5234-hist-grid .rd-nai-th{
+ width:100%!important;height:auto!important;aspect-ratio:3/4!important;
+ border-radius:10px!important;overflow:hidden!important;
+ border:2px solid transparent!important;padding:0!important;
+ background:rgba(255,255,255,0.04)!important;cursor:pointer!important;
+}
+#mb5234-hist-grid .rd-nai-th.on{
+ border-color:#818CF8!important;
+ box-shadow:0 0 0 2px rgba(99,102,241,0.28)!important;
+}
+#mb5234-hist-grid .rd-nai-th img{
+ width:100%!important;height:100%!important;object-fit:cover!important;display:block!important;
+}
+#mb5234-hist-grid .mb5234-hd-empty{
+ grid-column:1 / -1!important;text-align:center!important;
+ padding:40px 12px!important;font-size:12.5px!important;color:#94A3B8!important;
+}
+/* Light theme support */
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar .mb52144-tb-btn,
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip,
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb315-hist-del,
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab{
+ background:rgba(255,255,255,0.88)!important;
+ color:#0F172A!important;
+ border-color:rgba(15,23,42,0.16)!important;
+ box-shadow:0 4px 12px rgba(15,23,42,0.14)!important;
+}
+body.rd-v30.rd-theme-light #mb5234-hist-drawer{
+ background:rgba(248,250,252,0.98)!important;
+ border-left-color:rgba(15,23,42,0.12)!important;
+}
+body.rd-v30.rd-theme-light #mb5234-hist-drawer-head .mb5234-hd-title{color:#0F172A!important;}
+body.rd-v30.rd-theme-light #mb5234-hist-drawer-head .mb5234-hd-close{background:rgba(15,23,42,0.06)!important;color:#0F172A!important;}
+@media (max-width:390px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar .mb52144-tb-btn,
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip,
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb315-hist-del{
+  width:38px!important;min-width:38px!important;max-width:38px!important;
+  height:38px!important;min-height:38px!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip{
+  right:54px!important;
+ }
+}
+
+/* v5.23.4: Reclaim freed ~62px history/toolbar height directly into the AI chat dock */
+@media (max-width:839px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open:not(.mb513-dock-folded):not(.mb513-tray-expanded):not(.mb52155-ai-expanded):not(.mb513-shade-live):not(.mb52141-ai-kbd) #mb332-canvas-dock{
+  height:min(calc(var(--mb52153-dock-h,221.8px) + 62px),46dvh)!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open:not(.mb513-dock-folded):not(.mb513-tray-expanded):not(.mb52155-ai-expanded):not(.mb513-shade-live):not(.mb52141-ai-kbd) #mb332-canvas-dock:has(.mb550-active-tray:not([hidden])){
+  height:min(calc(var(--mb52153-dock-h-tag,269.8px) + 62px),50dvh)!important;
+ }
+}
 </style>
