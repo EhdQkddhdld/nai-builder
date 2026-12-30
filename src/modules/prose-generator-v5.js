@@ -1022,17 +1022,15 @@
  }
 
  function isBarSendMode(){
-  if(!isAssistDockOpen()||dockBusy||!barRefs?.inp)return false;
-  if(document.activeElement!==barRefs.inp){barFocused=false;return false;}
-  return Boolean(barFocused||document.activeElement===barRefs.inp);
+  return Boolean(isAssistDockOpen()&&!dockBusy&&barRefs?.inp);
  }
 
  function syncChatBar(){
   if(!barEl||!barRefs)return;
   const openNow=isAssistDockOpen();
   if(!openNow||dockBusy||document.activeElement!==barRefs.inp)barFocused=false;
-  const sendMode=openNow&&!dockBusy&&Boolean(barFocused&&document.activeElement===barRefs.inp);
-  const mode=sendMode?'send':(openNow?'open':'closed');
+  const sendMode=openNow&&!dockBusy;
+  const mode=openNow?'send':'closed';
   const hasChat=Array.isArray(store.chatLog)&&store.chatLog.length>0;
   const hasProse=Boolean(store.enabled&&getActiveClause());
   barEl.classList.toggle('is-open',openNow);
@@ -1040,10 +1038,11 @@
   barEl.classList.toggle('has-active',Boolean(openNow||hasChat||hasProse));
   if(barLastMode!==mode){
    barLastMode=mode;
-   barRefs.icoBtn.replaceChildren(mode==='send'?mkToolbarSvg('send',17):(mode==='open'?mkToolbarSvg('grid',17):mkDirectorIconSvg(17)));
+   barRefs.icoBtn.replaceChildren(mode==='send'?mkToolbarSvg('send',17):mkDirectorIconSvg(17));
   }
-  barRefs.icoBtn.setAttribute('aria-pressed',String(openNow&&!sendMode));
-  const btnLbl=sendMode?'전송':(openNow?'고급 12탭 열기':'AI 채팅 열기');
+  barRefs.icoBtn.disabled=Boolean(openNow&&dockBusy);
+  barRefs.icoBtn.setAttribute('aria-pressed','false');
+  const btnLbl=openNow?'전송':'AI 채팅 열기';
   barRefs.icoBtn.setAttribute('aria-label',btnLbl);
   barRefs.icoBtn.title=btnLbl;
   barRefs.inp.readOnly=!openNow;
@@ -1182,9 +1181,14 @@
   if(bar){
    bar.hidden=false;
    if(!bar.dataset.hasHist)bar.dataset.hasHist='0';
+   const pos=bar.querySelector('#mb315-hist-pos');
+   if(pos){
+    if(toolbar.parentNode!==bar||pos.nextSibling!==toolbar)pos.after(toolbar);
+    return true;
+   }
    const acts=bar.querySelector('.mb315-hist-acts');
    if(acts){
-    if(toolbar.parentNode!==acts||acts.firstChild!==toolbar)acts.prepend(toolbar);
+    if(toolbar.parentNode!==bar||acts.previousSibling!==toolbar)acts.before(toolbar);
     return true;
    }
   }
@@ -1621,7 +1625,7 @@
      aBub.append(acts);
     }
     if(i===lastEditableIdx&&canUndo){
-     const foot=mkEl('div','mb52154-bub-foot');
+     const aiRow=mkEl('div','mb52155-ai-row');
      const undoBtn=mkBubActionBtn('undo','이 변경 되돌리기','되돌리기','mb52154-bub-undo',async()=>{
       if(typeof window.undoLast!=='function')return;
       const snapTurn={u:turn.u,s:turn.s,mode:turn.mode||'edit'};
@@ -1640,13 +1644,14 @@
       window.rdToast?.(turnUndone?'취소되었습니다':'직전 변경을 되돌렸어요','ok');
       paintAssistDock();
      });
-     foot.append(undoBtn);
-     aBub.append(foot);
+     aiRow.append(aBub,undoBtn);
+     item.append(uBub,aiRow);
+    }else{
+     item.append(uBub,aBub);
     }
-    item.append(uBub,aBub);
     r.stream.append(item);
    }
-   /* Render undone bubbles chronologically with '취소되었습니다' and redo (↪) icon on the next redoable turn */
+   /* Render undone bubbles chronologically with '취소되었습니다' and outer-right redo (↪) icon on the next redoable turn */
    if(undoneBubbleStack.length){
     const undoneList=[...undoneBubbleStack].reverse();
     for(let j=0;j<undoneList.length;j++){
@@ -1657,7 +1662,7 @@
      aBub.append(mkEl('div','mb52154-undone-lbl','취소되었습니다'));
      if(ut.s)aBub.append(mkEl('div','mb52154-undone-sub',ut.s));
      if(j===0&&canRedo){
-      const foot=mkEl('div','mb52154-bub-foot');
+      const aiRow=mkEl('div','mb52155-ai-row');
       const redoBtn=mkBubActionBtn('redo','취소한 변경 다시 적용','앞으로 되돌리기','mb52154-bub-redo',async()=>{
        if(typeof window.redoLast!=='function')return;
        const prevSig=chatSig();
@@ -1673,10 +1678,11 @@
        window.rdToast?.('변경 사항을 다시 적용했어요','ok');
        paintAssistDock();
       });
-      foot.append(redoBtn);
-      aBub.append(foot);
+      aiRow.append(aBub,redoBtn);
+      item.append(uBub,aiRow);
+     }else{
+      item.append(uBub,aBub);
      }
-     item.append(uBub,aBub);
      r.stream.append(item);
     }
    }
@@ -1772,7 +1778,7 @@
   if(dockRefs?.toolbar)dockRefs.toolbar.hidden=true;
   const modalEl=document.getElementById('rd-nai-modal');
   if(modalEl)modalEl.style.removeProperty('--mb52144-stage-h');
-  document.body.classList.remove('mb52141-ai-open','mb52141-ai-kbd');
+  document.body.classList.remove('mb52141-ai-open','mb52141-ai-kbd','mb52155-ai-expanded');
   if(!opts.keepDockHidden){
    const mainDock=document.getElementById('mb332-canvas-dock');
    if(mainDock){mainDock.hidden=false;mainDock.style.removeProperty('display');}

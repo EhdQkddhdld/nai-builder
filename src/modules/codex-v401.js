@@ -4846,14 +4846,17 @@
     if(!g)return;
     const hint=g.querySelector('.mb513-dock-hint');
     const expanded=document.body.classList.contains('mb513-tray-expanded');
+    const aiExpanded=document.body.classList.contains('mb52155-ai-expanded');
     const folded=document.body.classList.contains('mb513-dock-folded');
     const isAi=document.body.classList.contains('mb52141-ai-open');
-    g.dataset.state=expanded?'expanded':(folded?'folded':'open');
+    g.dataset.state=expanded?'expanded':(aiExpanded?'ai-expanded':(folded?'folded':'open'));
     g.setAttribute('aria-expanded',String(!folded));
     if(hint){
-     if(expanded)hint.textContent=isAi?'▼ 아래로 내려서 AI 채팅으로':'▼ 아래로 내려서 12탭으로';
+     if(expanded)hint.textContent='▶ 우로 스와이프 · ▼ AI 채팅으로';
+     else if(aiExpanded)hint.textContent='▼ 아래로 내려서 기본 크기로';
      else if(folded)hint.textContent=isAi?'▲ 위로 올려서 AI 채팅 펼치기':'▲ 위로 올려서 12탭 펼치기';
-     else hint.textContent=tray.hidden?'▼ 내려서 이미지창 크게':'▲ 전체 프롬프트 · ▼ 이미지창 크게';
+     else if(isAi)hint.textContent='◀ 12탭 · ▲채팅 · ▼이미지 · 프롬프트 ▶';
+     else hint.textContent='▲ 전체 프롬프트 · ▼ 이미지 · 챗탭 ▶';
     }
    };
    dock._mb513SyncGrabber=syncGrabberState;
@@ -4898,7 +4901,7 @@
    list.hidden=true;tray.append(summary,list);
    if(wrap)wrap.after(tray);else dock.prepend(tray);
    if(!dock.querySelector('.mb513-dock-grabber')){
-    let vy0=0,vx0=0,vLastY=0,vLastT=0,vVel=0,vTrack=false,vDragging=false,vFromList=false;
+    let vy0=0,vx0=0,vLastY=0,vLastT=0,vVel=0,vTrack=false,vDragging=false,hDragging=false,vFromList=false;
     let dState='open',startStageH=0,startDockH=0,lastOpenDockH=0,startListH=0,targetListH=0,previewOpened=false;
     let vRaf=0,vPending=null,settleEndFn=null;
     const getModal=()=>document.getElementById('rd-nai-modal')||document.documentElement;
@@ -4992,6 +4995,11 @@
      const foldedStageRef=Math.min(520,Math.round(vh*0.62));
      const media=getMedia()||getStage();
      const curH=media?media.getBoundingClientRect().height:openStageRef;
+     if(document.body.classList.contains('mb52155-ai-expanded')){
+      document.body.classList.remove('mb52155-ai-expanded');
+      syncGrabberState();
+      return;
+     }
      if(document.body.classList.contains('mb513-tray-expanded')){
       if(isReducedMotion()){setTrayOpen(false);return;}
       const curListH=list.getBoundingClientRect().height||Math.round(vh*0.55);
@@ -5172,8 +5180,9 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      vx0=e.touches[0].clientX;
      vy0=vLastY=e.touches[0].clientY;
      vLastT=performance.now();vVel=0;
-     vTrack=true;vDragging=false;previewOpened=false;targetListH=0;
-     dState=expanded?'expanded':(folded?'folded':'open');
+     vTrack=true;vDragging=false;hDragging=false;previewOpened=false;targetListH=0;
+     const aiExp=document.body.classList.contains('mb52155-ai-expanded');
+     dState=expanded?'expanded':(aiExp?'ai-expanded':(folded?'folded':'open'));
      const media=getMedia()||getStage();
      startStageH=media?media.getBoundingClientRect().height:0;
      startDockH=dock.getBoundingClientRect().height||0;
@@ -5194,8 +5203,13 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       vVel=0;
      }
      vLastY=cy;vLastT=now;
-     if(!vDragging){
-      if(Math.abs(dy)<6)return;
+     if(!vDragging&&!hDragging){
+      if(Math.abs(dy)<8&&Math.abs(dx)<8)return;
+      if(!vFromList&&Math.abs(dx)>Math.abs(dy)*1.15){
+       hDragging=true;
+       suppressGrabClick=true;
+       return;
+      }
       if(vFromList&&dy<=0){vTrack=false;return;}
       if(Math.abs(dy)<=Math.abs(dx)*1.05){vTrack=false;return;}
       vDragging=true;
@@ -5203,7 +5217,10 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       document.body.classList.add('mb513-is-dragging');
       grabber.classList.add('is-dragging');
      }
+     if(hDragging)return;
      if(isReducedMotion())return;
+     if(dState==='ai-expanded')return;
+     if(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open'))return;
      vPending={dy};
      if(!vRaf)vRaf=requestAnimationFrame(applyDragFrame);
     };
@@ -5249,7 +5266,41 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      vTrack=false;
      cancelShadeRaf();
      const wasDrag=vDragging;vDragging=false;
+     const wasHDrag=hDragging;hDragging=false;
      const dx=e.changedTouches[0].clientX-vx0,dy=e.changedTouches[0].clientY-vy0;
+     const haptic=()=>{try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}};
+     if(wasHDrag){
+      if(Math.abs(dx)>=42&&Math.abs(dx)>Math.abs(dy)*1.15){
+       const isAi=document.body.classList.contains('mb52141-ai-open');
+       const isTray=document.body.classList.contains('mb513-tray-expanded');
+       if(isTray&&dx>0){
+        haptic();
+        setTrayOpen(false,true);
+        if(!isAi)window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
+        syncGrabberState();
+       }else if(isAi&&!isTray&&dx>0){
+        haptic();
+        document.body.classList.remove('mb52155-ai-expanded');
+        window.rdCloseAiAssistDock?.({userToggle:true});
+        syncGrabberState();
+       }else if(isAi&&!isTray&&dx<0){
+        haptic();
+        document.body.classList.remove('mb52155-ai-expanded');
+        if(!tray.hidden){
+         setTrayOpen(true,true);
+         syncGrabberState();
+        }else{
+         window.rdShowStudioPrompt?.();
+        }
+       }else if(!isAi&&!isTray&&dx<0){
+        haptic();
+        window.rdOpenAiAssistDock?.(grabber,{fromBarFocus:true});
+        syncGrabberState();
+       }
+      }
+      setTimeout(()=>{suppressGrabClick=false;},60);
+      return;
+     }
      const freshVel=(performance.now()-vLastT)<90?vVel:0;
      const flickDown=freshVel>=0.35&&dy>=18;
      const flickUp=freshVel<=-0.35&&dy<=-18;
@@ -5257,14 +5308,30 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const reversedFlick=(dy>0&&freshVel<=-0.45)||(dy<0&&freshVel>=0.45);
      const passed=(Math.abs(dy)>=42||isAlignedFlick)&&!reversedFlick&&Math.abs(dy)>Math.abs(dx)*1.15;
      if(!wasDrag||!passed){
-      if(wasDrag)finishCancel();
+      if(wasDrag){
+       if(dState==='ai-expanded'||(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open'))){
+        document.body.classList.remove('mb513-is-dragging');
+        grabber.classList.remove('is-dragging');
+        setTimeout(()=>{suppressGrabClick=false;},60);
+       }else finishCancel();
+      }
       return;
      }
      const vh=window.innerHeight||660;
      const openStageRef=lastOpenStageH>60?lastOpenStageH:Math.round(vh*0.36);
      const foldedStageRef=Math.min(520,Math.round(vh*0.62));
-     const haptic=()=>{try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}};
-     if(dState==='expanded'&&dy>0){
+     if(dState==='ai-expanded'&&dy>0){
+      haptic();
+      document.body.classList.remove('mb513-is-dragging','mb52155-ai-expanded');
+      grabber.classList.remove('is-dragging');
+      syncGrabberState();
+     }else if(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open')){
+      haptic();
+      document.body.classList.remove('mb513-is-dragging','mb513-dock-folded');
+      document.body.classList.add('mb52155-ai-expanded');
+      grabber.classList.remove('is-dragging');
+      syncGrabberState();
+     }else if(dState==='expanded'&&dy>0){
       haptic();
       settleShade(openStageRef,1,0,0,1,()=>{
        inDragPreview=false;
