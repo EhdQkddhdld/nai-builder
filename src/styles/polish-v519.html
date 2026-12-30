@@ -6600,8 +6600,10 @@ body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5222-guide-btn{background:rgba(99
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5222-seed-pill{background:#F1F5F9!important;color:#334155!important;border-color:rgba(15,23,42,0.14)!important;}
 
 /* v5.22.7: Compact OpenRouter remaining-only credit pill beside Opus badge in Studio top appbar */
-body.rd-v30 #rd-v27-appbar #mb3372-sub-bar{
- display:inline-flex!important;align-items:center!important;gap:5px!important;flex-wrap:nowrap!important;
+body.rd-v30[data-rd-workspace=studio] #rd-v27-appbar #mb3372-sub-bar:not([hidden]){
+ display:flex!important;flex:1 1 auto!important;min-width:0!important;width:auto!important;
+ align-items:center!important;justify-content:flex-end!important;gap:5px!important;flex-wrap:nowrap!important;
+ margin:0 2px 0 auto!important;
 }
 body.rd-v30 #rd-v27-appbar #mb3372-sub-bar[hidden],
 body.rd-v30 #rd-v27-appbar #mb3372-sub-bar .mb3372-sub-chip[hidden],
