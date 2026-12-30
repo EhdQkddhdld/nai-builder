@@ -6303,4 +6303,37 @@ body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-conflict-btn{background:#FD
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52150-hint-line{color:#475569!important}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52141-status[data-kind="warn"]{color:#B91C1C!important}
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb52141-status[data-kind="ok"]{color:#15803D!important}
+
+/* v5.21.56: Slim stick-only central grabber with 1px divider (Option A) & keep-pos tray swipe height (#3) */
+body.rd-v30 #mb332-canvas-dock .mb513-dock-grabber{
+ height:16px!important;min-height:16px!important;padding:0 0 3px!important;margin:-2px 0 4px!important;
+ border:none!important;border-bottom:1px solid rgba(155,175,230,.15)!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;gap:0!important;
+}
+body.rd-v30.rd-theme-light #mb332-canvas-dock .mb513-dock-grabber{
+ border-bottom-color:rgba(100,116,139,.18)!important;
+}
+body.rd-v30 #mb332-canvas-dock .mb513-dock-grabber:active,
+body.rd-v30 #mb332-canvas-dock .mb513-dock-grabber.is-dragging{
+ background:transparent!important;border:none!important;border-bottom:1px solid rgba(129,140,248,.4)!important;
+}
+body.rd-v30 #mb332-canvas-dock .mb513-dock-grabber .mb513-dock-pill{
+ width:42px!important;height:3.5px!important;border-radius:999px!important;
+ background:rgba(165,180,225,.42)!important;transition:background-color .16s ease,width .16s ease!important;
+}
+body.rd-v30 #mb332-canvas-dock .mb513-dock-grabber:is(:active,.is-dragging) .mb513-dock-pill{
+ width:54px!important;background:rgba(129,140,248,.88)!important;
+}
+body.rd-v30.rd-theme-light #mb332-canvas-dock .mb513-dock-grabber .mb513-dock-pill{
+ background:rgba(100,116,139,.38)!important;
+}
+body.rd-v30 #mb332-canvas-dock .mb513-dock-hint{display:none!important;}
+@media (max-width:839px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb513-tray-expanded.mb52156-tray-keep-pos:not(.mb513-shade-live) #mb332-canvas-dock{
+  height:var(--mb52153-dock-h-tag,269.8px)!important;max-height:var(--mb52153-dock-h-tag,269.8px)!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb513-tray-expanded.mb52156-tray-keep-pos:not(.mb513-shade-live) .mb551-tray-list{
+  flex:1 1 0!important;min-height:0!important;max-height:none!important;width:100%!important;overflow-y:auto!important;
+ }
+}
 </style>
