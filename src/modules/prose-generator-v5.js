@@ -653,7 +653,7 @@
    };
   }
   return {
-   allowEnvLight:/조명|빛|노을|촛불|어두|밝|역광|네온|달빛|햇빛|형광|그림자|색감|차갑|따뜻|푸른|노란|배경|장소|실내|야외|침실|거실|교실|거리|하늘|비\s*오|빗물|눈\s*오|안개|분위기|light|candle|sunset|bg|background|night|dark|bright|room|outdoor|indoor|cool|warm|mood/i.test(t),
+   allowEnvLight:/조명|빛|노을|촛불|어두|밝|역광|네온|달빛|햇빛|형광|그림자|색감|차갑|따뜻|푸른|노란|배경|장소|실내|야외|침실|침대|침구|이불|소파|욕조|욕실|화장실|부엌|주방|책상|의자|바닥|벽|창문|창밖|커튼|거실|교실|거리|하늘|옥상|계단|차안|자동차|엘리베이터|비\s*오|빗물|눈\s*오|안개|분위기|light|candle|sunset|bg|background|night|dark|bright|room|bed|bedsheet|sofa|couch|bathtub|bath|bathroom|kitchen|desk|chair|floor|wall|window|curtain|rooftop|stairs|car|outdoor|indoor|cool|warm|mood/i.test(t),
    allowCandle:/촛불|양초|candle|벽난로/i.test(t),
    allowCloth:clothRe.test(t),
    speechActHint,
@@ -2674,6 +2674,61 @@
   ensureAiChatBar,
   shortChipLabel,
   normalizeUnifiedPlan,
+  exportDiagnosticLog:()=>{
+   let studio={};
+   try{
+    const s=window.rdMb401Codex?.getStudioDirectorState?.();
+    if(s){
+     studio={
+      hasImage:Boolean(s.hasImage||document.getElementById('rd-nai-img')),
+      style:s.style||{name:'',dotMode:false},
+      mainTags:(s.mainTags||[]).map(x=>({tag:x.tag,weight:x.weight,tab:x.tab})),
+      ucCommon:(s.ucCommon||[]).slice(0,32),
+      coords:(s.coords||[]).slice(0,8),
+      chars:(s.chars||[]).map(c=>({slot:c.slot,role:c.role,label:c.label,baseCount:(c.baseTags||[]).length,targetTags:(c.targetTags||[]).map(t=>t.role?(t.role+'#'+t.tag):t.tag),ucTags:(c.ucTags||[]).slice(0,16)}))
+     };
+    }
+   }catch(_){}
+   let seedInfo={locked:false,value:''};
+   try{
+    const lockBtn=document.querySelector('#rd-nai-seed-lock, [data-seed-lock], .mb-seed-lock');
+    const seedEl=document.getElementById('rd-nai-seed');
+    seedInfo={
+     locked:Boolean(lockBtn&&(lockBtn.getAttribute('aria-pressed')==='true'||lockBtn.classList.contains('on')||lockBtn.classList.contains('active'))),
+     value:seedEl?String(seedEl.value||'').trim():''
+    };
+   }catch(_){}
+   const safeModel=String(getAiCfg()?.model||'');
+   const ver=(document.querySelector('meta[name="rd-version"]')?.getAttribute('content')||'').trim();
+   return {
+    exportedAt:new Date().toISOString(),
+    version:ver||'5.22.9',
+    sessionId:String(store.sessionId||''),
+    model:safeModel,
+    proseEnabled:Boolean(store.enabled),
+    autoGen:Boolean(store.autoGen),
+    customProseEn:String(store.customText||''),
+    customProseKo:String(store.koBackText||''),
+    seed:seedInfo,
+    studio,
+    turns:(Array.isArray(store.chatLog)?store.chatLog:[]).map((x,idx)=>({
+     turn:idx+1,
+     mode:x.mode||'edit',
+     user:x.u||'',
+     reply:x.reply||x.s||'',
+     summary:x.summary||'',
+     deltaText:x.deltaText||'',
+     diff:Array.isArray(x.diff)?x.diff:[],
+     guardDropped:Array.isArray(x.guardDropped)?x.guardDropped:[],
+     conflicts:Array.isArray(x.conflicts)?x.conflicts:[],
+     proposeApplied:Boolean(x.proposeApplied),
+     reverted:Boolean(x.reverted),
+     hint:x.hint||'',
+     en:x.en||'',
+     ko:x.ko||''
+    }))
+   };
+  },
   exportHistorySnapshot:()=>({
    enabled:Boolean(store.enabled),
    en:String(store.customText||'').slice(0,960),
