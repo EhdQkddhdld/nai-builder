@@ -1942,7 +1942,30 @@ function mb313Menu(trigger, initialTab='basic'){
   button('설정 백업 저장',()=>window.exportSettings?.()),
   button('백업 불러오기',()=>{ui.d.close();$('import-file')?.click();}),
   button('앱 HTML 저장',()=>{ui.d.close();ui.d._mb313Cleanup?.();window.downloadSelfHTML?.();}),
-  button('임시 저장 비우기',()=>{ui.d.addEventListener('close',()=>$('rd-v30-clear-draft')?.click(),{once:true});ui.d.close();})
+  button('임시 저장 비우기',()=>{ui.d.addEventListener('close',()=>$('rd-v30-clear-draft')?.click(),{once:true});ui.d.close();}),
+  button('채팅 로그 복사',async()=>{
+   try{
+    const log=window.MB_PROSE_V5?.exportDiagnosticLog?.();
+    if(!log){window.rdToast?.('채팅 로그 모듈을 찾지 못했어요','err');return;}
+    const txt=JSON.stringify(log,null,2);
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(txt);}
+    else{const ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0';B.append(ta);ta.select();document.execCommand('copy');ta.remove();}
+    window.rdToast?.('AI 채팅 로그 '+log.turns.length+'턴을 복사했어요','ok');
+   }catch(_){window.rdToast?.('클립보드 복사에 실패했어요','err');}
+  }),
+  button('채팅 로그 저장',()=>{
+   try{
+    const log=window.MB_PROSE_V5?.exportDiagnosticLog?.();
+    if(!log){window.rdToast?.('채팅 로그 모듈을 찾지 못했어요','err');return;}
+    const blob=new Blob([JSON.stringify(log,null,2)],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='nai-chat-log-'+new Date().toISOString().slice(0,10)+'.json';
+    B.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    window.rdToast?.('AI 채팅 로그를 저장했어요','ok');
+   }catch(_){window.rdToast?.('로그 저장에 실패했어요','err');}
+  })
  );
  const prefReset=document.querySelector('#rd-v30-settings .mb560-reset-preference');
  if(prefReset){ui.take(prefReset);prefReset.classList.add('mb335-full-btn');dataGrid.append(prefReset);}
