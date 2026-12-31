@@ -1908,13 +1908,13 @@ function mb313Menu(trigger, initialTab='basic'){
    const active=!!(orig&&(orig.classList.contains('on')||orig.classList.contains('active')||orig.getAttribute('aria-pressed')==='true'));
    b.setAttribute('aria-pressed',String(active));
   }
-  mb313MenuDot();window.rdFlowSyncStudioBadges?.();
+  mb313MenuDot();window.rdFlowSyncStudioBadges?.();window.rdSyncSetAutoResSeg?.();
  };
  ui.content.addEventListener('input',()=>queueMicrotask(syncStudioSize));
  ui.content.addEventListener('change',()=>queueMicrotask(syncStudioSize));
  ui.content.addEventListener('click',()=>queueMicrotask(syncStudioSize));
+ /* v5.23.9: 상단 '이미지 해상도' 4분할 칩과 중복되는 하단 해상도·비율 카드 제거 (syncStudioSize 상태 동기화는 유지) */
  sizeBlock.append(sizeHead,autoReason,ratioRow);
- basicPane.append(sizeBlock);
 
  /* v3.36.1: 연구소 퀄리티·UC 탭 및 가중치 안정화 폐기 · 선택 공통 추가 UC만 생성 설정에 유지 */
  const setUnifiedQU=patch=>{

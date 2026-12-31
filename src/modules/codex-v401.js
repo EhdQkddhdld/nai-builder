@@ -5227,6 +5227,8 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      if(nowT-lastHSwipeT<180)return;
      lastHSwipeT=nowT;
      const haptic=()=>{try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}};
+     /* v5.23.9: 자동(AI 챗)/수동(12탭) 모드는 설정에서 엄격 분리 — 가로 스와이프 교차 전환 차단 */
+     if(true)return;
      const isAi=document.body.classList.contains('mb52141-ai-open');
      const isTray=document.body.classList.contains('mb513-tray-expanded');
      if(isAi&&!isTray&&dx>0){

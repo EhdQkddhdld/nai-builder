@@ -633,7 +633,8 @@
   const out={
    hasImage:Boolean(studio.hasImage||document.getElementById('rd-nai-img')),
    matureBaseEnabled,
-   currentProse:trimProseSentenceBoundary(store.customText||'',2000),
+   proseEnabled:Boolean(store.enabled),
+   currentProse:store.enabled?trimProseSentenceBoundary(store.customText||'',2000):'',
    style:studio.style||{name:'',dotMode:false},
    mainTags:mainSel.kept.map(x=>x.weight&&Math.abs(x.weight-1)>=0.01?(Number(x.weight).toFixed(2)+'::'+x.tag+'::'):x.tag),
    ucCommon:(studio.ucCommon||[]).slice(0,24),
@@ -1212,8 +1213,12 @@
      ?'[VISION_CONTEXT: REFERENCE_IMAGE]\nThe user attached a reference image. Extract its composition, camera framing, pose, expression, lighting, and background into NAI V5 tags and English prose while STRICTLY preserving the user\'s current artist style and character identity/slots (do NOT copy the reference art style or overwrite character identity).'
      :'[VISION_CONTEXT: CURRENT_CANVAS]\nThe user attached the currently rendered canvas image. Visually inspect pose, gaze direction, framing, distance, anatomy, lighting, and background in the image, diagnose what matches or misses the user\'s request, and output targeted tag/prose fixes.')
    :'';
+  const proseModeHint=store.enabled
+   ?'[PROSE_MODE]: ON (include concise "en" and Korean "ko" when scene changes)'
+   :'[PROSE_MODE]: OFF (natural-language prose is DISABLED by user — OMIT "en" and "ko" completely and express all edits strictly through tags, chars[], coords, weights, and UC)';
   const userMsg=[
    `[ACTIVE_MODE]: ${activeModeTag}`,
+   proseModeHint,
    `[INTENT_GUARDS]: allowEnvLight=${intents.allowEnvLight}, allowCandle=${intents.allowCandle}, allowCloth=${intents.allowCloth}, wantsTextRender=${intents.wantsTextRender}${hasPartnerHint?', singleSlotWarning=true':''}`,
    `[SPEECH_ACT_HINT]: ${preset?'DIRECTIVE':intents.speechActHint}`,
    visionBlock,
@@ -1436,7 +1441,7 @@
 
  /* Apply unified plan immediately (or store as 1-click preview patch when mode==='propose') with full Undo support */
  function commitUnifiedPlan(plan,turnLabel,opts={}){
-  const applyEn=Boolean(plan.en&&plan.applyEn!==false);
+  const applyEn=Boolean(store.enabled&&plan.en&&plan.applyEn!==false);
   const clearProse=Boolean(plan.clearSceneFirst&&!applyEn&&(String(store.customText||'').trim()||String(store.koBackText||'').trim()));
   const prevDirInput=store.dirInput;
   if(opts.clearInput&&store.dirInput){
@@ -1773,30 +1778,39 @@
   if(!barEl||!barRefs)return;
   const openNow=isAssistDockOpen();
   if(!openNow||dockBusy||document.activeElement!==barRefs.inp)barFocused=false;
-  const sendMode=!dockBusy;
-  const mode='send';
+  if(document.activeElement!==barRefs.inp)barRefs.inp.value=store.dirInput||'';
+  const hasDraft=Boolean(String(barRefs.inp.value||'').trim()||visionRefDataUrl);
+  const mode=(!hasDraft&&!dockBusy)?'gen':'send';
+  const sendMode=mode==='send'&&!dockBusy;
   const hasChat=Array.isArray(store.chatLog)&&store.chatLog.length>0;
   const hasProse=Boolean(store.enabled&&getActiveClause());
   barEl.classList.toggle('is-open',openNow);
   barEl.classList.toggle('is-send',sendMode);
+  barEl.classList.toggle('is-gen',mode==='gen');
   barEl.classList.toggle('has-active',Boolean(openNow||hasChat||hasProse));
+  barRefs.icoBtn.classList.toggle('is-gen',mode==='gen');
   if(barLastMode!==mode){
    barLastMode=mode;
-   barRefs.icoBtn.replaceChildren(mkToolbarSvg('send',17));
+   if(mode==='gen'){
+    barRefs.icoBtn.replaceChildren(mkEl('span','mb5239-gen-lbl','이미지 생성'));
+   }else{
+    barRefs.icoBtn.replaceChildren(mkToolbarSvg('send',17));
+   }
   }
   barRefs.icoBtn.disabled=Boolean(dockBusy);
   barRefs.icoBtn.setAttribute('aria-pressed','false');
-  const btnLbl='전송';
+  const btnLbl=mode==='gen'?'이미지 생성':'전송';
   barRefs.icoBtn.setAttribute('aria-label',btnLbl);
   barRefs.icoBtn.title=btnLbl;
   barRefs.inp.readOnly=!openNow;
   barRefs.inp.inputMode=openNow?'text':'none';
-  if(document.activeElement!==barRefs.inp)barRefs.inp.value=store.dirInput||'';
   barRefs.inp.disabled=dockBusy;
   barRefs.inp.placeholder=dockBusy?'AI 분석 중…':CHAT_PLACEHOLDER;
  }
 
- let visionAttachCanvas=false;
+ const CANVAS_VISION_KEY='mb_v5239_canvas_vision_v1';
+ let visionAttachCanvas=(()=>{try{return localStorage.getItem(CANVAS_VISION_KEY)==='1';}catch(_){return false;}})();
+ const saveCanvasVision=(on)=>{try{localStorage.setItem(CANVAS_VISION_KEY,on?'1':'0');}catch(_){}};
  let visionRefDataUrl='';
  let visionRefName='';
  let oneShotPrecision=false;
@@ -1861,12 +1875,13 @@
     if(previewLbl)previewLbl.textContent=visionRefName?visionRefName.slice(0,14):'레퍼런스';
    }
   }
+  syncChatBar();
  }
 
  window.rdProseV5Tools={
   getState:()=>({visionAttachCanvas,hasRef:Boolean(visionRefDataUrl),visionRefName,oneShotPrecision}),
-  setCanvasVision:(on)=>{visionAttachCanvas=Boolean(on);if(visionAttachCanvas){visionRefDataUrl='';visionRefName='';}syncVisionToolbar();},
-  setReferenceDataUrl:(url,name)=>{visionRefDataUrl=String(url||'');visionRefName=String(name||'레퍼런스');if(visionRefDataUrl)visionAttachCanvas=false;syncVisionToolbar();},
+  setCanvasVision:(on)=>{visionAttachCanvas=Boolean(on);saveCanvasVision(visionAttachCanvas);if(visionAttachCanvas){visionRefDataUrl='';visionRefName='';}syncVisionToolbar();},
+  setReferenceDataUrl:(url,name)=>{visionRefDataUrl=String(url||'');visionRefName=String(name||'레퍼런스');syncVisionToolbar();},
   setPrecision:(on)=>{oneShotPrecision=Boolean(on);syncVisionToolbar();}
  };
 
@@ -1961,6 +1976,7 @@
    store.dirInput=inp.value;
    autoSizeInp();
    saveStore();
+   syncChatBar();
   });
   inp.addEventListener('keydown',e=>{
    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing&&e.keyCode!==229){
@@ -1975,6 +1991,11 @@
   form.append(inp);
 
   const icoBtn=mkBtn('','mb52143-bar-ico',()=>{
+   if(barLastMode==='gen'){
+    const goBtn=document.getElementById('rd-nai-go');
+    if(goBtn&&!goBtn.disabled)goBtn.click();
+    return;
+   }
    if(!isAssistDockOpen()){
     openAssistDock(icoBtn,{fromBarFocus:true});
     if((inp.value||'').trim())submitBar();
@@ -2005,21 +2026,20 @@
    if(!dataUrl){window.rdToast?.('이미지를 읽지 못했어요','warn');return;}
    visionRefDataUrl=dataUrl;
    visionRefName=f.name||'레퍼런스';
-   visionAttachCanvas=false;
    syncVisionToolbar();
    if(!isAssistDockOpen())openAssistDock(refBtn,{fromBarFocus:false});
    window.rdToast?.('레퍼런스 첨부됨 (1회 전송 · 화풍/캐릭 유지)','ok');
   });
 
   const canvasBtn=mkBtn('👁️ 현재 그림','mb5238-tool-pill',()=>{
-   if(!visionAttachCanvas){
-    const shot=captureCurrentCanvasJpeg();
-    if(!shot){window.rdToast?.('먼저 이미지를 생성해 주세요','warn');return;}
-    visionAttachCanvas=true;
+   visionAttachCanvas=!visionAttachCanvas;
+   saveCanvasVision(visionAttachCanvas);
+   if(visionAttachCanvas){
     visionRefDataUrl='';
     visionRefName='';
+    window.rdToast?.('현재 그림 함께 보기 ON (끄기 전까지 유지)','ok');
    }else{
-    visionAttachCanvas=false;
+    window.rdToast?.('현재 그림 함께 보기 OFF','ok');
    }
    syncVisionToolbar();
   });
@@ -2343,9 +2363,6 @@
      reqVisionMode='canvas';
      reqVisionDataUrl=shot;
      if(!effText)effText='방금 생성된 현재 그림을 보고 어색한 부분이나 개선할 구도·표정·태그를 제안해 줘';
-    }else{
-     visionAttachCanvas=false;
-     syncVisionToolbar();
     }
    }
   }
@@ -2726,7 +2743,7 @@
     uBub.append(document.createTextNode(turn.u||''));
     const aBub=mkEl('div','mb52141-bub is-ai');
     aBub.append(renderAiReplyBody(turn.s));
-    const proseDisplay=turn.mode!=='info'?(String(turn.ko||'').trim()||String(turn.en||'').trim()):'';
+    const proseDisplay=(store.enabled&&turn.mode!=='info')?(String(turn.ko||'').trim()||String(turn.en||'').trim()):'';
     if(proseDisplay){
      const pCard=mkEl('div','mb5221-prose-card');
      const pHead=mkEl('div','mb5235-prose-head');
@@ -3059,6 +3076,7 @@
  }
 
  function closeAssistDock(opts={}){
+  if(document.body.dataset.mbStudioMode!=='manual'&&opts.userToggle&&!opts.forceClose)return false;
   if(!dockOpen&&(!dockEl||dockEl.hidden))return false;
   if(!opts.preserveMode&&opts.userToggle){
    prefer12Tab=true;
