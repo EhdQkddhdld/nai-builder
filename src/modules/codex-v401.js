@@ -6005,7 +6005,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    }
    return paintTray;
   }
-  function setLiveWeight(n){return Math.max(-3,Math.min(3,Math.round(n*20)/20));}
+  function setLiveWeight(n){return Math.max(1,Math.min(3,Math.round(n*20)/20));}
   const AI_SEARCH_CFG_KEY='mb_ai_search_cfg_v1';
   let aiConfigGeneration=0;
   const proPanels=new Set();
@@ -10649,7 +10649,8 @@ const customGroups=readTabCustomGroups(tabId);
    const snap=typeof captureUndoSnapshot==='function'?captureUndoSnapshot([TAB_TAGS_KEY,CAST_SLOTS_KEY,'rd_v5_prose_studio_v1'],true):null;
    if(snap&&(patch.clearSceneFirst||(Array.isArray(patch.coords)&&patch.coords.length)))snap._mbPrevCoords=prevCoords;
    let addedMain=0,removedMain=0,addedUc=0,removedUc=0,charChanges=0,coordsSet=0,weightsAdjusted=0,weightTouchedSlot=false;
-   const appliedWeights=[];
+   const appliedWeights=[],appliedMainAdds=[],appliedMainRems=[],appliedUcAdds=[],appliedUcRems=[],appliedCharOps=[];
+   const STANDALONE_ROLE_BLOCK_RE=/^(?:blush|blushing|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation|looking at viewer|looking back|looking away|looking to the side|looking down|looking up|eye contact|head tilt|peace sign|v|wink|pout|grin|smirk|ahegao|half-closed eyes|drooling|saliva|tongue out|biting own lip|embarrassed|flustered|nervous|shy|surprised|angry|sad|happy|frown)$/i;
    if(patch.setCast&&typeof patch.setCast==='object'){
     const wantGirls=Number.isInteger(patch.setCast.girls)?Math.max(0,Math.min(6,patch.setCast.girls)):null;
     const wantBoys=Number.isInteger(patch.setCast.boys)?Math.max(0,Math.min(6,patch.setCast.boys)):null;
@@ -10723,7 +10724,7 @@ const customGroups=readTabCustomGroups(tabId);
      const arr=state.tabTags?.[tid];
      if(!Array.isArray(arr))continue;
      const i=arr.findIndex(x=>normKey(stripWt(x.tag))===nk);
-     if(i>=0){arr.splice(i,1);removedMain++;}
+     if(i>=0){const [rm]=arr.splice(i,1);removedMain++;appliedMainRems.push({tag:rm?.tag||nk,ko:getKoForTag(rm?.tag||nk)||''});}
     }
    }
    const addMain=Array.isArray(patch.addMainTags)?patch.addMainTags:[];
@@ -10737,6 +10738,7 @@ const customGroups=readTabCustomGroups(tabId);
      arr.push({tag:r.tag,weight:1});
      rememberTag(r.tag);
      addedMain++;
+     appliedMainAdds.push({tag:r.tag,ko:r.ko||getKoForTag(r.tag)||''});
     }
    }
    const rmUc=Array.isArray(patch.removeUcCommon)?patch.removeUcCommon:[];
@@ -10745,7 +10747,7 @@ const customGroups=readTabCustomGroups(tabId);
     const nk=normKey(stripWt(raw));
     if(!nk)continue;
     const i=state.tabTags.uc.findIndex(x=>normKey(stripWt(x.tag))===nk);
-    if(i>=0){state.tabTags.uc.splice(i,1);removedUc++;}
+    if(i>=0){const [rm]=state.tabTags.uc.splice(i,1);removedUc++;appliedUcRems.push({tag:rm?.tag||nk});}
    }
    const addUc=Array.isArray(patch.addUcCommon)?patch.addUcCommon:[];
    for(const raw of addUc){
@@ -10756,6 +10758,7 @@ const customGroups=readTabCustomGroups(tabId);
      state.tabTags.uc.push({tag:r.tag,weight:1});
      rememberTag(r.tag);
      addedUc++;
+     appliedUcAdds.push({tag:r.tag,ko:r.ko||getKoForTag(r.tag)||''});
     }
    }
    const cPatches=Array.isArray(patch.charPatches)?patch.charPatches:[];
@@ -10765,6 +10768,7 @@ const customGroups=readTabCustomGroups(tabId);
     const sl=castSlots[idx];
     if(!sl.targets)sl.targets={};
     if(!Array.isArray(sl.ucTags))sl.ucTags=[];
+    const slotLbl=typeof getCastSlotLabel==='function'?getCastSlotLabel(sl,idx):('캐릭'+(idx+1));
     for(const raw of (Array.isArray(cp.removeTags)?cp.removeTags:[])){
      const nk=normKey(stripWt(raw));
      if(!nk)continue;
@@ -10772,25 +10776,27 @@ const customGroups=readTabCustomGroups(tabId);
       const arr=sl.targets[tid];
       if(!Array.isArray(arr))continue;
       const i=arr.findIndex(x=>normKey(stripWt(x.tag))===nk);
-      if(i>=0){arr.splice(i,1);charChanges++;}
+      if(i>=0){const [rm]=arr.splice(i,1);charChanges++;appliedCharOps.push({kind:'rem',slot:idx+1,slotLabel:slotLbl,tag:rm?.tag||nk,ko:getKoForTag(rm?.tag||nk)||''});}
      }
     }
     for(const item of (Array.isArray(cp.addTags)?cp.addTags:[])){
      const raw=typeof item==='string'?item:item?.tag;
-     const role=['source','target','mutual'].includes(item?.role)?item.role:'';
+     const rawRole=['source','target','mutual'].includes(item?.role)?item.role:'';
      const r=window.rdMb401Codex.resolveDirectorTag(raw,item?.tab||'action');
      if(!r.valid)continue;
+     const role=(rawRole&&!STANDALONE_ROLE_BLOCK_RE.test(normKey(r.tag).replace(/_/g,' ')))?rawRole:'';
      const dstTab=personTabs.includes(r.tab)?r.tab:'action';
      const arr=sl.targets[dstTab]||(sl.targets[dstTab]=[]);
      const existing=arr.find(x=>normKey(stripWt(x.tag))===normKey(r.tag));
      if(existing){
-      if(role&&existing.role!==role){existing.role=role;existing.rolePrefix=role+'#';charChanges++;}
+      if(role&&existing.role!==role){existing.role=role;existing.rolePrefix=role+'#';charChanges++;appliedCharOps.push({kind:'add',slot:idx+1,slotLabel:slotLbl,tag:r.tag,ko:r.ko||getKoForTag(r.tag)||'',role});}
      }else{
       const entry={tag:r.tag,weight:1};
       if(role){entry.role=role;entry.rolePrefix=role+'#';}
       arr.push(entry);
       rememberTag(r.tag);
       charChanges++;
+      appliedCharOps.push({kind:'add',slot:idx+1,slotLabel:slotLbl,tag:r.tag,ko:r.ko||getKoForTag(r.tag)||'',role});
      }
     }
     for(const raw of (Array.isArray(cp.removeUc)?cp.removeUc:[])){
@@ -10806,6 +10812,7 @@ const customGroups=readTabCustomGroups(tabId);
       sl.ucTags.push({tag:r.tag,weight:1});
       rememberTag(r.tag);
       charChanges++;
+      appliedCharOps.push({kind:'uc',slot:idx+1,slotLabel:slotLbl,tag:r.tag,ko:r.ko||getKoForTag(r.tag)||''});
      }
     }
    }
@@ -10865,7 +10872,7 @@ const customGroups=readTabCustomGroups(tabId);
      else if(wItem.weight!==null&&wItem.weight!==undefined&&Number.isFinite(Number(wItem.weight)))rawNext=Number(wItem.weight);
      else rawNext=curW+Number(wItem.delta||0);
      const nextW=setLiveWeight(rawNext);
-     if(Math.abs(nextW-curW)<0.005)return false;
+     if(Math.abs(nextW-curW)<0.005)return true;
      if(inlineM)hit.tag=inlineM[2].trim();
      hit.weight=nextW;
      weightsAdjusted++;
@@ -10927,7 +10934,7 @@ const customGroups=readTabCustomGroups(tabId);
     window.rdFlowSyncStudioBadges?.();
     if(!patch.deferGenerate)window.generate?.();
    }
-   return {addedMain,removedMain,addedUc,removedUc,charChanges,coordsSet,weightsAdjusted,appliedWeights,totalChanges};
+   return {addedMain,removedMain,addedUc,removedUc,charChanges,coordsSet,weightsAdjusted,appliedWeights,appliedMainAdds,appliedMainRems,appliedUcAdds,appliedUcRems,appliedCharOps,totalChanges};
   }
  };
  const restoreCast=()=>{

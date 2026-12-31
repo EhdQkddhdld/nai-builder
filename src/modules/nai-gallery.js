@@ -2112,29 +2112,89 @@
     const all=idbAll.length?idbAll:histItems.slice();
     if(!all.length){toast("삭제할 히스토리가 없어요");return;}
     const unpinned=all.filter(r=>!r.pinned);
-    const hasPinned=unpinned.length<all.length;
-    const body=hasPinned
-      ? ("히스토리 전체("+all.length+"장, 핀 고정 "+(all.length-unpinned.length)+"장 포함)를 모두 삭제할까요? 되돌릴 수 없어요.")
-      : ("히스토리 "+all.length+"장을 모두 삭제할까요? 되돌릴 수 없어요.");
-    if(!await rdConfirm({title:"히스토리 전체 삭제",body,confirmText:"전체 삭제",danger:true}))return;
+    const pinnedCount=all.length-unpinned.length;
+    if(!unpinned.length){
+      toast("핀 고정된 "+pinnedCount+"장만 남아 있어 삭제할 기록이 없어요");
+      return;
+    }
+    const body=pinnedCount>0
+      ? ("핀 고정된 "+pinnedCount+"장을 제외한 "+unpinned.length+"장을 삭제할까요? 되돌릴 수 없어요.")
+      : ("히스토리 "+unpinned.length+"장을 모두 삭제할까요? 되돌릴 수 없어요.");
+    if(!await rdConfirm({title:"히스토리 전체 삭제",body,confirmText:pinnedCount>0?"핀 제외 삭제":"전체 삭제",danger:true}))return;
     stopHoldCompare();if(abMode&&typeof exitABCompare==="function")exitABCompare(true);
     histDeletePending=true;syncHistBar();
     try{
-      await galDelete(all.map(r=>r.id));
-      histItems=[];
-      if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
-      cur=null;curBlob=null;
-      showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>화풍 · 캐릭터 · 체위 · 샷·구도를 고르고 생성해 보세요.</p>');
-      $("rd-nai-meta").textContent="";
-      $("rd-nai-dl").disabled=true;$("rd-nai-togal").disabled=true;
-      if($("rd-nai-fs"))$("rd-nai-fs").disabled=true;
-      if($("rd-nai-copy"))$("rd-nai-copy").disabled=true;
-      if($("mb334-inpaint-btn"))$("mb334-inpaint-btn").disabled=true;if($("mb3372-cover-btn"))$("mb3372-cover-btn").disabled=true;if($("mb518-pure-fs-btn"))$("mb518-pure-fs-btn").disabled=true;
-      syncPinBtn();
-      paintHist();
+      await galDelete(unpinned.map(r=>r.id),{keepPinned:true});
+      const remaining=await galList();
+      histItems=remaining;
+      if(remaining.length){
+        const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
+        if(!curStill){
+          await showFromGallery(remaining[0].id,false,{scrollStage:false});
+        }else{
+          syncPinBtn();
+          paintHist();
+        }
+      }else{
+        if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
+        cur=null;curBlob=null;
+        showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>화풍 · 캐릭터 · 체위 · 샷·구도를 고르고 생성해 보세요.</p>');
+        $("rd-nai-meta").textContent="";
+        $("rd-nai-dl").disabled=true;$("rd-nai-togal").disabled=true;
+        if($("rd-nai-fs"))$("rd-nai-fs").disabled=true;
+        if($("rd-nai-copy"))$("rd-nai-copy").disabled=true;
+        if($("mb334-inpaint-btn"))$("mb334-inpaint-btn").disabled=true;if($("mb3372-cover-btn"))$("mb3372-cover-btn").disabled=true;if($("mb518-pure-fs-btn"))$("mb518-pure-fs-btn").disabled=true;
+        syncPinBtn();
+        paintHist();
+      }
       galRefreshCount();
-      toast("히스토리 "+all.length+"장을 모두 삭제했어요","ok");
+      toast(pinnedCount>0?("핀 고정 "+pinnedCount+"장을 유지하고 "+unpinned.length+"장을 삭제했어요"):("히스토리 "+unpinned.length+"장을 모두 삭제했어요"),"ok");
     }catch(error){toast(error.message,"warn");}
+    finally{histDeletePending=false;syncHistBar();}
+  }
+  async function deleteSelectedHistoryCuts(ids){
+    if(busy||histDeletePending)return {deleted:0};
+    const idSet=new Set((Array.isArray(ids)?ids:[]).map(x=>String(x)));
+    if(!idSet.size)return {deleted:0};
+    const idbAll=await galList();
+    const all=idbAll.length?idbAll:histItems.slice();
+    const target=all.filter(r=>idSet.has(String(r.id)));
+    if(!target.length){toast("삭제할 항목이 없어요");return {deleted:0};}
+    const pinnedSel=target.filter(r=>r.pinned);
+    const body=pinnedSel.length>0
+      ? ("선택한 "+target.length+"장(핀 고정 "+pinnedSel.length+"장 포함)을 삭제할까요? 되돌릴 수 없어요.")
+      : ("선택한 "+target.length+"장을 삭제할까요? 되돌릴 수 없어요.");
+    if(!await rdConfirm({title:"선택 히스토리 삭제",body,confirmText:target.length+"장 삭제",danger:true}))return {deleted:0};
+    stopHoldCompare();if(abMode&&typeof exitABCompare==="function")exitABCompare(true);
+    histDeletePending=true;syncHistBar();
+    try{
+      await galDelete(target.map(r=>r.id));
+      const remaining=await galList();
+      histItems=remaining;
+      if(remaining.length){
+        const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
+        if(!curStill){
+          await showFromGallery(remaining[0].id,false,{scrollStage:false});
+        }else{
+          syncPinBtn();
+          paintHist();
+        }
+      }else{
+        if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
+        cur=null;curBlob=null;
+        showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>생성된 이미지가 여기에 표시돼요.</p>');
+        $("rd-nai-meta").textContent="";
+        $("rd-nai-dl").disabled=true;$("rd-nai-togal").disabled=true;
+        if($("rd-nai-fs"))$("rd-nai-fs").disabled=true;
+        if($("rd-nai-copy"))$("rd-nai-copy").disabled=true;
+        if($("mb334-inpaint-btn"))$("mb334-inpaint-btn").disabled=true;if($("mb3372-cover-btn"))$("mb3372-cover-btn").disabled=true;if($("mb518-pure-fs-btn"))$("mb518-pure-fs-btn").disabled=true;
+        syncPinBtn();
+        paintHist();
+      }
+      galRefreshCount();
+      toast("선택한 "+target.length+"장을 삭제했어요","ok");
+      return {deleted:target.length};
+    }catch(error){toast(error.message,"warn");return {deleted:0};}
     finally{histDeletePending=false;syncHistBar();}
   }
   function mountStageWave3(stage){
@@ -2520,6 +2580,52 @@
   };
   window.rdNaiDeleteCurrentCut=()=>deleteCurrentHistoryCut();
   window.rdNaiClearAllHistory=()=>clearAllHistoryCuts();
+  window.rdNaiDeleteHistoryIds=(ids)=>deleteSelectedHistoryCuts(ids);
+  window.rdNaiGetHistHead=()=>({curId:(cur&&cur.saved&&cur.id!=null)?cur.id:null,topId:(histItems[0]&&histItems[0].id!=null)?histItems[0].id:0});
+  window.rdNaiRollbackAfterTurn=async({prevHistId=null,afterId=0}={})=>{
+    if(busy||histDeletePending)return {removed:0,restoredId:cur?.id??null};
+    histDeletePending=true;syncHistBar();
+    try{
+      const all=await galList();
+      const cutoff=Number(afterId||0);
+      const toRemove=all.filter(r=>!r.pinned&&Number(r.id)>cutoff);
+      if(toRemove.length){
+        stopHoldCompare();if(abMode&&typeof exitABCompare==="function")exitABCompare(true);
+        await galDelete(toRemove.map(r=>r.id),{keepPinned:true});
+      }
+      const remaining=await galList();
+      histItems=remaining;
+      const prevNum=prevHistId!=null?Number(prevHistId):null;
+      const targetRec=(prevNum!=null&&remaining.find(r=>Number(r.id)===prevNum))||null;
+      if(targetRec){
+        if(!cur||Number(cur.id)!==Number(targetRec.id)){
+          await showFromGallery(targetRec.id,false,{scrollStage:false,quiet:true});
+        }else{
+          syncPinBtn();paintHist();
+        }
+      }else if(remaining.length){
+        const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
+        if(!curStill){
+          await showFromGallery(remaining[0].id,false,{scrollStage:false,quiet:true});
+        }else{
+          syncPinBtn();paintHist();
+        }
+      }else if(toRemove.length){
+        if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
+        cur=null;curBlob=null;
+        showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>생성된 이미지가 여기에 표시돼요.</p>');
+        $("rd-nai-meta").textContent="";
+        $("rd-nai-dl").disabled=true;$("rd-nai-togal").disabled=true;
+        if($("rd-nai-fs"))$("rd-nai-fs").disabled=true;
+        if($("rd-nai-copy"))$("rd-nai-copy").disabled=true;
+        if($("mb334-inpaint-btn"))$("mb334-inpaint-btn").disabled=true;if($("mb3372-cover-btn"))$("mb3372-cover-btn").disabled=true;if($("mb518-pure-fs-btn"))$("mb518-pure-fs-btn").disabled=true;
+        syncPinBtn();paintHist();
+      }
+      galRefreshCount();
+      return {removed:toRemove.length,restoredId:cur?.id??null};
+    }catch(_){return {removed:0,restoredId:cur?.id??null};}
+    finally{histDeletePending=false;syncHistBar();}
+  };
   function applyHistoryGenSettings(m){
     if(!m||typeof m!=="object")return false;
     buildModal();

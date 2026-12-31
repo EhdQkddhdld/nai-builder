@@ -72,7 +72,7 @@
 
  function sanitizeChatLog(arr){
   if(!Array.isArray(arr))return [];
-  return arr.filter(x=>x&&typeof x.u==='string').slice(-12).map(x=>({
+  return arr.filter(x=>x&&typeof x.u==='string').slice(-60).map(x=>({
    u:String(x.u||'').slice(0,400),
    s:String(x.s||'').slice(0,(x.mode==='reply'||x.mode==='propose')?1200:800),
    summary:typeof x.summary==='string'?x.summary.slice(0,160):'',
@@ -89,6 +89,8 @@
    hint:typeof x.hint==='string'?x.hint.slice(0,320):'',
    copyText:typeof x.copyText==='string'?x.copyText.slice(0,4000):'',
    copyLabel:typeof x.copyLabel==='string'?x.copyLabel.slice(0,24):'',
+   prevHistId:(x.prevHistId!=null&&Number.isFinite(Number(x.prevHistId)))?Number(x.prevHistId):null,
+   prevTopHistId:(x.prevTopHistId!=null&&Number.isFinite(Number(x.prevTopHistId)))?Number(x.prevTopHistId):0,
    chips:Array.isArray(x.chips)?x.chips.filter(c=>typeof c==='string'&&c.trim()).slice(0,3).map(c=>c.trim().slice(0,24)):[],
    en:typeof x.en==='string'?trimProseSentenceBoundary(x.en,2000):'',
    ko:typeof x.ko==='string'?x.ko.slice(0,900):''
@@ -680,7 +682,7 @@
  function hasProseGuardViolation(){
   return false;
  }
- const STANDALONE_NON_INTERACTION_RE=/^(?:blush|blushing|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation)$/i;
+ const STANDALONE_NON_INTERACTION_RE=/^(?:blush|blushing|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation|looking at viewer|looking back|looking away|looking to the side|looking down|looking up|eye contact|head tilt|peace sign|v|wink|pout|grin|smirk|ahegao|half-closed eyes|drooling|saliva|tongue out|biting own lip|embarrassed|flustered|nervous|shy|surprised|angry|sad|happy|frown)$/i;
  function trimProseSentenceBoundary(raw,maxLen){
   const s=String(raw||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
   if(!s||s.length<=maxLen)return s;
@@ -922,7 +924,14 @@
     const curW=slot?(slotWeightMap.get(slot+'#'+nk)??1):(mainWeightMap.get(nk)??1);
     const inflationCap=(nk==='transparent background')?2.1:((highWeightMainCount>=4||curW>=1.5)?1.85:2.2);
     let clampedDelta=Number.isFinite(delta)?Math.max(-2.0,Math.min(1.5,Math.round(delta*20)/20)):0;
-    let clampedTarget=Number.isFinite(targetW)?Math.max(-3.0,Math.min(2.5,Math.round(targetW*20)/20)):null;
+    let clampedTarget=Number.isFinite(targetW)?Math.max(1.0,Math.min(2.5,Math.round(targetW*20)/20)):null;
+    if(clampedTarget===null&&(curW+clampedDelta)<1.0){
+     clampedTarget=1.0;
+     clampedDelta=Math.round((1.0-curW)*20)/20;
+    }
+    if(clampedTarget!==null&&clampedTarget<1.0){
+     clampedTarget=1.0;
+    }
     if(clampedTarget!==null&&clampedTarget>inflationCap){
      clampedTarget=inflationCap;
      weightInflationWarning=true;
@@ -931,9 +940,8 @@
      clampedDelta=Math.round((inflationCap-curW)*20)/20;
      weightInflationWarning=true;
     }
-    if(isColor&&clampedTarget!==null&&clampedTarget<0){
-     clampedTarget=Math.max(-0.5,Math.min(-0.2,clampedTarget));
-    }
+    const effNextW=clampedTarget!==null?clampedTarget:(curW+clampedDelta);
+    if(Math.abs(effNextW-curW)<0.04)continue;
     adjustWeights.push({
      tag:r.valid?r.tag:nk,
      ko:r.ko||'',
@@ -1028,7 +1036,7 @@
      if(hasResolver&&!r.known){droppedCount++;continue;}
      const nk=normK(r.tag);
      if(META_COUNT_TAG_RE.test(nk)){droppedCount++;continue;}
-     const effRole=(role&&!STANDALONE_NON_INTERACTION_RE.test(nk))?role:'';
+     const effRole=(role&&!STANDALONE_NON_INTERACTION_RE.test(nk.replace(/_/g,' ')))?role:'';
      const key=effRole+'#'+nk;
      if(seenCT.has(key))continue;
      seenCT.add(key);
@@ -1130,15 +1138,30 @@
  ].join('\n');
 
  function buildCompressedHistory(logs){
-  const list=(Array.isArray(logs)?logs:[]).filter(h=>h&&h.mode!=='info').slice(-8);
+  const list=(Array.isArray(logs)?logs:[]).filter(h=>h&&h.mode!=='info').slice(-60);
   if(!list.length)return '';
-  return list.map((h,i)=>{
+  const recentStart=Math.max(0,list.length-8);
+  const lines=[];
+  if(recentStart>0){
+   lines.push('[Earlier Session Turns (compact)]');
+   for(let i=0;i<recentStart;i++){
+    const h=list[i];
+    const tag=h.reverted?'[REVERTED]':(h.mode==='reply'?'[REPLY]':(h.mode==='propose'?(h.proposeApplied?'[APPLIED]':'[PROPOSE]'):'[EDIT]'));
+    const uTxt=String(h.u||'').replace(/\s+/g,' ').trim().slice(0,52);
+    const delta=String(h.deltaText||h.summary||h.s||'').replace(/\s+/g,' ').trim().slice(0,68);
+    lines.push(`T${i+1} ${tag} U:"${uTxt}" -> ${delta}`);
+   }
+   lines.push('[Recent Turns]');
+  }
+  for(let i=recentStart;i<list.length;i++){
+   const h=list[i];
    const tag=h.reverted?'[REVERTED BY USER]':(h.mode==='reply'?'[REPLY]':(h.mode==='propose'?(h.proposeApplied?'[PROPOSE->APPLIED]':'[PROPOSE]'):'[EDIT]'));
    const aTxt=String(h.reply||h.s||'').replace(/\s+/g,' ').trim().slice(0,140);
    const delta=String(h.deltaText||'').replace(/\s+/g,' ').trim().slice(0,110);
    const tail=delta&&delta!==aTxt?` [Δ: ${delta}]`:'';
-   return `T${i+1} ${tag} U:"${String(h.u||'').replace(/\s+/g,' ').trim().slice(0,120)}" -> A:"${aTxt}"${tail}`;
-  }).join('\n');
+   lines.push(`T${i+1} ${tag} U:"${String(h.u||'').replace(/\s+/g,' ').trim().slice(0,120)}" -> A:"${aTxt}"${tail}`);
+  }
+  return lines.join('\n');
  }
 
  function buildPreviewStudioAfterPlan(studio,plan){
@@ -1436,8 +1459,8 @@
     store.pendingOptionsAge=(store.pendingOptionsAge||0)+1;
     if(store.pendingOptionsAge>2){store.pendingOptions=[];store.pendingOptionsAge=0;}
    }
-   store.chatLog=[...(store.chatLog||[]),entry].slice(-12);
-   store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:String(plan.summary||replyTxt).slice(0,120)}].slice(-12);
+   store.chatLog=[...(store.chatLog||[]),entry].slice(-60);
+   store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:String(plan.summary||replyTxt).slice(0,120)}].slice(-60);
    saveStore();
    return {ok:true,res:{totalChanges:0},replyOnly:true,pauseAutoGen:true};
   }
@@ -1467,8 +1490,8 @@
     store.pendingOptions=plan.pendingOptions.slice(0,4);
     store.pendingOptionsAge=0;
    }
-   store.chatLog=[...(store.chatLog||[]),entry].slice(-12);
-   store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:String(plan.summary||msgTxt).slice(0,120)}].slice(-12);
+   store.chatLog=[...(store.chatLog||[]),entry].slice(-60);
+   store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:String(plan.summary||msgTxt).slice(0,120)}].slice(-60);
    saveStore();
    return {ok:true,res:{totalChanges:0},proposeOnly:true,pauseAutoGen:true,entry};
   }
@@ -1538,19 +1561,29 @@
    if(Number.isInteger(plan.setCast.boys))sp.push('남 '+plan.setCast.boys);
    if(sp.length)diff.push({kind:'coord',text:'인원 '+sp.join(' · ')});
   }
-  for(const x of (plan.addMainTags||[]))diff.push({kind:'add',text:'+'+shortChipLabel(x.ko,x.tag)});
-  for(const x of (plan.removeMainTags||[]))diff.push({kind:'rem',text:'-'+shortChipLabel(x.ko,x.tag)});
+  const useAppliedMain=Array.isArray(res.appliedMainAdds);
+  for(const x of (useAppliedMain?res.appliedMainAdds:(plan.addMainTags||[])))diff.push({kind:'add',text:'+'+shortChipLabel(x.ko,x.tag)});
+  for(const x of (Array.isArray(res.appliedMainRems)?res.appliedMainRems:(plan.removeMainTags||[])))diff.push({kind:'rem',text:'-'+shortChipLabel(x.ko,x.tag)});
   for(const w of (Array.isArray(res.appliedWeights)?res.appliedWeights:[])){
    const pref=w.slot?((w.slotLabel||studio?.chars?.[w.slot-1]?.label||('캐릭'+w.slot))+' '):'';
    diff.push({kind:'wt',text:pref+shortChipLabel(w.ko,w.tag)+' '+Number(w.prevW).toFixed(2)+'→'+Number(w.nextW).toFixed(2)});
   }
-  for(const x of (plan.ucAdd||[]))diff.push({kind:'uc',text:'+UC '+shortChipLabel(x.ko,x.tag)});
-  for(const x of (plan.ucRemove||[]))diff.push({kind:'rem',text:'-UC '+x.tag});
+  for(const x of (Array.isArray(res.appliedUcAdds)?res.appliedUcAdds:(plan.ucAdd||[])))diff.push({kind:'uc',text:'+UC '+shortChipLabel(x.ko,x.tag)});
+  for(const x of (Array.isArray(res.appliedUcRems)?res.appliedUcRems:(plan.ucRemove||[])))diff.push({kind:'rem',text:'-UC '+(x.tag||x)});
   for(const c of (plan.coords||[]))diff.push({kind:'coord',text:c.label+' → '+(c.cell||((c.x??0.5)+','+(c.y??0.5)))});
-  for(const cp of (plan.charPatches||[])){
-   for(const t of (cp.addTags||[]))diff.push({kind:'add',text:cp.label+' +'+(t.role?t.role+'#':'')+shortChipLabel(t.ko,t.tag)});
-   for(const t of (cp.removeTags||[]))diff.push({kind:'rem',text:cp.label+' -'+t.tag});
-   for(const u of (cp.addUc||[]))diff.push({kind:'uc',text:cp.label+' +UC '+shortChipLabel(u.ko,u.tag)});
+  if(Array.isArray(res.appliedCharOps)){
+   for(const op of res.appliedCharOps){
+    const lbl=op.slotLabel||studio?.chars?.[(op.slot||1)-1]?.label||('캐릭'+(op.slot||1));
+    if(op.kind==='add')diff.push({kind:'add',text:lbl+' +'+(op.role?op.role+'#':'')+shortChipLabel(op.ko,op.tag)});
+    else if(op.kind==='rem')diff.push({kind:'rem',text:lbl+' -'+shortChipLabel(op.ko,op.tag)});
+    else if(op.kind==='uc')diff.push({kind:'uc',text:lbl+' +UC '+shortChipLabel(op.ko,op.tag)});
+   }
+  }else{
+   for(const cp of (plan.charPatches||[])){
+    for(const t of (cp.addTags||[]))diff.push({kind:'add',text:cp.label+' +'+(t.role?t.role+'#':'')+shortChipLabel(t.ko,t.tag)});
+    for(const t of (cp.removeTags||[]))diff.push({kind:'rem',text:cp.label+' -'+t.tag});
+    for(const u of (cp.addUc||[]))diff.push({kind:'uc',text:cp.label+' +UC '+shortChipLabel(u.ko,u.tag)});
+   }
   }
   if(applyEn)diff.push({kind:'en',text:'자연어: '+(plan.ko||plan.en.slice(0,56))});
 
@@ -1600,8 +1633,10 @@
   };
   undoneBubbleStack=[];
   if(!opts.skipChatAppend){
-   store.chatLog=[...(store.chatLog||[]),entry].slice(-12);
-   store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:(entry.summary||entry.s).slice(0,120)}].slice(-12);
+   const _hh=window.rdNaiGetHistHead?.();
+   if(_hh){entry.prevHistId=_hh.curId;entry.prevTopHistId=_hh.topId;}
+   store.chatLog=[...(store.chatLog||[]),entry].slice(-60);
+   store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:(entry.summary||entry.s).slice(0,120)}].slice(-60);
   }
   saveStore();
   window.generate?.();
@@ -1935,6 +1970,7 @@
   if(!mainDock||!media)return null;
   if(dockEl&&dockEl.isConnected&&dockRefs?.toolbar?.isConnected){
    mountToolbarInHistBar(dockRefs.toolbar);
+   if(dockRefs.seedBar&&dockRefs.seedBar.parentNode!==media)media.append(dockRefs.seedBar);
    return dockEl;
   }
   const existingDock=document.getElementById('mb52141-ai-dock');
@@ -2007,18 +2043,22 @@
 
   const chatBox=mkEl('div','mb52145-chat-box');
 
+  document.getElementById('mb5237-canvas-seed-bar')?.remove();
   const topMetaRow=mkEl('div','mb5222-top-meta');
-  const seedBar=mkEl('div','mb5222-seed-bar');
+  const seedBar=mkEl('div','mb5222-seed-bar mb5237-canvas-seed-bar');
+  seedBar.id='mb5237-canvas-seed-bar';
+  seedBar.setAttribute('data-rd-ephemeral','');
   const seedStyleBtn=mkBtn('화풍 선택','mb5222-seed-pill',()=>{window.rdOpenStudioToolSheet?.('style');});
   const seedCharBtn=mkBtn('캐릭터 선택','mb5222-seed-pill',()=>{window.rdOpenStudioToolSheet?.('char');});
   seedBar.append(seedStyleBtn,seedCharBtn);
+  media.append(seedBar);
 
   const creditBar=mkEl('div','mb52149-credit-bar');
   creditBar.id='mb52149-credit-bar';
   creditBar.setAttribute('role','status');
   creditBar.setAttribute('aria-live','polite');
   creditBar.hidden=true;
-  topMetaRow.append(seedBar,creditBar);
+  topMetaRow.append(creditBar);
 
   const stream=mkEl('div','mb52141-chat-stream');
   stream.setAttribute('aria-live','polite');
@@ -2102,7 +2142,7 @@
   }
 
   const entry={u:t.slice(0,220),s:summary.slice(0,120),mode:'info',diff:[],blocks,conflicts:[],hint:'',copyText,copyLabel,chips:[],en:'',ko:''};
-  store.chatLog=[...(store.chatLog||[]),entry].slice(-8);
+  store.chatLog=[...(store.chatLog||[]),entry].slice(-60);
   store.dirInput='';
   saveStore();
   barFocused=false;
@@ -2171,10 +2211,11 @@
     store.koBackText=resObj.ko||'';
     store.sourceKind='ai';
     store.enabled=true;
-    const entry={u:'[태그 → V5 자연어 종합]',s:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',summary:'자연어 문장 반영 완료',reply:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],conflicts:[],hint:'',chips:[],en:resObj.en,ko:resObj.ko||''};
+    const _hh2=window.rdNaiGetHistHead?.();
+    const entry={u:'[태그 → V5 자연어 종합]',s:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',summary:'자연어 문장 반영 완료',reply:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],conflicts:[],hint:'',chips:[],en:resObj.en,ko:resObj.ko||'',prevHistId:_hh2?_hh2.curId:null,prevTopHistId:_hh2?_hh2.topId:0};
     undoneBubbleStack=[];
-    store.chatLog=[...(store.chatLog||[]),entry].slice(-12);
-    store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.summary}].slice(-12);
+    store.chatLog=[...(store.chatLog||[]),entry].slice(-60);
+    store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.summary}].slice(-60);
     saveStore();
     if(snap&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(snap);
     window.generate?.();
@@ -2428,7 +2469,7 @@
   const isNewTurnAdded=lastRenderedLogLen>=0&&logs.length>lastRenderedLogLen;
   lastRenderedLogLen=logs.length;
 
-  if(r.seedBar)r.seedBar.hidden=!logs.length&&!pendingTurn;
+  if(r.seedBar)r.seedBar.hidden=false;
   if(!logs.length&&!undoneBubbleStack.length&&!pendingTurn){
    const sum=window.rdGetStudioQuickSummary?.();
    const stLbl=String(sum?.labels?.style||'').trim();
@@ -2644,13 +2685,20 @@
       try{ok=Boolean(await window.undoLast());}finally{inBubbleHistoryOp=false;}
       if(!ok)return;
       const turnUndone=chatSig()!==prevSig;
+      let rb=null;
       if(turnUndone){
        undoneBubbleStack.push(snapTurn);
        if(undoneBubbleStack.length>8)undoneBubbleStack.shift();
+       if(typeof window.rdNaiRollbackAfterTurn==='function'&&(turn.prevTopHistId!=null||turn.prevHistId!=null)){
+        rb=await window.rdNaiRollbackAfterTurn({prevHistId:turn.prevHistId??null,afterId:turn.prevTopHistId??0});
+       }
       }
       window.rdSyncCoordBadges?.();
       window.rdSyncCanvasDock?.();
-      window.rdToast?.(turnUndone?'취소되었습니다':'직전 변경을 되돌렸어요','ok');
+      const undoMsg=turnUndone
+       ?(rb&&rb.removed>0?('취소되었습니다 · 생성 이미지 '+rb.removed+'장 삭제'):'취소되었습니다')
+       :'직전 변경을 되돌렸어요';
+      window.rdToast?.(undoMsg,'ok');
       paintAssistDock();
      });
      aiRow.append(aBub,undoBtn);
@@ -2762,6 +2810,7 @@
  }
 
  function openAssistDock(anchorEl,opts={}){
+  if(document.body.dataset.mbStudioMode==='manual')return false;
   if(opts.fromStudioDefault&&prefer12Tab)return false;
   ensureAiChatBar();
   const el=ensureAssistDock();
@@ -3008,7 +3057,7 @@
    enabled:Boolean(store.enabled),
    en:trimProseSentenceBoundary(store.customText||'',2000),
    ko:String(store.koBackText||'').slice(0,480),
-   chatLog:(Array.isArray(store.chatLog)?store.chatLog:[]).slice(-12).map(x=>({
+   chatLog:(Array.isArray(store.chatLog)?store.chatLog:[]).slice(-60).map(x=>({
     u:x.u,s:x.s,summary:x.summary||'',reply:x.reply||'',mode:x.mode||'edit',
     diff:Array.isArray(x.diff)?x.diff.slice(0,16):[],
     chips:Array.isArray(x.chips)?x.chips.slice(0,3):[],
@@ -3021,7 +3070,7 @@
    store.customText=trimProseSentenceBoundary(snap.en||'',2000);
    store.koBackText=String(snap.ko||'').slice(0,480);
    store.chatLog=sanitizeChatLog(snap.chatLog||[]);
-   store.chatHistory=store.chatLog.map(x=>({u:x.u,s:(x.summary||x.s||'').slice(0,120)})).slice(-12);
+   store.chatHistory=store.chatLog.map(x=>({u:x.u,s:(x.summary||x.s||'').slice(0,120)})).slice(-60);
    saveStore();
    paintAssistDock();
    return true;
