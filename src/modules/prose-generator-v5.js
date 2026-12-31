@@ -414,7 +414,7 @@
  }
 
  /* Unified OpenRouter / OpenAI-compatible chat helper (Phase 1+2+3 hardened) */
- async function callOpenRouterChat(cfg,{system,user,temperature=0.25,maxTokens=2000,timeoutMs=28000,signal=null,skipCreditRefresh=false,jsonMode='',jsonSchema=null,responseCache=false,sessionId='',returnMeta=false}={}){
+ async function callOpenRouterChat(cfg,{system,user,images=null,precision=false,temperature=0.25,maxTokens=2000,timeoutMs=28000,signal=null,skipCreditRefresh=false,jsonMode='',jsonSchema=null,responseCache=false,sessionId='',returnMeta=false}={}){
   if(!cfg||!cfg.endpoint||!cfg.model){
    throw new Error('AI 연결이 설정되지 않았어요. 상단 모델 칩을 눌러 OpenRouter 키를 입력해 주세요.');
   }
@@ -422,7 +422,8 @@
   const onAbort=()=>abort.abort();
   if(signal?.aborted)onAbort();else signal?.addEventListener('abort',onAbort,{once:true});
   let timedOut=false;
-  const timer=setTimeout(()=>{timedOut=true;abort.abort();},timeoutMs);
+  const effTimeout=precision?Math.max(timeoutMs,45000):timeoutMs;
+  const timer=setTimeout(()=>{timedOut=true;abort.abort();},effTimeout);
   const isOR=/openrouter\.ai/i.test(cfg.endpoint);
   const profile=isOR?await getOpenRouterModelProfile(cfg,abort.signal):inferStaticModelProfile(cfg.model);
   const headers={'Content-Type':'application/json'};
@@ -445,7 +446,7 @@
     model:cfg.model,
     stream:false,
     temperature,
-    messages:[{role:'system',content:sysContent},{role:'user',content:String(user||'')}]
+    messages:[{role:'system',content:sysContent},{role:'user',content:(Array.isArray(images)&&images.length)?[{type:'text',text:String(user||'')},...images.map(u=>({type:'image_url',image_url:{url:u}}))]:String(user||'')}]
    };
    if(isOR){
     bodyObj.max_completion_tokens=lim;
@@ -492,8 +493,8 @@
   const prevUsedSnap=isOR?Number(window.rdGetOpenRouterCredits?.()?.info?.used):NaN;
   const initReasoning=(!isOR||!profile.supportsReasoning)
    ?null
-   :(profile.reasoningMandatory?{effort:'low'}:{enabled:false});
-  const initMaxTok=(isOR&&profile.reasoningMandatory)?Math.max(4096,maxTokens):maxTokens;
+   :(precision?{effort:'medium'}:(profile.reasoningMandatory?{effort:'low'}:{enabled:false}));
+  const initMaxTok=(isOR&&(profile.reasoningMandatory||(precision&&profile.supportsReasoning)))?Math.max(4096,maxTokens):maxTokens;
   const initStrict=Boolean(isOR&&jsonMode&&jsonSchema&&profile.supportsStrictSchema);
   const initJsonObj=Boolean(isOR&&jsonMode&&!initStrict&&profile.supportsJsonObject);
 
@@ -1121,6 +1122,7 @@
   '2c) CAST COUNT ADJUSTMENT: When the user specifies headcount or ratio in chat (e.g. "1:1", "1:2", "2:1", "여1 남2", "단독", "남자 2명 추가"), map A:B to {"girls":A,"boys":B} (solo -> {"girls":1,"boys":0}) and set "setCast":{"girls":N,"boys":M} while keeping existing character identities intact.',
   '3) V5 WEIGHT CALIBRATION & NEGATIVE EMPHASIS: Prefer adjustWeights on existing tags instead of spamming synonyms. Write the bare English tag in "tag" WITHOUT any "1.25::...::" wrapper. V5 follows prompts faithfully at 1.0: use op:"add" value:+0.10~+0.20 for subtle boosts, +0.25~+0.40 for normal emphasis, op:"set" value:1.5~1.8 for strong emphasis (2.1 only for transparent background). If highWeightAlert is true, NEVER inflate weights above 1.6—instead prune conflicting or redundant tags via removeMainTags. For targeted removal/suppression when UC is weak, use negative numerical emphasis op:"set" value:-0.5~-2.5 (for color tags strictly clamp -0.2~-0.5 to avoid color collapse).',
   '4) TAG vs PROSE DIVISION & MEMORY PRESERVATION: Use Danbooru/NAI tags for discrete concepts, camera framing, and stable anchors (never add literal metaphor words like hilt as env tags). Use English prose ("en") for spatial layout, gaze, and character interactions in crisp, disciplined camera-director sentences ONLY: 1-2 short factual sentences for solo (25-45 words), 2-3 max for multi-char (<=60 words). State ONLY concrete visual facts (subject, pose/action, gaze/spatial layout, lighting). STRICTLY FORBID novelistic purple prose, poetic metaphors, emotional melodrama, or verbose restating of tags already in mainTags. When updating "en", ALWAYS return the COMPLETE updated scene prose tightened within the same 1-3 sentence budget preserving active details (characters, layout, lighting, pose, expression)—NEVER return a partial delta, NEVER pile on redundant clauses across turns, and NEVER write negative phrasing ("no inset panels", "without split views") in positive "en". When removing inset/cut/split panels, remove ALL related panel tags together (inset, cross-section, split screen, multiple views, x-ray) and clean up their matching UC tags. Only attach source#/target# roles to two-party interaction tags, NEVER to standalone expressions/states (blush, crying, tears, empty eyes, parted lips).',
+  '4b) BASE vs CHARACTER PROMPT SEPARATION (STRICT): Always separate scene-global tags from per-character tags. Put ONLY scene-global elements in "addMainTags"/"removeMainTags" (background, location, time of day, lighting, weather, atmosphere, camera framing/shot/angle, visual effects, overall composition). Whenever 1+ character slots exist in Studio State (chars.length >= 1), put ALL per-character elements into the target slot "chars[].addTags"/"chars[].removeTags" (individual pose/action, facial expression, gaze, outfit/accessories, hair/body tweaks, personal states like blush/sweat/tears, and multi-char interaction roles). NEVER dump character-specific outfit, expression, or individual pose tags into addMainTags when a character slot exists, and NEVER duplicate the same tag in both addMainTags and chars[].addTags.',
   '5) MULTI-CHAR, ROLE PAIRING & COORDS: When 2+ same-gender characters exist, disambiguate them in "en" using hair/outfit traits from chars[].identity instead of ambiguous "she/her". When adding a new simultaneous action in a multi-partner scene, ALWAYS assign it to an unoccupied/idle partner slot (empty targetTags) first rather than stacking onto an already-occupied slot. ALWAYS pair both sides of an interaction (source# on actor AND target# on receiver, including Slot 1). Update "coords" whenever spatial layout changes (e.g. center + left/right -> C3, B3, D3) so coords match "en". If an environment/lighting tag (like outdoors) is removed, also remove stale lighting/setting phrases (like "soft daylight") from "en". If tagBudgetAlert is true, prune redundant/old tags via removeMainTags.',
   '6) KEEP-ALONGSIDE & LIGHT TOUCH: When the user says "X는 유지" (keep X) without an explicit removal phrase ("~만", "~는 빼고"), preserve X ALONGSIDE other active actions—NEVER delete recently added actions. Avoid inventing unrequested candlelight clichés, random outfit changes, or unrelated backgrounds, while naturally allowing scene-consistent adjustments.',
   '7) TEXT RENDERING: If the user wants visible text/signage in the image, include quoted text or trailing Text: block in "en" and list "no text" in ucRemove if present.',
@@ -1205,10 +1207,16 @@
 
   const compressedHist=buildCompressedHistory(store.chatLog);
   const hasPending=Array.isArray(store.pendingOptions)&&store.pendingOptions.length>0&&(store.pendingOptionsAge||0)<=2;
+  const visionBlock=opts.visionDataUrl
+   ?(opts.visionMode==='reference'
+     ?'[VISION_CONTEXT: REFERENCE_IMAGE]\nThe user attached a reference image. Extract its composition, camera framing, pose, expression, lighting, and background into NAI V5 tags and English prose while STRICTLY preserving the user\'s current artist style and character identity/slots (do NOT copy the reference art style or overwrite character identity).'
+     :'[VISION_CONTEXT: CURRENT_CANVAS]\nThe user attached the currently rendered canvas image. Visually inspect pose, gaze direction, framing, distance, anatomy, lighting, and background in the image, diagnose what matches or misses the user\'s request, and output targeted tag/prose fixes.')
+   :'';
   const userMsg=[
    `[ACTIVE_MODE]: ${activeModeTag}`,
    `[INTENT_GUARDS]: allowEnvLight=${intents.allowEnvLight}, allowCandle=${intents.allowCandle}, allowCloth=${intents.allowCloth}, wantsTextRender=${intents.wantsTextRender}${hasPartnerHint?', singleSlotWarning=true':''}`,
    `[SPEECH_ACT_HINT]: ${preset?'DIRECTIVE':intents.speechActHint}`,
+   visionBlock,
    'Current Studio State JSON:',
    JSON.stringify(slimState),
    compressedHist?('\nCompressed Recent Deltas (max 4):\n'+compressedHist):'',
@@ -1219,6 +1227,8 @@
   const callMeta=await callOpenRouterChat(cfg,{
    system:STATIC_UNIFIED_SYSTEM_PROMPT,
    user:userMsg,
+   images:opts.visionDataUrl?[opts.visionDataUrl]:null,
+   precision:Boolean(opts.precision),
    temperature:isDraftLike?0.35:0.22,
    maxTokens:2048,
    timeoutMs:30000,
@@ -1629,7 +1639,8 @@
    hint:hintStr.slice(0,320),
    chips:(plan.followUpChips||[]).slice(0,3),
    en:applyEn?plan.en:'',
-   ko:applyEn?(plan.ko||''):''
+   ko:applyEn?(plan.ko||''):'',
+   metaBadges:Array.isArray(opts.metaBadges)?opts.metaBadges.slice(0,3):[]
   };
   undoneBubbleStack=[];
   if(!opts.skipChatAppend){
@@ -1785,6 +1796,80 @@
   barRefs.inp.placeholder=dockBusy?'AI 분석 중…':CHAT_PLACEHOLDER;
  }
 
+ let visionAttachCanvas=false;
+ let visionRefDataUrl='';
+ let visionRefName='';
+ let oneShotPrecision=false;
+ let visionToolRefs=null;
+
+ function encodeImgElToJpeg(imgEl,maxSide=768,quality=0.8){
+  try{
+   if(!imgEl||!imgEl.naturalWidth||!imgEl.naturalHeight)return '';
+   const nw=imgEl.naturalWidth,nh=imgEl.naturalHeight;
+   const scale=Math.min(1,maxSide/Math.max(nw,nh));
+   const w=Math.max(1,Math.round(nw*scale)),h=Math.max(1,Math.round(nh*scale));
+   const cv=document.createElement('canvas');
+   cv.width=w;cv.height=h;
+   const ctx=cv.getContext('2d');
+   if(!ctx)return '';
+   ctx.drawImage(imgEl,0,0,w,h);
+   return cv.toDataURL('image/jpeg',quality);
+  }catch(_){return '';}
+ }
+
+ function captureCurrentCanvasJpeg(){
+  const img=document.getElementById('rd-nai-img')||document.querySelector('#rd-nai-modal .mb313-media img');
+  if(!img||!img.complete||!img.naturalWidth||!img.getAttribute('src'))return '';
+  return encodeImgElToJpeg(img,768,0.8);
+ }
+
+ function encodeFileToJpeg(file,maxSide=768,quality=0.8){
+  return new Promise((resolve)=>{
+   if(!file){resolve('');return;}
+   const url=URL.createObjectURL(file);
+   const img=new Image();
+   img.onload=()=>{
+    const out=encodeImgElToJpeg(img,maxSide,quality);
+    URL.revokeObjectURL(url);
+    resolve(out);
+   };
+   img.onerror=()=>{URL.revokeObjectURL(url);resolve('');};
+   img.src=url;
+  });
+ }
+
+ function syncVisionToolbar(){
+  if(!visionToolRefs)return;
+  const {canvasBtn,refBtn,precBtn,previewEl,previewImg,previewLbl}=visionToolRefs;
+  if(canvasBtn){
+   canvasBtn.classList.toggle('is-active',Boolean(visionAttachCanvas&&!visionRefDataUrl));
+   canvasBtn.setAttribute('aria-pressed',String(Boolean(visionAttachCanvas&&!visionRefDataUrl)));
+  }
+  if(refBtn){
+   refBtn.classList.toggle('is-active',Boolean(visionRefDataUrl));
+   refBtn.setAttribute('aria-pressed',String(Boolean(visionRefDataUrl)));
+  }
+  if(precBtn){
+   precBtn.classList.toggle('is-active',Boolean(oneShotPrecision));
+   precBtn.setAttribute('aria-pressed',String(Boolean(oneShotPrecision)));
+  }
+  if(previewEl){
+   const hasRef=Boolean(visionRefDataUrl);
+   previewEl.hidden=!hasRef;
+   if(hasRef){
+    if(previewImg)previewImg.src=visionRefDataUrl;
+    if(previewLbl)previewLbl.textContent=visionRefName?visionRefName.slice(0,14):'레퍼런스';
+   }
+  }
+ }
+
+ window.rdProseV5Tools={
+  getState:()=>({visionAttachCanvas,hasRef:Boolean(visionRefDataUrl),visionRefName,oneShotPrecision}),
+  setCanvasVision:(on)=>{visionAttachCanvas=Boolean(on);if(visionAttachCanvas){visionRefDataUrl='';visionRefName='';}syncVisionToolbar();},
+  setReferenceDataUrl:(url,name)=>{visionRefDataUrl=String(url||'');visionRefName=String(name||'레퍼런스');if(visionRefDataUrl)visionAttachCanvas=false;syncVisionToolbar();},
+  setPrecision:(on)=>{oneShotPrecision=Boolean(on);syncVisionToolbar();}
+ };
+
  function ensureAiChatBar(){
   const foot=document.querySelector('#rd-nai-modal .rd-st-foot');
   if(!foot)return null;
@@ -1818,7 +1903,7 @@
    lastSubmitTs=now;
    if(!isAssistDockOpen())openAssistDock(inp,{fromBarFocus:true});
    const val=String(inp.value||'').trim();
-   if(val){
+   if(val||visionRefDataUrl||visionAttachCanvas){
     runAssistRequest(val);
    }else{
     dockStatusKind='warn';
@@ -1906,9 +1991,77 @@
   icoBtn.addEventListener('mousedown',keepSendFocus);
   barLastMode=null;
 
-  barEl.append(form,icoBtn);
+  const toolsRow=mkEl('div','mb5238-ai-tools');
+  toolsRow.id='mb5238-ai-tools';
+  const refInput=document.createElement('input');
+  refInput.type='file';
+  refInput.accept='image/*';
+  refInput.hidden=true;
+  refInput.addEventListener('change',async()=>{
+   const f=refInput.files&&refInput.files[0];
+   refInput.value='';
+   if(!f)return;
+   const dataUrl=await encodeFileToJpeg(f,768,0.8);
+   if(!dataUrl){window.rdToast?.('이미지를 읽지 못했어요','warn');return;}
+   visionRefDataUrl=dataUrl;
+   visionRefName=f.name||'레퍼런스';
+   visionAttachCanvas=false;
+   syncVisionToolbar();
+   if(!isAssistDockOpen())openAssistDock(refBtn,{fromBarFocus:false});
+   window.rdToast?.('레퍼런스 첨부됨 (1회 전송 · 화풍/캐릭 유지)','ok');
+  });
+
+  const canvasBtn=mkBtn('👁️ 현재 그림','mb5238-tool-pill',()=>{
+   if(!visionAttachCanvas){
+    const shot=captureCurrentCanvasJpeg();
+    if(!shot){window.rdToast?.('먼저 이미지를 생성해 주세요','warn');return;}
+    visionAttachCanvas=true;
+    visionRefDataUrl='';
+    visionRefName='';
+   }else{
+    visionAttachCanvas=false;
+   }
+   syncVisionToolbar();
+  });
+  canvasBtn.id='mb5238-vis-canvas';
+  canvasBtn.title='방금 생성된 캔버스 이미지를 함께 보고 수정';
+
+  const refBtn=mkBtn('🖼️ 레퍼런스','mb5238-tool-pill',()=>{
+   refInput.click();
+  });
+  refBtn.id='mb5238-vis-ref';
+  refBtn.title='참고 사진 1장 첨부 (현재 화풍·캐릭터 유지)';
+
+  const precBtn=mkBtn('🧠 정밀','mb5238-tool-pill',()=>{
+   oneShotPrecision=!oneShotPrecision;
+   syncVisionToolbar();
+  });
+  precBtn.id='mb5238-precision-btn';
+  precBtn.title='이번 1턴만 추론(Thinking) 켜서 정밀 보정';
+
+  const previewEl=mkEl('span','mb5238-vis-preview');
+  previewEl.id='mb5238-vis-preview';
+  previewEl.hidden=true;
+  const previewImg=document.createElement('img');
+  previewImg.className='mb5238-vis-thumb';
+  previewImg.alt='레퍼런스';
+  const previewLbl=mkEl('span','mb5238-vis-lbl','레퍼런스');
+  const previewClr=mkBtn('×','mb5238-vis-clr',()=>{
+   visionRefDataUrl='';
+   visionRefName='';
+   syncVisionToolbar();
+  });
+  previewClr.setAttribute('aria-label','레퍼런스 제거');
+  previewEl.append(previewImg,previewLbl,previewClr);
+
+  toolsRow.append(canvasBtn,refBtn,precBtn,previewEl,refInput);
+  const inputRow=mkEl('div','mb5238-bar-row');
+  inputRow.append(form,icoBtn);
+  barEl.append(toolsRow,inputRow);
   foot.prepend(barEl);
   barRefs={form,icoBtn,inp};
+  visionToolRefs={canvasBtn,refBtn,precBtn,previewEl,previewImg,previewLbl};
+  syncVisionToolbar();
   syncChatBar();
   return barEl;
  }
@@ -1954,11 +2107,15 @@
   const stFilled=Boolean(sum?.filled?.style&&stLbl);
   const chFilled=Boolean(sum?.filled?.char&&chLbl);
   if(dockRefs.seedStyleBtn){
-   dockRefs.seedStyleBtn.textContent=stFilled?('화풍: '+stLbl):'화풍 선택';
+   const lblEl=dockRefs.seedStyleBtn.querySelector('.mb5238-seed-txt');
+   const txt=stFilled?('화풍: '+stLbl):'화풍 선택';
+   if(lblEl)lblEl.textContent=txt;else dockRefs.seedStyleBtn.textContent=txt;
    dockRefs.seedStyleBtn.classList.toggle('is-filled',stFilled);
   }
   if(dockRefs.seedCharBtn){
-   dockRefs.seedCharBtn.textContent=chFilled?('캐릭: '+chLbl):'캐릭터 선택';
+   const lblEl=dockRefs.seedCharBtn.querySelector('.mb5238-seed-txt');
+   const txt=chFilled?('캐릭: '+chLbl):'캐릭터 선택';
+   if(lblEl)lblEl.textContent=txt;else dockRefs.seedCharBtn.textContent=txt;
    dockRefs.seedCharBtn.classList.toggle('is-filled',chFilled);
   }
  }
@@ -2048,8 +2205,17 @@
   const seedBar=mkEl('div','mb5222-seed-bar mb5237-canvas-seed-bar');
   seedBar.id='mb5237-canvas-seed-bar';
   seedBar.setAttribute('data-rd-ephemeral','');
-  const seedStyleBtn=mkBtn('화풍 선택','mb5222-seed-pill',()=>{window.rdOpenStudioToolSheet?.('style');});
-  const seedCharBtn=mkBtn('캐릭터 선택','mb5222-seed-pill',()=>{window.rdOpenStudioToolSheet?.('char');});
+  const mkSeedPill=(initLbl,slot)=>{
+   const b=mkBtn('','mb5222-seed-pill mb5238-seed-pill',()=>{window.rdOpenStudioToolSheet?.(slot);});
+   b.dataset.seedSlot=slot;
+   const sp=mkEl('span','mb5238-seed-txt',initLbl);
+   const cr=mkEl('span','mb5238-seed-caret','▾');
+   cr.setAttribute('aria-hidden','true');
+   b.append(sp,cr);
+   return b;
+  };
+  const seedStyleBtn=mkSeedPill('화풍 선택','style');
+  const seedCharBtn=mkSeedPill('캐릭터 선택','char');
   seedBar.append(seedStyleBtn,seedCharBtn);
   media.append(seedBar);
 
@@ -2162,12 +2328,38 @@
   const text=String(rawText||'').trim();
   const preset=String(opts.preset||'');
   const action=String(opts.action||'');
-  if(!preset&&!action&&!text){
+  let effText=text;
+  let reqVisionMode='';
+  let reqVisionDataUrl='';
+  const reqPrecision=Boolean(oneShotPrecision&&!preset&&action!=='synth');
+  if(!preset&&action!=='synth'){
+   if(visionRefDataUrl){
+    reqVisionMode='reference';
+    reqVisionDataUrl=visionRefDataUrl;
+    if(!effText)effText='이 레퍼런스 이미지의 구도·포즈·조명·분위기를 현재 화풍과 캐릭터를 유지한 채 반영해 줘';
+   }else if(visionAttachCanvas){
+    const shot=captureCurrentCanvasJpeg();
+    if(shot){
+     reqVisionMode='canvas';
+     reqVisionDataUrl=shot;
+     if(!effText)effText='방금 생성된 현재 그림을 보고 어색한 부분이나 개선할 구도·표정·태그를 제안해 줘';
+    }else{
+     visionAttachCanvas=false;
+     syncVisionToolbar();
+    }
+   }
+  }
+  if(!preset&&!action&&!effText){
    dockStatusKind='warn';
    dockStatusMsg='지시할 내용을 입력해 주세요.';
    paintAssistDock();
    return;
   }
+  const reqMetaBadges=[];
+  if(reqVisionMode==='canvas')reqMetaBadges.push('👁️ 현재 그림');
+  if(reqVisionMode==='reference')reqMetaBadges.push('🖼️ 레퍼런스');
+  if(reqPrecision)reqMetaBadges.push('🧠 정밀');
+
   if(!preset&&!action&&tryHandleLocalChatCommand(text)){
    return;
   }
@@ -2179,11 +2371,15 @@
    return;
   }
 
+  if(visionRefDataUrl){visionRefDataUrl='';visionRefName='';}
+  if(oneShotPrecision)oneShotPrecision=false;
+  syncVisionToolbar();
+
   dockAbort?.abort();
   const ac=new AbortController();
   dockAbort=ac;
   barFocused=false;
-  const turnLbl=opts.chipLabel||text||(action==='synth'?'[태그 → V5 자연어 종합]':(preset==='uc'?'[UC 방어]':'[좌표 정리]'));
+  const turnLbl=opts.chipLabel||effText||(action==='synth'?'[태그 → V5 자연어 종합]':(preset==='uc'?'[UC 방어]':'[좌표 정리]'));
   const clearInput=Boolean(!preset&&!opts.chipLabel&&action!=='synth');
   const prevBarText=clearInput?(barRefs?.inp?.value||text):'';
   if(clearInput&&barRefs?.inp){
@@ -2198,7 +2394,7 @@
   dockStatusMsg='';
   pendingTurn={
    u:String(turnLbl).slice(0,220),
-   label:(action==='synth'?'자연어 정리 중':'생각 중')+' · '+shortModelName(cfg.model),
+   label:(action==='synth'?'자연어 정리 중':(reqPrecision?'정밀 보정 중':(reqVisionDataUrl?'이미지 분석 중':'생각 중')))+' · '+shortModelName(cfg.model),
    startedAt:Date.now()
   };
   paintAssistDock();
@@ -2222,8 +2418,8 @@
     dockStatusKind='ok';
     dockStatusMsg='';
    }else{
-    const plan=await runUnifiedAssistWithAi(text,{preset,signal:ac.signal});
-    const committed=commitUnifiedPlan(plan,turnLbl,{clearInput});
+    const plan=await runUnifiedAssistWithAi(effText,{preset,signal:ac.signal,visionMode:reqVisionMode,visionDataUrl:reqVisionDataUrl,precision:reqPrecision});
+    const committed=commitUnifiedPlan(plan,turnLbl,{clearInput,metaBadges:reqMetaBadges});
     if(!committed.ok)throw new Error('새로 반영할 변경 사항이 없어요.');
     dockStatusKind='ok';
     dockStatusMsg='';
@@ -2521,7 +2717,13 @@
     const turn=visible[i];
     const isLatest=i===visible.length-1;
     const item=mkEl('div','mb52141-turn'+(isNewTurnAdded&&isLatest?' is-entering':''));
-    const uBub=mkEl('div','mb52141-bub is-user',turn.u);
+    const uBub=mkEl('div','mb52141-bub is-user');
+    if(Array.isArray(turn.metaBadges)&&turn.metaBadges.length){
+     const bRow=mkEl('div','mb5238-bub-badges');
+     for(const b of turn.metaBadges)bRow.append(mkEl('span','mb5238-bub-badge',b));
+     uBub.append(bRow);
+    }
+    uBub.append(document.createTextNode(turn.u||''));
     const aBub=mkEl('div','mb52141-bub is-ai');
     aBub.append(renderAiReplyBody(turn.s));
     const proseDisplay=turn.mode!=='info'?(String(turn.ko||'').trim()||String(turn.en||'').trim()):'';

@@ -3559,7 +3559,7 @@
    const k=normKey(tagStr);
    const item=arr.find(x=>normKey(x.tag)===k);
    if(!item)return;
-   item.weight=Math.max(-3,Math.min(3,Math.round(Number(nextWeight)*20)/20));
+   item.weight=Math.max(1,Math.min(3,Math.round(Number(nextWeight)*20)/20));
    saveTabTags();
    window.generate?.();
   }
@@ -3648,7 +3648,7 @@
     if(item)break;
    }
    if(!item)return;
-   item.weight=Math.max(-3,Math.min(3,Math.round(Number(nextWeight)*20)/20));
+   item.weight=Math.max(1,Math.min(3,Math.round(Number(nextWeight)*20)/20));
    saveTabTags();
    window.generate?.();
   }
@@ -4982,8 +4982,7 @@
      const boost=Math.min(75,Math.abs(velPxMs)*95);
      return Math.max(180,Math.min(300,base-boost));
     };
-    const grabber=button('',()=>{
-     if(suppressGrabClick){suppressGrabClick=false;return;}
+    const toggleFoldDock=()=>{
      try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}
      const vh=window.innerHeight||660;
      const openStageRef=lastOpenStageH>60?lastOpenStageH:Math.round(vh*0.36);
@@ -5046,6 +5045,11 @@
        syncGrabberState();
       },0,1,1,0,255,openDockRef,3,52);
      }
+    };
+    dock._mb513ToggleFoldDock=toggleFoldDock;
+    const grabber=button('',()=>{
+     if(suppressGrabClick){suppressGrabClick=false;return;}
+     toggleFoldDock();
     });
     grabber.className='mb513-dock-grabber';
     grabber.setAttribute('aria-label','전체 프롬프트 · 12탭 스와이프 손잡이');
@@ -8808,7 +8812,7 @@ const customGroups=readTabCustomGroups(tabId);
    const it=s.tags.find(x=>normKey(x.tag)===k);
    if(!it)return;
    pushUndo(CAST_SLOTS_KEY,true);
-   it.weight=Math.max(-3,Math.min(3,Math.round(Number(nextWeight)*20)/20));
+   it.weight=Math.max(1,Math.min(3,Math.round(Number(nextWeight)*20)/20));
    saveCastSlots();
    window.withUndoSuppressed?.(syncLegacyCountFromCast);
    window.generate?.();
@@ -10510,6 +10514,13 @@ const customGroups=readTabCustomGroups(tabId);
     return true;
    }
    return false;
+  },
+  toggleFoldDock:()=>{
+   const dock=$('mb332-canvas-dock');
+   if(dock&&typeof dock._mb513ToggleFoldDock==='function'){dock._mb513ToggleFoldDock();return true;}
+   document.body.classList.toggle('mb513-dock-folded');
+   dock?._mb513SyncGrabber?.();
+   return true;
   },
   syncGrabberState:()=>{
    const dock=$('mb332-canvas-dock');
