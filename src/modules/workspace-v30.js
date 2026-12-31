@@ -19,7 +19,7 @@ const HOTFIXED_SHOTS=window.RD_HOTFIXED_SHOTS=new Set([
 const PREF='rd_v30_prefs_v1', DRAFT='rd_v30_draft_v1';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}};
-const prior=read(PREF)||{};let prefs={startMode:prior.startMode==='last'?'last':'home',restoreDraft:prior.restoreDraft!==false,last:spaces.includes(prior.last)?prior.last:'home'};
+const prior=read(PREF)||{};let prefs={startMode:prior.startMode==='last'?'last':'home',restoreDraft:prior.restoreDraft!==false,last:spaces.includes(prior.last)?prior.last:'home',studioMode:prior.studioMode==='manual'?'manual':'auto'};B.dataset.mbStudioMode=prefs.studioMode;
 if(typeof prior.previewHidden==='boolean')prefs.previewHidden=prior.previewHidden;
 if(Number.isFinite(prior.previewY))prefs.previewY=Math.max(0,Math.min(1,prior.previewY));
 let current='',ready=false,saving=false,labVisited=false,lastDraft='',draftStatus='';const positions=new Map(),anchors=[];
@@ -1010,11 +1010,14 @@ function setSpace(next,restoreView=false){document.querySelectorAll('.mb5207-car
   window.rdNai?.updateCost?.();
   window.rdEnsureAiChatBar?.();
   if(previousSpace==='home')window.rdResetAiDefaultPref?.();
-  requestAnimationFrame(()=>{
-   if(current==='studio'&&B.dataset.studioTab==='image'&&!window.rdIsAiAssistDockOpen?.()&&!document.querySelector('#mb332-quick-sheet:not([hidden])')){
-    window.rdOpenAiAssistDock?.(null,{fromStudioDefault:true});
-   }
-  });
+   B.dataset.mbStudioMode=prefs.studioMode==='manual'?'manual':'auto';
+   requestAnimationFrame(()=>{
+    if(prefs.studioMode==='manual'){
+     if(window.rdIsAiAssistDockOpen?.())window.rdCloseAiAssistDock?.({userToggle:true});
+    }else if(current==='studio'&&B.dataset.studioTab==='image'&&!window.rdIsAiAssistDockOpen?.()&&!document.querySelector('#mb332-quick-sheet:not([hidden])')){
+     window.rdOpenAiAssistDock?.(null,{fromStudioDefault:true});
+    }
+   });
   const sb=document.querySelector('.rd-st-body');if(sb&&(previousSpace==='builder'||previousSpace==='gallery'))sb.scrollTop=savedStudioScroll;
   const f=document.querySelector('.rd-st-form');if(f)f.scrollTop=positions.get('studio-form')||0;
  }
@@ -1032,7 +1035,7 @@ function setSpace(next,restoreView=false){document.querySelectorAll('.mb5207-car
 }
 function go(next){if(next===current)return;if(next==='studio')return window.rdNai.openModal();if(next==='gallery')return window.rdNai.galOpen(null);setSpace(next)}
 window.rdV30Route=setSpace;window.rdV30Current=()=>current;window.rdV30NewScene=newScene;
-window.rdV30BackFromGallery=()=>{const target=(galleryReturnSpace&&galleryReturnSpace!=='gallery')?galleryReturnSpace:'home';go(target);};
+window.rdGetStudioWorkMode=()=>prefs.studioMode==='manual'?'manual':'auto';window.rdSetStudioWorkMode=(m)=>{const next=m==='manual'?'manual':'auto';prefs.studioMode=next;write(PREF,prefs);B.dataset.mbStudioMode=next;if(next==='manual')window.rdCloseAiAssistDock?.({userToggle:true});else{window.rdResetAiDefaultPref?.();if(current==='studio'&&B.dataset.studioTab==='image')window.rdOpenAiAssistDock?.(null,{fromStudioDefault:true});}return next;};window.rdV30BackFromGallery=()=>{const target=(galleryReturnSpace&&galleryReturnSpace!=='gallery')?galleryReturnSpace:'home';go(target);};
 function selection(id){const c=document.querySelector('#'+id+' .chip.active');return c?(c.querySelector('.ko')?.textContent||c.dataset.val||c.textContent).trim():''}
 function homeSceneSummary(){
  const slots=read('mb_cast_slots_v1');
@@ -1710,6 +1713,43 @@ function mb313Menu(trigger, initialTab='basic'){
   row.append(copy,cb);
   return row;
  };
+ const modeRow=node('div',null,'rd-v30-setting mb334-toggle-row mb579-opt-row mb5237-mode-row');
+ const modeCopy=node('span',null,'mb579-opt-copy');
+ modeCopy.append(node('strong',null,'','작업 모드'),node('small',null,'','자동은 AI 챗 대화, 수동은 12탭 태그 직접 조립 (프롬프트 공유)'));
+ const modeSeg=node('div','mb5237-work-mode-seg','mb5237-mode-seg');
+ modeSeg.setAttribute('role','group');modeSeg.setAttribute('aria-label','스튜디오 작업 모드');
+ const modeBtns=[['auto','자동 · AI 챗'],['manual','수동 · 태그']].map(([val,lbl])=>{
+  const b=button(lbl,()=>{
+   const next=val==='manual'?'manual':'auto';
+   if(prefs.studioMode===next)return;
+   prefs.studioMode=next;write(PREF,prefs);B.dataset.mbStudioMode=next;
+   syncModeSeg();
+   if(next==='manual'){
+    window.rdCloseAiAssistDock?.({userToggle:true});
+    window.rdToast?.('수동 모드(태그 조립)로 전환했어요','ok');
+   }else{
+    window.rdResetAiDefaultPref?.();
+    if(current==='studio'&&B.dataset.studioTab==='image'&&!document.querySelector('#mb332-quick-sheet:not([hidden])')){
+     window.rdOpenAiAssistDock?.(null,{fromStudioDefault:true});
+    }
+    window.rdToast?.('자동 모드(AI 챗)로 전환했어요','ok');
+   }
+  });
+  b.className='mb5237-mode-btn';b.dataset.modeVal=val;
+  modeSeg.append(b);
+  return b;
+ });
+ const syncModeSeg=()=>{
+  const cur=prefs.studioMode==='manual'?'manual':'auto';
+  for(const b of modeBtns){
+   const on=b.dataset.modeVal===cur;
+   b.classList.toggle('is-active',on);
+   b.setAttribute('aria-pressed',on?'true':'false');
+  }
+ };
+ syncModeSeg();
+ modeRow.append(modeCopy,modeSeg);
+ studioOptCard.append(modeRow);
  const autoAdvCb=node('input','mb334-auto-advance');autoAdvCb.type='checkbox';autoAdvCb.checked=isAutoAdvanceOn();
  autoAdvCb.addEventListener('change',()=>{setAutoAdvanceOn(autoAdvCb.checked);const orig=$('mb315-auto-advance');if(orig)orig.checked=autoAdvCb.checked;window.rdToast?.(autoAdvCb.checked?'자동 단계 이동을 켰어요':'자동 단계 이동을 껐어요');});
  studioOptCard.append(makeOptRow('자동 단계 이동','화풍·캐릭터 선택 시 다음 탭으로 자동 이동',autoAdvCb));
@@ -2153,8 +2193,8 @@ function mb313ImageTools(){
   const dActs=node('div',null,'mb5234-hd-acts');
   const dDel=node('button','mb5234-hd-del','mb5234-hd-del');
   dDel.type='button';
-  dDel.setAttribute('aria-label','현재 컷 삭제 (길게 누르면 전체 삭제)');
-  dDel.title='현재 컷 삭제 · 길게 누르면 전체 삭제';
+  dDel.setAttribute('aria-label','현재 컷 삭제 (길게 누르면 핀 제외 전체 삭제)');
+  dDel.title='현재 컷 삭제 · 길게 누르면 핀 제외 전체 삭제';
   const NS='http://www.w3.org/2000/svg';
   const dSvg=document.createElementNS(NS,'svg');
   dSvg.setAttribute('viewBox','0 0 24 24');dSvg.setAttribute('width','16');dSvg.setAttribute('height','16');
@@ -2183,9 +2223,142 @@ function mb313ImageTools(){
   dClose.type='button';dClose.className='mb5234-hd-close';dClose.setAttribute('aria-label','히스토리 서랍 닫기');
   dActs.append(dDel,dClose);
   dHead.append(dTitle,dActs);
+  const selBar=node('div','mb5237-hist-selbar','mb5237-hist-selbar');
+  selBar.hidden=true;
+  const selCnt=node('strong','mb5237-hs-cnt','mb5237-hs-cnt','0장 선택');
+  const selActs=node('div',null,'mb5237-hs-acts');
+  const selAllBtn=button('전체',()=>{
+   const cards=[...dGrid.querySelectorAll('.rd-nai-th[data-id]')];
+   if(!cards.length)return;
+   const allPicked=cards.every(c=>histSelIds.has(String(c.dataset.id)));
+   if(allPicked)histSelIds.clear();
+   else cards.forEach(c=>histSelIds.add(String(c.dataset.id)));
+   syncHistSelUI();
+  });
+  selAllBtn.type='button';selAllBtn.className='mb5237-hs-btn';
+  const selDelBtn=button('삭제',async()=>{
+   if(!histSelIds.size)return;
+   const res=await window.rdNaiDeleteHistoryIds?.([...histSelIds]);
+   if(res?.deleted>0){exitHistSelMode();}
+  });
+  selDelBtn.type='button';selDelBtn.id='mb5237-hs-del';selDelBtn.className='mb5237-hs-btn mb5237-hs-del';
+  const selCancelBtn=button('취소',()=>exitHistSelMode());
+  selCancelBtn.type='button';selCancelBtn.className='mb5237-hs-btn';
+  selActs.append(selAllBtn,selDelBtn,selCancelBtn);
+  selBar.append(selCnt,selActs);
+
   const dGrid=node('div','mb5234-hist-grid','mb5234-hist-grid');
-  drawer.append(dHead,dGrid);
+  drawer.append(dHead,selBar,dGrid);
   document.body.append(scrim,drawer);
+
+  let histSelMode=false;
+  const histSelIds=new Set();
+  let dragSelecting=false,dragAnchorIdx=-1,dragBaseIds=null,dragTargetState=true,lpTimer=0,lpStartX=0,lpStartY=0,suppressNextClick=false;
+  const clearLp=()=>{if(lpTimer){clearTimeout(lpTimer);lpTimer=0;}};
+  const syncHistSelUI=()=>{
+   drawer.classList.toggle('mb5237-hist-selecting',histSelMode);
+   selBar.hidden=!histSelMode;
+   const cards=[...dGrid.querySelectorAll('.rd-nai-th[data-id]')];
+   const validIds=new Set(cards.map(c=>String(c.dataset.id)));
+   for(const id of [...histSelIds]){if(!validIds.has(id))histSelIds.delete(id);}
+   for(const c of cards){
+    const on=histSelMode&&histSelIds.has(String(c.dataset.id));
+    c.classList.toggle('is-selected',on);
+    c.setAttribute('aria-selected',on?'true':'false');
+   }
+   selCnt.textContent=histSelIds.size+'장 선택';
+   selDelBtn.disabled=histSelIds.size===0;
+   selAllBtn.textContent=(cards.length>0&&cards.every(c=>histSelIds.has(String(c.dataset.id))))?'해제':'전체';
+  };
+  const exitHistSelMode=()=>{
+   clearLp();
+   dragSelecting=false;dragAnchorIdx=-1;dragBaseIds=null;
+   dGrid.classList.remove('mb5237-drag-lock');
+   histSelMode=false;histSelIds.clear();
+   syncHistSelUI();
+  };
+  const applyDragRange=(curIdx)=>{
+   if(!dragSelecting||dragAnchorIdx<0||curIdx<0||!dragBaseIds)return;
+   const cards=[...dGrid.querySelectorAll('.rd-nai-th[data-id]')];
+   const lo=Math.min(dragAnchorIdx,curIdx),hi=Math.max(dragAnchorIdx,curIdx);
+   histSelIds.clear();
+   for(const id of dragBaseIds)histSelIds.add(id);
+   for(let i=lo;i<=hi;i++){
+    const id=cards[i]?.dataset?.id;
+    if(id==null)continue;
+    if(dragTargetState)histSelIds.add(String(id));
+    else histSelIds.delete(String(id));
+   }
+   syncHistSelUI();
+  };
+  const beginDragSelect=(card,idx,id,targetState)=>{
+   histSelMode=true;
+   dragSelecting=true;
+   dragAnchorIdx=idx;
+   dragTargetState=targetState;
+   dragBaseIds=new Set(histSelIds);
+   suppressNextClick=true;
+   dGrid.classList.add('mb5237-drag-lock');
+   applyDragRange(idx);
+   window.rdHaptic?.('tap');
+  };
+  dGrid.addEventListener('contextmenu',e=>{if(e.target.closest('.rd-nai-th'))e.preventDefault();});
+  dGrid.addEventListener('pointerdown',e=>{
+   if(e.button&&e.button!==0)return;
+   const card=e.target.closest('.rd-nai-th[data-id]');
+   if(!card)return;
+   const idx=Number(card.dataset.histIdx);
+   const id=String(card.dataset.id);
+   if(!Number.isFinite(idx))return;
+   clearLp();
+   lpStartX=e.clientX;lpStartY=e.clientY;
+   suppressNextClick=false;
+   const delay=histSelMode?170:360;
+   const targetState=histSelMode?!histSelIds.has(id):true;
+   lpTimer=setTimeout(()=>{
+    lpTimer=0;
+    beginDragSelect(card,idx,id,targetState);
+   },delay);
+  });
+  const handleDragMove=(cx,cy,e)=>{
+   if(lpTimer){
+    if(Math.hypot(cx-lpStartX,cy-lpStartY)>10)clearLp();
+    return;
+   }
+   if(!dragSelecting)return;
+   if(e&&e.cancelable)e.preventDefault();
+   const rect=dGrid.getBoundingClientRect();
+   if(cy<rect.top+34)dGrid.scrollTop-=12;
+   else if(cy>rect.bottom-34)dGrid.scrollTop+=12;
+   const el=document.elementFromPoint(cx,cy);
+   let card=el?.closest?.('#mb5234-hist-grid .rd-nai-th[data-id]');
+   if(!card){
+    for(const c of dGrid.querySelectorAll('.rd-nai-th[data-id]')){
+     const r=c.getBoundingClientRect();
+     if(cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom){card=c;break;}
+    }
+   }
+   if(card){
+    const idx=Number(card.dataset.histIdx);
+    if(Number.isFinite(idx))applyDragRange(idx);
+   }
+  };
+  window.addEventListener('pointermove',e=>handleDragMove(e.clientX,e.clientY,e),{passive:false});
+  window.addEventListener('touchmove',e=>{
+   const t=e.touches?.[0];
+   if(t)handleDragMove(t.clientX,t.clientY,e);
+  },{passive:false});
+  window.addEventListener('touchend',()=>endDragSelect());
+  const endDragSelect=()=>{
+   clearLp();
+   if(!dragSelecting)return;
+   dragSelecting=false;dragAnchorIdx=-1;dragBaseIds=null;
+   dGrid.classList.remove('mb5237-drag-lock');
+   setTimeout(()=>{suppressNextClick=false;},60);
+  };
+  window.addEventListener('pointerup',endDragSelect);
+  window.addEventListener('pointercancel',endDragSelect);
+  window.rdHistSelState=()=>({active:histSelMode,ids:[...histSelIds]});
 
   const syncHistDrawer=()=>{
    const src=$('rd-nai-hist');
@@ -2201,20 +2374,38 @@ function mb313ImageTools(){
    if(!B.classList.contains('mb5234-hist-open'))return;
    dGrid.replaceChildren();
    if(!n){
+    if(histSelMode)exitHistSelMode();
     dGrid.append(node('div',null,'mb5234-hd-empty','아직 생성된 히스토리가 없어요'));
     return;
    }
-   for(const orig of items){
+   items.forEach((orig,idx)=>{
     const clone=orig.cloneNode(true);
-    clone.addEventListener('click',()=>{
+    clone.dataset.histIdx=String(idx);
+    const chk=node('span',null,'mb5237-hs-chk','✓');
+    chk.setAttribute('aria-hidden','true');
+    clone.append(chk);
+    clone.addEventListener('click',e=>{
+     if(suppressNextClick){e.preventDefault();suppressNextClick=false;return;}
+     if(histSelMode){
+      e.preventDefault();
+      const id=String(clone.dataset.id||'');
+      if(id){
+       if(histSelIds.has(id))histSelIds.delete(id);
+       else histSelIds.add(id);
+       syncHistSelUI();
+      }
+      return;
+     }
      orig.click();
      queueMicrotask(()=>window.rdCloseHistDrawer?.());
     });
     dGrid.append(clone);
-   }
+   });
+   syncHistSelUI();
   };
   const setHistDrawer=(open)=>{
    const on=Boolean(open);
+   if(!on&&histSelMode)exitHistSelMode();
    B.classList.toggle('mb5234-hist-open',on);
    scrim.hidden=!on;
    drawer.setAttribute('aria-hidden',String(!on));
@@ -2227,7 +2418,13 @@ function mb313ImageTools(){
   window.rdToggleHistDrawer=()=>setHistDrawer(!B.classList.contains('mb5234-hist-open'));
   histTab.addEventListener('click',e=>{e.stopPropagation();window.rdHaptic?.('tap');window.rdToggleHistDrawer();});
   scrim.addEventListener('click',()=>setHistDrawer(false));
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&B.classList.contains('mb5234-hist-open')){e.stopPropagation();setHistDrawer(false);}});
+  document.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&B.classList.contains('mb5234-hist-open')){
+    e.stopPropagation();
+    if(histSelMode){exitHistSelMode();return;}
+    setHistDrawer(false);
+   }
+  });
   const histBox=$('rd-nai-hist');
   if(histBox){
    new MutationObserver(syncHistDrawer).observe(histBox,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-total-hist']});
