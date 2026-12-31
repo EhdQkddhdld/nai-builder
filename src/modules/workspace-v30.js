@@ -2445,9 +2445,10 @@ function mb313ImageTools(){
     chk.setAttribute('aria-hidden','true');
     clone.append(chk);
     clone.addEventListener('click',e=>{
-     if(suppressNextClick){e.preventDefault();suppressNextClick=false;return;}
+     if(suppressNextClick){e.preventDefault();e.stopPropagation();suppressNextClick=false;return;}
      if(histSelMode){
       e.preventDefault();
+      e.stopPropagation();
       const id=String(clone.dataset.id||'');
       if(id){
        if(histSelIds.has(id))histSelIds.delete(id);
@@ -2456,6 +2457,7 @@ function mb313ImageTools(){
       }
       return;
      }
+     e.stopPropagation();
      orig.click();
      queueMicrotask(()=>window.rdCloseHistDrawer?.());
     });

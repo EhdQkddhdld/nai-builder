@@ -7597,4 +7597,169 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd
  }
 }
 
+
+/* v5.23.10: Canvas height balance, exact 8px rhythm, unified 20px floating slim handle, corner-aligned tools & wide-viewport height optimization */
+/* 1) Remove #mb5232-hist-strip from grid flow & match 100% of .mb313-media so #rd-nai-stage fills 100% (exact 8px stage-to-dock gap & 10px corner-aligned tools) */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
+ grid-template-rows:minmax(0,1fr)!important;
+ gap:0!important;
+ margin:0!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip{
+ position:absolute!important;
+ inset:0!important;
+ width:100%!important;
+ height:100%!important;
+ min-height:0!important;
+ max-height:none!important;
+ padding:0!important;
+ margin:0!important;
+ pointer-events:none!important;
+ overflow:visible!important;
+ z-index:8!important;
+}
+/* 2) Symmetric 10px corner inset for all 4 canvas tools (top pills + bottom reset/seed) */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal .mb313-media #mb5237-canvas-seed-bar{
+ top:10px!important;
+ left:10px!important;
+ right:10px!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar:not([hidden]){
+ left:10px!important;
+ bottom:10px!important;
+ pointer-events:auto!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip{
+ right:10px!important;
+ bottom:10px!important;
+ pointer-events:auto!important;
+}
+/* 3) Canvas min-height & balanced right-side vertical spacing (캐릭 / 히스토리 / 시드잠금) */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd):not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
+ min-height:178px!important;
+}
+@media (max-width:839px) and (max-height:700px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd):not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
+  min-height:158px!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab{
+  top:49%!important;
+  transform:translateY(-50%)!important;
+  min-height:42px!important;
+  padding:4px 3px 4px 5px!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar .mb52144-tb-btn,
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip{
+  width:34px!important;min-width:34px!important;max-width:34px!important;
+  height:34px!important;min-height:34px!important;
+ }
+}
+/* 4) Mobile Auto AI chat dock cap (50dvh / 53dvh with active tray) */
+@media (max-width:839px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open:not(.mb513-dock-folded):not(.mb513-tray-expanded):not(.mb52155-ai-expanded):not(.mb513-shade-live):not(.mb52141-ai-kbd) #mb332-canvas-dock{
+  height:min(calc(var(--mb52153-dock-h,221.8px) + 106px),50dvh)!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open:not(.mb513-dock-folded):not(.mb513-tray-expanded):not(.mb52155-ai-expanded):not(.mb513-shade-live):not(.mb52141-ai-kbd) #mb332-canvas-dock:has(.mb550-active-tray:not([hidden])){
+  height:min(calc(var(--mb52153-dock-h-tag,269.8px) + 106px),53dvh)!important;
+ }
+}
+/* 5) Exact 8px layout rhythm, symmetric 10px footer padding, 10px AI bar gap */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-view{
+ padding-top:8px!important;
+ padding-bottom:8px!important;
+ gap:8px!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd) #rd-nai-modal .rd-st-foot:is(:has(#mb315-batch-row:not([hidden])),:has(#rd-nai-cancel:not([hidden])),:has(#mb52143-ai-bar)),
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd) #rd-nai-modal .rd-st-foot{
+ padding-top:10px!important;
+ padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px))!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #mb52143-ai-bar{
+ gap:10px!important;
+}
+/* 6) Floating slim handle: exact 20px unified thickness in both unfolded & folded states */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb513-shade-live) #mb332-canvas-dock{
+ border-radius:12px!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #mb332-canvas-dock .mb513-dock-grabber{
+ height:20px!important;
+ min-height:20px!important;
+ margin:-6px 0 0!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #mb332-canvas-dock .mb513-dock-grabber .mb513-dock-pill{
+ width:42px!important;
+ height:3px!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded:not(.mb513-shade-live) #mb332-canvas-dock{
+ padding:0!important;
+ height:20px!important;
+ min-height:20px!important;
+ border-radius:8px!important;
+ box-sizing:border-box!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded:not(.mb513-shade-live) #mb332-canvas-dock .mb513-dock-grabber{
+ margin:0!important;
+ height:18px!important;
+ min-height:18px!important;
+ border-bottom:0!important;
+}
+body.rd-v30 #mb5238-inline-img-bar{
+ bottom:8px!important;
+}
+/* 7) Wide viewport (>=840px): align canvas & AI dock top/bottom identically (8px top/bottom margin, 10px corner tools inside stage) */
+@media (min-width:840px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-body{
+  padding:0!important;
+  overflow:hidden!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-view{
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  align-items:stretch!important;
+  align-content:stretch!important;
+  padding:8px 12px!important;
+  gap:10px!important;
+  box-sizing:border-box!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
+  top:0!important;
+  grid-column:1!important;
+  grid-row:1!important;
+  align-self:stretch!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  margin:0!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  gap:0!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media > #rd-nai-meta{
+  display:none!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal #rd-nai-stage{
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  margin:0!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open:not(.mb513-dock-folded):not(.mb513-tray-expanded):not(.mb513-shade-live):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #mb332-dock-wrap{
+  grid-column:2!important;
+  grid-row:1!important;
+  align-self:stretch!important;
+  height:100%!important;
+  min-height:0!important;
+  margin:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+ }
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open:not(.mb513-dock-folded):not(.mb513-tray-expanded):not(.mb513-shade-live):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #mb332-canvas-dock{
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  flex:1 1 0!important;
+ }
+}
+
 </style>

@@ -3066,7 +3066,7 @@
     if(t.closest("#rd-nai-dl")){download();return;}
     if(t.closest("#rd-nai-again")){generateConfigured();return;}
     if(t.closest("#rd-nai-togal")){if(cur&&cur.saved){closeModal(true);galOpen(cur.id,"hist");}return;}
-    const th=t.closest(".rd-nai-th");if(th){const tid=Number(th.dataset.id);showFromGallery(tid,true,{scrollStage:true});return;}
+    const th=t.closest(".rd-nai-th");if(th){if(th.closest("#mb5234-hist-grid"))return;const tid=Number(th.dataset.id);showFromGallery(tid,true,{scrollStage:true});return;}
     if(t.closest("#rd-nai-autosize")){
       const b=$("rd-nai-autosize");
       const nextOn=b.getAttribute("aria-pressed")!=="true";
