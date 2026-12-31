@@ -1725,6 +1725,9 @@
   }else if(kind==='send'){
    add('path',{d:'M22 2 11 13'});
    add('path',{d:'M22 2 15 22 11 13 2 9 22 2'});
+  }else if(kind==='sparkle'){
+   add('path',{d:'M12 3l1.9 5.3L19.2 10l-5.3 1.9L12 17.2l-1.9-5.3L4.8 10l5.3-1.9L12 3z'});
+   add('path',{d:'M18.5 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z'});
   }else if(kind==='undo'){
    add('path',{d:'M9 14 4 9l5-5'});
    add('path',{d:'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'});
@@ -1792,7 +1795,7 @@
   if(barLastMode!==mode){
    barLastMode=mode;
    if(mode==='gen'){
-    barRefs.icoBtn.replaceChildren(mkEl('span','mb5239-gen-lbl','이미지 생성'));
+    barRefs.icoBtn.replaceChildren(mkToolbarSvg('sparkle',19));
    }else{
     barRefs.icoBtn.replaceChildren(mkToolbarSvg('send',17));
    }
