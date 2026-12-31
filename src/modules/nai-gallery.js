@@ -3682,6 +3682,13 @@
     const on=!!(cur&&cur.saved&&cur.pinned);
     b.disabled=!(cur&&cur.saved);b.setAttribute("aria-pressed",String(on));
     b.setAttribute("aria-label",on?"갤러리 핀 해제":"갤러리에 핀");b.title=on?"핀 해제":"핀";
+    const ib=$("mb5238-ib-pin");
+    if(ib){
+      ib.disabled=!(cur&&cur.saved);
+      ib.setAttribute("aria-pressed",String(on));
+      ib.classList.toggle("is-on",on);
+      ib.setAttribute("aria-label",on?"갤러리 핀 해제":"갤러리에 핀");
+    }
   }
   let libMode="hist";
   function buildGallery(){
