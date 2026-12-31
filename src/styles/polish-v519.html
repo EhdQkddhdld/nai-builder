@@ -7088,4 +7088,17 @@ body.rd-v30 #mb52141-ai-dock .mb5221-prose-card.is-clamped .mb5221-prose-txt{
 body.rd-v30.rd-theme-light #mb52141-ai-dock .mb5235-prose-tgl{
  background:rgba(79,70,229,0.12)!important;color:#3730A3!important;
 }
+
+/* v5.23.6: Equidistant 12px corner spacing for reset/seed-lock & exact midpoint alignment for right-edge history tab */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52144-ai-toolbar:not([hidden]),
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb5156-main-seed-chip{
+ bottom:28px!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab{
+ top:calc(50% - 13px)!important;
+ transform:translateY(-50%)!important;
+ min-height:54px!important;
+ height:54px!important;
+ padding:6px 3px 6px 5px!important;
+}
 </style>

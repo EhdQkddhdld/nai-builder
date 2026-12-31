@@ -10936,6 +10936,7 @@ const customGroups=readTabCustomGroups(tabId);
    if(pr&&pr.restoreDraft===false){
     castSlots=defaultCastSlots();
     for(const k of TAB_TAG_IDS)state.tabTags[k]=[];
+    window.rdMb401Codex?.clearActiveCustom?.();
     window.rdMb401Codex?.syncActiveTray?.();
     window.generate?.();
     return;

@@ -107,16 +107,24 @@
   return 'mb-'+Date.now().toString(36)+'-'+(++sessionSeq);
  }
 
- function loadStore(){
+ function isFreshStartBoot(){
+  try{
+   const pr=JSON.parse(localStorage.getItem('rd_v30_prefs_v1')||'null');
+   return Boolean(pr&&pr.restoreDraft===false);
+  }catch(_){return false;}
+ }
+
+ function loadStore(opts){
+  const freshBoot=Boolean(opts&&opts.freshBoot&&isFreshStartBoot());
   try{
    const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
-   const chatHistory=Array.isArray(raw?.chatHistory)?raw.chatHistory.filter(x=>x&&typeof x.u==='string').slice(-8).map(x=>({u:x.u.slice(0,220),s:String(x.s||'').slice(0,120)})):[];
-   const chatLog=Array.isArray(raw?.chatLog)?sanitizeChatLog(raw.chatLog):chatHistory.map(x=>({u:x.u,s:x.s,mode:'edit',diff:[],chips:[],en:'',ko:''}));
-   const pendingOptions=sanitizePendingOptions(raw?.pendingOptions);
-   const pendingOptionsAge=Number.isFinite(Number(raw?.pendingOptionsAge))?Math.max(0,Number(raw.pendingOptionsAge)):0;
-   const sessionId=(typeof raw?.sessionId==='string'&&raw.sessionId.trim())?raw.sessionId.trim().slice(0,128):makeSessionUuid();
+   const chatHistory=freshBoot?[]:(Array.isArray(raw?.chatHistory)?raw.chatHistory.filter(x=>x&&typeof x.u==='string').slice(-8).map(x=>({u:x.u.slice(0,220),s:String(x.s||'').slice(0,120)})):[]);
+   const chatLog=freshBoot?[]:(Array.isArray(raw?.chatLog)?sanitizeChatLog(raw.chatLog):chatHistory.map(x=>({u:x.u,s:x.s,mode:'edit',diff:[],chips:[],en:'',ko:''})));
+   const pendingOptions=freshBoot?[]:sanitizePendingOptions(raw?.pendingOptions);
+   const pendingOptionsAge=freshBoot?0:(Number.isFinite(Number(raw?.pendingOptionsAge))?Math.max(0,Number(raw?.pendingOptionsAge)):0);
+   const sessionId=(!freshBoot&&typeof raw?.sessionId==='string'&&raw.sessionId.trim())?raw.sessionId.trim().slice(0,128):makeSessionUuid();
    return {
-    enabled:raw?.enabled===true,
+    enabled:freshBoot?false:(raw?.enabled===true),
     density:raw?.density==='rich'?'rich':'concise',
     tone:raw?.tone==='detailed'?'detailed':'natural',
     mode:raw?.mode==='translate'?'translate':'director',
@@ -125,27 +133,28 @@
     dirCoords:raw?.dirCoords!==false,
     dirEn:raw?.dirEn===true,
     autoGen:raw?.autoGen===true,
-    sourceKind:['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:'',
-    koInput:typeof raw?.koInput==='string'?raw.koInput:'',
-    dirInput:typeof raw?.dirInput==='string'?raw.dirInput:'',
-    customText:typeof raw?.customText==='string'?raw.customText:'',
-    koBackText:typeof raw?.koBackText==='string'?raw.koBackText:'',
+    sourceKind:freshBoot?'':(['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:''),
+    koInput:freshBoot?'':(typeof raw?.koInput==='string'?raw.koInput:''),
+    dirInput:freshBoot?'':(typeof raw?.dirInput==='string'?raw.dirInput:''),
+    customText:freshBoot?'':(typeof raw?.customText==='string'?raw.customText:''),
+    koBackText:freshBoot?'':(typeof raw?.koBackText==='string'?raw.koBackText:''),
     chatHistory,
     chatLog,
     pendingOptions,
     pendingOptionsAge,
     sessionId,
-    selected:raw?.selected&&typeof raw.selected==='object'?raw.selected:{}
+    selected:freshBoot?{}:(raw?.selected&&typeof raw.selected==='object'?raw.selected:{})
    };
   }catch(_){
    return {enabled:false,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,autoGen:false,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],chatLog:[],pendingOptions:[],pendingOptionsAge:0,sessionId:makeSessionUuid(),selected:{}};
   }
  }
 
- let store=loadStore();
+ let store=loadStore({freshBoot:true});
  function saveStore(){
   try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(_){}
  }
+ if(isFreshStartBoot())saveStore();
  function reloadFromStorage(){
   store=loadStore();
   syncBadge();
