@@ -3109,7 +3109,7 @@ function build(){
  const homeActions=node('div',null,'r25-home-actions');
  const homeReset=button('초기화',()=>newScene({stayHome:true}));homeReset.id='rd-v30-home-reset';homeReset.setAttribute('aria-label','현재 장면 초기화');
  const homeSettingsBtn=button('설정',()=>mb313Menu(homeSettingsBtn,'app'));homeActions.append(homeReset,homeSettingsBtn);
- homeHead.append(brand,homeActions);const mb332Hero=button('',()=>{window.rdOpenDesignTab?.('image');});mb332Hero.id='mb332-home-hero';mb332Hero.className='mb332-home-hero';const mb333HeroSum=node('span','rd-v30-home-summary','r25-home-scene-summary mb333-hero-sum','선택 없음 · 새 장면 준비됨');mb332Hero.append(node('span',null,'mb332-hero-eyebrow','캔버스 스튜디오'),node('strong',null,'mb332-hero-title','스튜디오 열기'),node('small',null,'mb332-hero-sub','이미지 보며 화풍 · 캐릭터 · 체위 · 샷·구도 바로 조절'),mb333HeroSum);home.append(homeHead,mb332Hero,launch);
+ homeHead.append(brand,homeActions);const mb332Hero=button('',()=>{window.rdOpenDesignTab?.('image');});mb332Hero.id='mb332-home-hero';mb332Hero.className='mb332-home-hero';const mb333HeroSum=node('span','rd-v30-home-summary','r25-home-scene-summary mb333-hero-sum','선택 없음 · 새 장면 준비됨');mb332Hero.append(node('span',null,'mb332-hero-eyebrow','AI 캔버스 스튜디오'),node('strong',null,'mb332-hero-title','스튜디오 열기'),node('small',null,'mb332-hero-sub','AI 대화로 장면 설계부터 이미지 생성까지'),mb333HeroSum);home.append(homeHead,mb332Hero,launch);
  for(const [s,t,sub,icon] of [['builder','빌더','장면 설계 · 이미지 생성','☷'],['lab','NAI 인스펙터','메타 분석 · 화풍 스포이드','🔍'],['gallery','보관함','보관 작품 · 전체 기록','▧'],['codex','태그 도감','4.1만 태그 검색 · 빠른 탐색','▤']]){
   if(s==='codex'){
    const b=button('',()=>window.rdMb401Codex?.openCodex?.(b,'browse'));b.id='mb401-home-codex';b.dataset.space='codex';

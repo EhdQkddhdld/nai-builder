@@ -7762,4 +7762,276 @@ body.rd-v30 #mb5238-inline-img-bar{
  }
 }
 
+/* v5.23.11: Folded image/toolbar box separation + image proportion, centered handle gaps, icon-only generate CTA, unified 캐릭칩 ON/OFF & selected chip design */
+
+/* 1) Folded view: separate image box & image toolbar box + optimize image proportion inside stage */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media:has(#rd-nai-img),
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded #rd-nai-modal .mb313-media:has(#rd-nai-img){
+ display:grid!important;
+ grid-template-rows:minmax(0,1fr) auto!important;
+ gap:8px!important;
+ align-items:stretch!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded #rd-nai-modal .mb313-media:has(#rd-nai-img) #rd-nai-stage{
+ grid-row:1!important;
+ height:100%!important;
+ min-height:0!important;
+ max-height:100%!important;
+ padding:8px!important;
+ box-sizing:border-box!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ overflow:hidden!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #rd-nai-stage.img #rd-nai-img,
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded #rd-nai-modal .mb313-media:has(#rd-nai-img) #rd-nai-stage #rd-nai-img{
+ width:100%!important;
+ height:100%!important;
+ max-width:100%!important;
+ max-height:100%!important;
+ object-fit:contain!important;
+ border-radius:10px!important;
+ display:block!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded #rd-nai-modal .mb313-media:has(#rd-nai-img) #mb5238-inline-img-bar{
+ grid-row:2!important;
+ position:static!important;
+ left:auto!important;
+ right:auto!important;
+ bottom:auto!important;
+ width:100%!important;
+ margin:0!important;
+ padding:6px!important;
+ border-radius:12px!important;
+ background:rgba(16,19,29,.92)!important;
+ border:1px solid rgba(255,255,255,.08)!important;
+ box-sizing:border-box!important;
+ gap:5px!important;
+ opacity:1!important;
+ transform:none!important;
+ pointer-events:auto!important;
+}
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded #rd-nai-modal .mb313-media:has(#rd-nai-img) #mb5238-inline-img-bar{
+ background:rgba(248,250,252,.94)!important;
+ border-color:rgba(15,23,42,.12)!important;
+}
+
+/* 2) Centered top/bottom spacing around the 20px floating handle */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded:not(.mb513-shade-live) #mb332-dock-wrap{
+ margin:0!important;
+ padding:0!important;
+ display:flex!important;
+ align-items:center!important;
+ flex:0 0 auto!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded:not(.mb513-shade-live) #mb332-canvas-dock{
+ margin:0!important;
+ width:100%!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded:not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .rd-st-view > .flow-refine-wrap{
+ display:none!important;
+}
+
+/* 3) Compact 44x44 icon-only Generate CTA button (matching send button footprint) */
+body.rd-v30 #mb52143-ai-bar .mb52143-bar-ico.is-gen{
+ width:44px!important;
+ min-width:44px!important;
+ max-width:44px!important;
+ height:44px!important;
+ min-height:44px!important;
+ padding:0!important;
+ border-radius:14px!important;
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+}
+body.rd-v30 #mb52143-ai-bar .mb52143-bar-ico.is-gen svg{
+ width:20px!important;
+ height:20px!important;
+ display:block!important;
+}
+@media (max-width:380px){
+ body.rd-v30 #mb52143-ai-bar .mb52143-bar-ico.is-gen{
+  width:44px!important;
+  min-width:44px!important;
+  max-width:44px!important;
+  padding:0!important;
+ }
+}
+
+/* 4) Unified ON/OFF & selected chip design language (signature: 캐릭칩 .mb5222-seed-pill.is-filled) */
+body.rd-v30 #mb52143-ai-bar #mb5238-ai-tools button.mb5238-tool-pill{
+ background:rgba(14,17,28,.72)!important;
+ border:1px solid rgba(164,180,232,.26)!important;
+ color:rgba(226,232,240,.88)!important;
+ gap:6px!important;
+}body.rd-v30 #mb52143-ai-bar #mb5238-ai-tools button.mb5238-tool-pill.is-active,
+body.rd-v30 #mb5238-inline-img-bar .mb5238-ib-btn.is-on,
+body.rd-v30 #mb338-coord-pad .mb52113-act-chip.is-on,
+body.rd-v30 .mb560-ai-badge.is-on,
+body.rd-v30 .chip.active,
+body.rd-v30 .seg-btn.on,
+body.rd-v30 .seg-btn[aria-pressed="true"],
+body.rd-v30 .slot-btn.on,
+body.rd-v30 .slot-btn[aria-pressed="true"],
+body.rd-v30 .rd-sz.on,
+body.rd-v30 .mini[aria-pressed="true"],
+body.rd-v30 .btn-clear[aria-pressed="true"],
+body.rd-v30 .lock-btn[aria-pressed="true"],
+body.rd-v30 .rd-nai-pill.on{
+ background:rgba(20,25,48,.88)!important;
+ background-image:none!important;
+ border:1px solid rgba(129,140,248,.62)!important;
+ color:#EEF2FF!important;
+ box-shadow:0 4px 14px rgba(0,0,0,.34)!important;
+}body.rd-v30 .chip.active .ko,
+body.rd-v30 .seg-btn.on *,
+body.rd-v30 .seg-btn[aria-pressed="true"] *{
+ color:#EEF2FF!important;
+}
+body.rd-v30 .chip.active .en,
+body.rd-v30 .rd-sz.on .rd-sz-px{
+ color:#A5B4FC!important;
+}
+body.rd-v30 .rd-sz.on .rd-sz-box{
+ border-color:#818CF8!important;
+ background:rgba(129,140,248,.16)!important;
+}
+body.rd-v30 .rd-sz.on .rd-sz-b{
+ border-color:rgba(129,140,248,.48)!important;
+ color:#4ade80!important;
+}
+/* Light theme parity for unified ON/OFF & selected chips */
+body.rd-v30.rd-theme-light #mb52143-ai-bar #mb5238-ai-tools button.mb5238-tool-pill{
+ background:rgba(255,255,255,.90)!important;
+ border-color:rgba(15,23,42,.16)!important;
+ color:#334155!important;
+}
+body.rd-v30.rd-theme-light #mb52143-ai-bar #mb5238-ai-tools button.mb5238-tool-pill.is-active,
+body.rd-v30.rd-theme-light #mb5238-inline-img-bar .mb5238-ib-btn.is-on,
+body.rd-v30.rd-theme-light .chip.active,
+body.rd-v30.rd-theme-light .seg-btn.on,
+body.rd-v30.rd-theme-light .seg-btn[aria-pressed="true"],
+body.rd-v30.rd-theme-light .slot-btn.on,
+body.rd-v30.rd-theme-light .slot-btn[aria-pressed="true"],
+body.rd-v30.rd-theme-light .rd-sz.on,
+body.rd-v30.rd-theme-light .mini[aria-pressed="true"],
+body.rd-v30.rd-theme-light .btn-clear[aria-pressed="true"],
+body.rd-v30.rd-theme-light .lock-btn[aria-pressed="true"]{
+ background:rgba(241,245,255,.96)!important;
+ background-image:none!important;
+ border-color:rgba(79,70,229,.48)!important;
+ color:#1E1B4B!important;
+ box-shadow:0 3px 10px rgba(79,70,229,.12)!important;
+}body.rd-v30.rd-theme-light .chip.active .ko,
+body.rd-v30.rd-theme-light .seg-btn.on *,
+body.rd-v30.rd-theme-light .seg-btn[aria-pressed="true"] *{
+ color:#1E1B4B!important;
+}
+body.rd-v30.rd-theme-light .chip.active .en,
+body.rd-v30.rd-theme-light .rd-sz.on .rd-sz-px{
+ color:#4338CA!important;
+}
+
+/* v5.23.11b: Home hero centered layout (remove applied summary pill) + cross-tab/option/dialog unified 캐릭칩 active chip styles */
+
+/* 5) Home hero (#mb332-home-hero): remove applied info pill, left-aligned text vertically centered + right-centered CTA */
+body.rd-v30 #rd-v30-home #mb332-home-hero{
+ align-items:flex-start!important;
+ justify-content:center!important;
+ text-align:left!important;
+ gap:6px!important;
+ padding:22px 104px 22px 20px!important;
+ min-height:clamp(136px,20dvh,164px)!important;
+}
+body.rd-v30 #rd-v30-home #mb332-home-hero .mb333-hero-sum,
+body.rd-v30 #rd-v30-home #mb332-home-hero #rd-v30-home-summary{
+ display:none!important;
+}
+body.rd-v30 #rd-v30-home #mb332-home-hero small{
+ text-align:left!important;
+ white-space:normal!important;
+ margin-bottom:0!important;
+}
+body.rd-v30 #rd-v30-home #mb332-home-hero::after{
+ position:absolute!important;
+ right:18px!important;
+ top:50%!important;
+ bottom:auto!important;
+ transform:translateY(-50%)!important;
+ margin-top:0!important;
+}
+
+/* 6) Expand unified 캐릭칩 active/selected chip style across Settings/Options, Quick-Sheet, Pickers, Codex & Gallery tabs (excluding seed-lock) */
+body.rd-v30 dialog.mb334-set-dialog [role="tab"][aria-selected="true"],
+body.rd-v30 dialog.mb334-set-dialog button:is(.active,.on,.is-active,[aria-pressed="true"]):not(.mb332-set-close):not(#rd-nai-seedlock),
+body.rd-v30 #mb332-quick-sheet .mb332-qhead .mb572-tab-pill.active,
+body.rd-v30 #mb332-quick-sheet.mb52151-ai-quick-mode .mb572-tab-pill.active,
+body.rd-v30 #mb5237-work-mode-seg button.mb5237-mode-btn.is-active,
+body.rd-v30 #mb5238-set-autores-seg button.mb5237-mode-btn.is-active,
+body.rd-v30 .mb314-auto-btn[aria-pressed="true"],
+body.rd-v30 .mb314-ratio-btn[aria-pressed="true"],
+body.rd-v30 .mb314-ratio-btn.active,
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button[aria-pressed="true"],
+body.rd-v30 .mb518-folder-chip.active,
+body.rd-v30 .mb518-album-opt.active,
+body.rd-v30 .mb518-cgrp-chip.active,
+body.rd-v30 .mb518-add-seg button[aria-pressed="true"],
+body.rd-v30 .mb518-kind-row button[aria-pressed="true"],
+body.rd-v30 #mb332-quick-sheet .mb332-qpill.active,
+body.rd-v30 #mb332-quick-sheet .mb510-card.active,
+body.rd-v30 .mb401-card.active,
+body.rd-v30 #mb332-quick-sheet .mb510-quick-grid > button[aria-pressed="true"],
+body.rd-v30 #mb332-quick-sheet .mb510-quick-grid > button.active,
+body.rd-v30 #mb332-quick-sheet .mb5213-skin-chip.active,
+body.rd-v30 #mb332-quick-sheet .mb5213-skin-chip[aria-pressed="true"],
+body.rd-v30 #mb332-quick-sheet .mb52120-citem-pill.active,
+body.rd-v30 .mb52121-partner-chip.active,
+body.rd-v30 #mb332-quick-sheet .mb5209-style-grid .mb5209-style-card.active,
+body.rd-v30 #mb332-quick-sheet :is(.mb510-codex-item,.mb560-compound):is([aria-pressed="true"],.active,.mb551-picked),
+body.rd-v30 #mb332-quick-sheet button.mb563-chip:is([aria-pressed="true"],.active),
+body.rd-v30 #mb332-quick-sheet .mb540-target-bar:not(.is-uc-mode) button[aria-pressed="true"],
+body.rd-v30 #mb315-hist-bar :is(#mb52129-main-prose-chip,#mb52129-main-director-chip).is-active{
+ background:rgba(20,25,48,.88)!important;
+ background-image:none!important;
+ border:1px solid rgba(129,140,248,.62)!important;
+ color:#EEF2FF!important;
+ box-shadow:0 4px 14px rgba(0,0,0,.34)!important;
+}/* Light theme parity for cross-tab/option unified chips */
+body.rd-v30.rd-theme-light dialog.mb334-set-dialog [role="tab"][aria-selected="true"],
+body.rd-v30.rd-theme-light dialog.mb334-set-dialog button:is(.active,.on,.is-active,[aria-pressed="true"]):not(.mb332-set-close):not(#rd-nai-seedlock),
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb332-qhead .mb572-tab-pill.active,
+body.rd-v30.rd-theme-light #mb332-quick-sheet.mb52151-ai-quick-mode .mb572-tab-pill.active,
+body.rd-v30.rd-theme-light #mb5237-work-mode-seg button.mb5237-mode-btn.is-active,
+body.rd-v30.rd-theme-light #mb5238-set-autores-seg button.mb5237-mode-btn.is-active,
+body.rd-v30.rd-theme-light .mb314-auto-btn[aria-pressed="true"],
+body.rd-v30.rd-theme-light .mb314-ratio-btn[aria-pressed="true"],
+body.rd-v30.rd-theme-light .mb314-ratio-btn.active,
+body.rd-v30.rd-theme-light #rd-gal .mb315-gal-bar .rd-lib-modes button[aria-pressed="true"],
+body.rd-v30.rd-theme-light .mb518-folder-chip.active,
+body.rd-v30.rd-theme-light .mb518-album-opt.active,
+body.rd-v30.rd-theme-light .mb518-cgrp-chip.active,
+body.rd-v30.rd-theme-light .mb518-add-seg button[aria-pressed="true"],
+body.rd-v30.rd-theme-light .mb518-kind-row button[aria-pressed="true"],
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb332-qpill.active,
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb510-card.active,
+body.rd-v30.rd-theme-light .mb401-card.active,
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb510-quick-grid > button[aria-pressed="true"],
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb510-quick-grid > button.active,
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb5213-skin-chip.active,
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb5213-skin-chip[aria-pressed="true"],
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb52120-citem-pill.active,
+body.rd-v30.rd-theme-light .mb52121-partner-chip.active,
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb5209-style-grid .mb5209-style-card.active,
+body.rd-v30.rd-theme-light #mb332-quick-sheet :is(.mb510-codex-item,.mb560-compound):is([aria-pressed="true"],.active,.mb551-picked),
+body.rd-v30.rd-theme-light #mb332-quick-sheet button.mb563-chip:is([aria-pressed="true"],.active),
+body.rd-v30.rd-theme-light #mb332-quick-sheet .mb540-target-bar:not(.is-uc-mode) button[aria-pressed="true"],
+body.rd-v30.rd-theme-light #mb315-hist-bar :is(#mb52129-main-prose-chip,#mb52129-main-director-chip).is-active{
+ background:rgba(241,245,255,.96)!important;
+ background-image:none!important;
+ border-color:rgba(79,70,229,.48)!important;
+ color:#1E1B4B!important;
+ box-shadow:0 3px 10px rgba(79,70,229,.12)!important;
+}
 </style>
