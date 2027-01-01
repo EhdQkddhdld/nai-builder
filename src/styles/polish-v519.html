@@ -8078,4 +8078,42 @@ body.rd-v30 #mb52141-ai-dock .mb52154-bub-act::after{
  position:absolute!important;
  inset:-8px!important;
 }
+
+/* v5.23.15: Style picker tab 3-column full-bleed 4:5 card grid */
+body.rd-v30 #mb332-quick-sheet .mb332-qgrid.mb5209-style-grid{
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ gap:8px!important;
+}
+body.rd-v30 #mb332-quick-sheet .mb5209-style-grid .mb5209-style-card{
+ border-radius:12px!important;
+}
+body.rd-v30 #mb332-quick-sheet .mb5209-style-grid .mb5209-style-card:not(:has(img.r25-cover))::before{
+ position:absolute!important;
+ inset:0!important;
+ width:100%!important;
+ height:100%!important;
+ aspect-ratio:auto!important;
+ border-radius:0!important;
+ border:0!important;
+ padding-bottom:28%!important;
+ font-size:15px!important;
+}
+body.rd-v30 #mb332-quick-sheet .mb5209-style-grid .mb5209-style-card .mb333-qpill-txt{
+ padding:0!important;
+ margin:0 8px 7px!important;
+ width:calc(100% - 16px)!important;
+ font-size:11.5px!important;
+ line-height:1.25!important;
+ max-height:2.5em!important;
+}
+body.rd-v30 #mb332-quick-sheet .mb5209-style-grid .mb52013-style-item > .mb52013-style-del,
+body.rd-v30 #mb332-quick-sheet .mb5209-style-grid .mb5209-style-card .mb52013-style-del{
+ top:5px!important;
+ right:5px!important;
+ width:22px!important;
+ height:22px!important;
+ min-width:22px!important;
+ min-height:22px!important;
+ font-size:11px!important;
+}
 </style>
