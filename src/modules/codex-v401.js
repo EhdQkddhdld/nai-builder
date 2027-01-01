@@ -4887,6 +4887,14 @@
     syncGrabberState();
     return true;
    };
+   dock._mb52155CollapseAiExpanded=()=>{
+    if(!document.body.classList.contains('mb52155-ai-expanded'))return false;
+    if(typeof dock._mb52155AnimCollapseAi==='function'){dock._mb52155AnimCollapseAi();return true;}
+    dock._mb513AbortSwipe?.();
+    document.body.classList.remove('mb52155-ai-expanded');
+    syncGrabberState();
+    return true;
+   };
    let suppressGrabClick=false;
    const summary=button('',()=>{
     if(suppressGrabClick){suppressGrabClick=false;return;}
@@ -4978,10 +4986,27 @@
      dock._mb513ShadeT=setTimeout(finish,ms+45);
     };
     const computeSettleMs=(remPx,velPxMs)=>{
-     const base=195+Math.min(105,Math.abs(remPx)*0.42);
-     const boost=Math.min(75,Math.abs(velPxMs)*95);
-     return Math.max(180,Math.min(300,base-boost));
+     const base=175+Math.min(85,Math.abs(remPx)*0.36);
+     const boost=Math.min(65,Math.abs(velPxMs)*90);
+     return Math.max(160,Math.min(265,base-boost));
     };
+    const animCollapseAiExpanded=()=>{
+     const vh=window.innerHeight||660;
+     const openStageRef=lastOpenStageH>60?lastOpenStageH:Math.round(vh*0.36);
+     const openDockRef=lastOpenDockH>80?lastOpenDockH:222;
+     if(isReducedMotion()){
+      document.body.classList.remove('mb52155-ai-expanded');
+      syncGrabberState();
+      return;
+     }
+     const curDockH=dock.getBoundingClientRect().height||Math.max(360,openDockRef+openStageRef);
+     setShadeVars(0,0,0,0,1,0,1,0.97,0,curDockH,3,52);
+     document.body.classList.add('mb513-shade-live');
+     document.body.classList.remove('mb52155-ai-expanded');
+     void dock.offsetWidth;
+     settleShade(openStageRef,1,0,0,1,()=>{syncGrabberState();},0,1,1,0,210,openDockRef,3,52);
+    };
+    dock._mb52155AnimCollapseAi=animCollapseAiExpanded;
     const toggleFoldDock=()=>{
      try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}
      const vh=window.innerHeight||660;
@@ -4990,8 +5015,7 @@
      const media=getMedia()||getStage();
      const curH=media?media.getBoundingClientRect().height:openStageRef;
      if(document.body.classList.contains('mb52155-ai-expanded')){
-      document.body.classList.remove('mb52155-ai-expanded');
-      syncGrabberState();
+      animCollapseAiExpanded();
       return;
      }
      if(document.body.classList.contains('mb513-tray-expanded')){
@@ -5082,24 +5106,26 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const openStageRef=lastOpenStageH>60?lastOpenStageH:Math.round(vh*0.36);
      const foldedStageRef=Math.min(520,Math.round(vh*0.62));
      if(dState==='open'&&document.body.classList.contains('mb52141-ai-open')&&dy<0){
-      const maxPull=Math.max(150,startStageH||220);
+      const maxPull=Math.max(120,startStageH||openStageRef);
       const raw=-dy,pull=Math.min(maxPull,raw);
-      const over=raw>maxPull?rubber(raw-maxPull,96):0;
+      const over=raw>maxPull?rubber(raw-maxPull,84):0;
       const p=clamp01(pull/maxPull);
-      const fade=smoothstep((p-0.06)/0.84);
+      const fade=smoothstep((p-0.05)/0.80);
+      const pillW=52+Math.sin(p*Math.PI)*12;
       document.body.classList.add('mb513-shade-live');
-      setShadeVars(Math.max(0,startStageH-pull),1-fade,0,0,1,0,1,1-p*0.03,-over,(startDockH||222)+pull);
+      setShadeVars(Math.max(0,startStageH-pull),1-fade,0,0,1,0,1,1-p*0.03,-over,(startDockH||222)+pull,3,pillW);
      }else if(dState==='ai-expanded'){
       if(dy>0){
-       const maxPull=Math.max(150,openStageRef);
+       const maxPull=Math.max(120,openStageRef);
        const pull=Math.min(maxPull,dy);
        const p=clamp01(pull/maxPull);
-       const fade=smoothstep((p-0.06)/0.84);
+       const fade=smoothstep((p-0.05)/0.80);
+       const pillW=52+Math.sin(p*Math.PI)*12;
        document.body.classList.add('mb513-shade-live');
-       setShadeVars(pull,fade,0,0,1,0,1,0.97+p*0.03,0,Math.max(220,(startDockH||420)-pull));
+       setShadeVars(pull,fade,0,0,1,0,1,0.97+p*0.03,0,Math.max(220,(startDockH||420)-pull),3,pillW);
       }else if(dy<0){
        document.body.classList.add('mb513-shade-live');
-       setShadeVars(0,0,0,0,1,0,1,0.97,rubber(dy,96),startDockH||420);
+       setShadeVars(0,0,0,0,1,0,1,0.97,rubber(dy,84),startDockH||420,3,52);
       }
      }else if(dState==='tray-keep'){
       if(dy<0){
@@ -5372,7 +5398,13 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      const passed=(Math.abs(dy)>=42||isAlignedFlick)&&!reversedFlick&&Math.abs(dy)>Math.abs(dx)*1.15;
      if(!wasDrag||!passed){
       if(wasDrag){
-       if(dState==='ai-expanded'||dState==='tray-keep'||(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open'))){
+       if(dState==='ai-expanded'){
+        settleShade(0,0,0,0,1,()=>{syncGrabberState();},0,1,0.97,0,190,startDockH||420,3,52);
+        setTimeout(()=>{suppressGrabClick=false;},60);
+       }else if(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open')){
+        settleShade(startStageH||220,1,0,0,1,()=>{syncGrabberState();},0,1,1,0,190,startDockH||222,3,52);
+        setTimeout(()=>{suppressGrabClick=false;},60);
+       }else if(dState==='tray-keep'){
         clearShadeVars();
         setTimeout(()=>{suppressGrabClick=false;},60);
        }else finishCancel();
@@ -5390,12 +5422,14 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
       },0,1,1,0,computeSettleMs(Math.max(0,openStageRef-dy),freshVel),lastOpenDockH>80?lastOpenDockH:222);
      }else if(dState==='open'&&dy<0&&document.body.classList.contains('mb52141-ai-open')){
       haptic();
-      const targetDockH=Math.max(360,(startDockH||222)+(startStageH||openStageRef));
+      const viewEl=dock.closest('.rd-st-view');
+      const availH=viewEl?Math.max(360,Math.round(viewEl.getBoundingClientRect().height)-8):Math.max(360,(startDockH||222)+(startStageH||openStageRef));
+      const targetDockH=Math.max(360,Math.min(availH,(startDockH||222)+(startStageH||openStageRef)+6));
       settleShade(0,0,0,0,1,()=>{
        document.body.classList.remove('mb513-dock-folded');
        document.body.classList.add('mb52155-ai-expanded');
        syncGrabberState();
-      },0,1,0.97,0,computeSettleMs(Math.max(0,(startStageH||openStageRef)+dy),freshVel),targetDockH);
+      },0,1,0.97,0,computeSettleMs(Math.max(0,(startStageH||openStageRef)+dy),freshVel),targetDockH,3,52);
      }else if(dState==='tray-keep'&&dy<0){
       haptic();
       const targetDockH=Math.max(360,(startDockH||222)+(startStageH||openStageRef));
@@ -10502,6 +10536,15 @@ const customGroups=readTabCustomGroups(tabId);
     document.body.classList.remove('mb513-tray-expanded');
     const list=dock?.querySelector('.mb551-tray-list');
     if(list)list.hidden=true;
+    return true;
+   }
+   return false;
+  },
+  collapseAiExpanded:()=>{
+   const dock=$('mb332-canvas-dock');
+   if(dock&&typeof dock._mb52155CollapseAiExpanded==='function')return dock._mb52155CollapseAiExpanded();
+   if(document.body.classList.contains('mb52155-ai-expanded')){
+    document.body.classList.remove('mb52155-ai-expanded');
     return true;
    }
    return false;
