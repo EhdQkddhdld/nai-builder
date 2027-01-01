@@ -1135,6 +1135,24 @@
    }
   }
 
+  /* v5.23.26: Cross-gender bare anatomy tag guard per character slot */
+  if(charPatches.length>=1){
+   const slotRole2=sl=>{
+    const ch=curChars[sl-1];
+    return ch?.role||(sl===1?'female':'male');
+   };
+   const F_ONLY_RE=/^(?:pussy|vulva|vagina|clitoris|labia|breasts|large breasts|huge breasts|medium breasts|small breasts|cleavage|nipples|puffy nipples|lactation|pregnant)$/;
+   const M_ONLY_RE=/^(?:penis|erection|testicles|balls|huge cock|large penis|small penis|precum|male pubic hair|beard|mustache|stubble)$/;
+   for(const cp of charPatches){
+    const sr=slotRole2(cp.slot);
+    if(sr==='male'){
+     cp.addTags=cp.addTags.filter(t=>Boolean(t.role)||!F_ONLY_RE.test(normK(t.tag)));
+    }else if(sr==='female'){
+     cp.addTags=cp.addTags.filter(t=>Boolean(t.role)||!M_ONLY_RE.test(normK(t.tag)));
+    }
+   }
+  }
+
   /* v5.23.18: source#/target#/mutual# pair integrity & 3+ char multi-target ambiguity guard */
   if(charPatches.length>=1){
    const roleSrc=new Map(),roleTgt=new Map(),roleMut=new Map();
@@ -2005,6 +2023,7 @@
   for(const x of (useAppliedMain?res.appliedMainAdds:(plan.addMainTags||[])))diff.push({kind:'add',text:'+'+shortChipLabel(x.ko,x.tag)});
   for(const x of (Array.isArray(res.appliedMainRems)?res.appliedMainRems:(plan.removeMainTags||[])))diff.push({kind:'rem',text:'-'+shortChipLabel(x.ko,x.tag)});
   for(const w of (Array.isArray(res.appliedWeights)?res.appliedWeights:[])){
+   if(Math.abs(Number(w.prevW)-Number(w.nextW))<0.005)continue;
    const pref=w.slot?((w.slotLabel||studio?.chars?.[w.slot-1]?.label||('캐릭'+w.slot))+' '):'';
    diff.push({kind:'wt',text:pref+shortChipLabel(w.ko,w.tag)+' '+Number(w.prevW).toFixed(2)+'→'+Number(w.nextW).toFixed(2)});
   }
@@ -2223,6 +2242,18 @@
   return Boolean(dockOpen&&dockEl&&dockEl.isConnected&&!dockEl.hidden);
  }
 
+ let selectedFollowupChips=[];
+ function clearSelectedFollowups(){
+  if(!selectedFollowupChips.length)return;
+  selectedFollowupChips=[];
+  if(dockRefs?.stream){
+   dockRefs.stream.querySelectorAll('.mb5221-followup-chip.is-selected').forEach(b=>{
+    b.classList.remove('is-selected');
+    b.setAttribute('aria-pressed','false');
+   });
+  }
+ }
+
  function isBarSendMode(){
   return Boolean(!dockBusy&&barRefs?.inp);
  }
@@ -2234,7 +2265,8 @@
   if(document.activeElement!==barRefs.inp)barRefs.inp.value=store.dirInput||'';
   if(!barRefs.inp.value)barRefs.inp.style.height='44px';
   else if(typeof barRefs.autoSizeInp==='function')barRefs.autoSizeInp();
-  const hasDraft=Boolean(String(barRefs.inp.value||'').trim()||visionRefDataUrl);
+  const selCount=selectedFollowupChips.length;
+  const hasDraft=Boolean(String(barRefs.inp.value||'').trim()||visionRefDataUrl||selCount>0);
   const mode=(!hasDraft&&!dockBusy)?'gen':'send';
   const sendMode=mode==='send'&&!dockBusy;
   const hasChat=Array.isArray(store.chatLog)&&store.chatLog.length>0;
@@ -2252,15 +2284,26 @@
     barRefs.icoBtn.replaceChildren(mkToolbarSvg('send',17));
    }
   }
+  let selBadge=barRefs.icoBtn.querySelector('.mb52326-send-badge');
+  if(selCount>0&&mode==='send'&&!dockBusy){
+   if(!selBadge){
+    selBadge=mkEl('span','mb52326-send-badge',String(selCount));
+    barRefs.icoBtn.append(selBadge);
+   }else if(selBadge.textContent!==String(selCount)){
+    selBadge.textContent=String(selCount);
+   }
+  }else if(selBadge){
+   selBadge.remove();
+  }
   barRefs.icoBtn.disabled=Boolean(dockBusy);
   barRefs.icoBtn.setAttribute('aria-pressed','false');
-  const btnLbl=mode==='gen'?'이미지 생성':'전송';
+  const btnLbl=mode==='gen'?'이미지 생성':(selCount>0?('선택한 추천어 '+selCount+'개 전송'):'전송');
   barRefs.icoBtn.setAttribute('aria-label',btnLbl);
   barRefs.icoBtn.title=btnLbl;
   barRefs.inp.readOnly=!openNow;
   barRefs.inp.inputMode=openNow?'text':'none';
   barRefs.inp.disabled=dockBusy;
-  barRefs.inp.placeholder=dockBusy?'AI 분석 중…':CHAT_PLACEHOLDER;
+  barRefs.inp.placeholder=dockBusy?'AI 분석 중…':(selCount>0?('추천어 '+selCount+'개 선택됨 · 전송하거나 추가 입력…'):CHAT_PLACEHOLDER);
  }
 
  const CANVAS_VISION_KEY='mb_v5239_canvas_vision_v1';
@@ -2373,9 +2416,11 @@
    if(now-lastSubmitTs<150)return;
    lastSubmitTs=now;
    if(!isAssistDockOpen())openAssistDock(inp,{fromBarFocus:true});
-   const val=String(inp.value||'').trim();
-   if(val||visionRefDataUrl||visionAttachCanvas){
-    runAssistRequest(val);
+   const typed=String(inp.value||'').trim();
+   const picked=selectedFollowupChips.slice();
+   const combined=picked.length?(typed?(picked.join(', ')+', '+typed):picked.join(', ')):typed;
+   if(combined||visionRefDataUrl||visionAttachCanvas){
+    runAssistRequest(combined,picked.length&&!typed?{chipLabel:combined}:{});
    }else{
     dockStatusKind='warn';
     dockStatusMsg='지시할 내용을 입력해 주세요.';
@@ -2456,7 +2501,7 @@
    }
    if(!isAssistDockOpen()){
     openAssistDock(icoBtn,{fromBarFocus:true});
-    if((inp.value||'').trim())submitBar();
+    if((inp.value||'').trim()||selectedFollowupChips.length)submitBar();
     return;
    }
    if(isBarSendMode()){
@@ -2665,6 +2710,7 @@
    dockAbort?.abort();
    pendingTurn=null;
    undoneBubbleStack=[];
+   clearSelectedFollowups();
    const undoBefore=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot(['mb_tab_tags_v1','mb_cast_slots_v1','mb_custom_chips_active_v1','rd_v5_prose_studio_v1']):null;
    const doReset=()=>{
     window.resetAllSelections?.();
@@ -2876,6 +2922,7 @@
   }
 
   if(visionRefDataUrl){visionRefDataUrl='';visionRefName='';}
+  clearSelectedFollowups();
   syncVisionToolbar();
 
   dockAbort?.abort();
@@ -3408,6 +3455,7 @@
       const undoMsg=turnUndone
        ?(rb&&rb.removed>0?('취소되었습니다 · 생성 이미지 '+rb.removed+'장 삭제'):'취소되었습니다')
        :'직전 변경을 되돌렸어요';
+      clearSelectedFollowups();
       window.rdToast?.(undoMsg,'ok');
       paintAssistDock();
      });
@@ -3417,12 +3465,23 @@
      item.append(uBub,aBub);
     }
     if(isLatest&&!pendingTurn&&!dockBusy&&Array.isArray(turn.chips)&&turn.chips.length){
+     const chipList=turn.chips.slice(0,10);
+     selectedFollowupChips=selectedFollowupChips.filter(c=>chipList.includes(c));
      const fRow=mkEl('div','mb5221-followup-row');
      const btns=[];
-     for(const chipTxt of turn.chips.slice(0,10)){
+     for(const chipTxt of chipList){
       const fBtn=mkBtn(chipTxt,'mb5221-followup-chip',()=>{
-       runAssistRequest(chipTxt,{chipLabel:chipTxt});
+       const ix=selectedFollowupChips.indexOf(chipTxt);
+       const nowSel=ix<0;
+       if(nowSel)selectedFollowupChips.push(chipTxt);
+       else selectedFollowupChips.splice(ix,1);
+       fBtn.classList.toggle('is-selected',nowSel);
+       fBtn.setAttribute('aria-pressed',nowSel?'true':'false');
+       syncChatBar();
       });
+      const initSel=selectedFollowupChips.includes(chipTxt);
+      fBtn.classList.toggle('is-selected',initSel);
+      fBtn.setAttribute('aria-pressed',initSel?'true':'false');
       fRow.append(fBtn);
       btns.push(fBtn);
      }
@@ -3495,6 +3554,7 @@
        }
        window.rdSyncCoordBadges?.();
        window.rdSyncCanvasDock?.();
+       clearSelectedFollowups();
        window.rdToast?.('변경 사항을 다시 적용했어요','ok');
        paintAssistDock();
       });
@@ -3543,6 +3603,7 @@
   dockAbort?.abort();
   pendingTurn=null;
   undoneBubbleStack=[];
+  clearSelectedFollowups();
   store.chatLog=[];
   store.chatHistory=[];
   store.pendingOptions=[];
