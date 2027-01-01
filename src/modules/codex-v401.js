@@ -4925,23 +4925,28 @@
      const gh=grabber.getBoundingClientRect().height||34;
      return Math.max(46,Math.round(gh+pad));
     };
+    let lastShadeMap=Object.create(null);
+    const setShadeProp=(st,k,val)=>{
+     if(val===null){
+      if(lastShadeMap[k]!==undefined){st.removeProperty(k);delete lastShadeMap[k];}
+     }else if(lastShadeMap[k]!==val){
+      st.setProperty(k,val);lastShadeMap[k]=val;
+     }
+    };
     const setShadeVars=(stageH,stageOp,listH,listOp,dockOp,dockY=0,dockScale=1,stageScale=1,sheetY=0,dockH=null,grabMb=null,pillW=null)=>{
      const st=getModal().style;
-     st.setProperty('--mb513-stage-h',Math.max(0,stageH).toFixed(1)+'px');
-     st.setProperty('--mb513-stage-op',clamp01(stageOp).toFixed(3));
-     st.setProperty('--mb513-stage-scale',Math.max(0.94,Math.min(1.03,stageScale)).toFixed(4));
-     st.setProperty('--mb513-list-h',Math.max(0,listH).toFixed(1)+'px');
-     st.setProperty('--mb513-list-op',clamp01(listOp).toFixed(3));
-     st.setProperty('--mb513-dock-op',clamp01(dockOp).toFixed(3));
-     st.setProperty('--mb513-dock-y',dockY.toFixed(1)+'px');
-     st.setProperty('--mb513-dock-scale',Math.max(0.88,Math.min(1.02,dockScale)).toFixed(4));
-     st.setProperty('--mb513-sheet-y',sheetY.toFixed(1)+'px');
-     if(dockH!==null&&dockH!==undefined)st.setProperty('--mb513-dock-h',Math.max(44,dockH).toFixed(1)+'px');
-     else st.removeProperty('--mb513-dock-h');
-     if(grabMb!==null&&grabMb!==undefined)st.setProperty('--mb513-grab-mb',Math.max(0,grabMb).toFixed(2)+'px');
-     else st.removeProperty('--mb513-grab-mb');
-     if(pillW!==null&&pillW!==undefined)st.setProperty('--mb513-pill-w',Math.max(36,pillW).toFixed(1)+'px');
-     else st.removeProperty('--mb513-pill-w');
+     setShadeProp(st,'--mb513-stage-h',Math.max(0,stageH).toFixed(1)+'px');
+     setShadeProp(st,'--mb513-stage-op',clamp01(stageOp).toFixed(3));
+     setShadeProp(st,'--mb513-stage-scale',Math.max(0.94,Math.min(1.03,stageScale)).toFixed(4));
+     setShadeProp(st,'--mb513-list-h',Math.max(0,listH).toFixed(1)+'px');
+     setShadeProp(st,'--mb513-list-op',clamp01(listOp).toFixed(3));
+     setShadeProp(st,'--mb513-dock-op',clamp01(dockOp).toFixed(3));
+     setShadeProp(st,'--mb513-dock-y',dockY.toFixed(1)+'px');
+     setShadeProp(st,'--mb513-dock-scale',Math.max(0.88,Math.min(1.02,dockScale)).toFixed(4));
+     setShadeProp(st,'--mb513-sheet-y',sheetY.toFixed(1)+'px');
+     setShadeProp(st,'--mb513-dock-h',(dockH!==null&&dockH!==undefined)?Math.max(44,dockH).toFixed(1)+'px':null);
+     setShadeProp(st,'--mb513-grab-mb',(grabMb!==null&&grabMb!==undefined)?Math.max(0,grabMb).toFixed(2)+'px':null);
+     setShadeProp(st,'--mb513-pill-w',(pillW!==null&&pillW!==undefined)?Math.max(36,pillW).toFixed(1)+'px':null);
     };
     const cancelShadeRaf=()=>{
      if(vRaf){cancelAnimationFrame(vRaf);vRaf=0;}
@@ -4951,10 +4956,12 @@
      cancelShadeRaf();
      if(settleEndFn){dock.removeEventListener('transitionend',settleEndFn);settleEndFn=null;}
      const st=getModal().style;
+     lastShadeMap=Object.create(null);
      ['--mb513-stage-h','--mb513-stage-op','--mb513-stage-scale','--mb513-list-h','--mb513-list-op','--mb513-dock-op','--mb513-dock-y','--mb513-dock-scale','--mb513-sheet-y','--mb513-dock-h','--mb513-grab-mb','--mb513-pill-w','--mb513-settle-ms','--mb513-settle-op-ms'].forEach(k=>st.removeProperty(k));
      document.body.classList.remove('mb513-shade-live','mb513-shade-settle','mb513-is-dragging');
      grabber.classList.remove('is-dragging');
      dock.style.transition='';dock.style.transform='';
+     try{window.dispatchEvent(new Event('mb513-shade-done'));}catch(_){}
     };
     const settleShade=(stageH,stageOp,listH,listOp,dockOp,onDone,dockY=0,dockScale=1,stageScale=1,sheetY=0,durationMs=250,dockH=null,grabMb=null,pillW=null)=>{
      clearTimeout(dock._mb513ShadeT);

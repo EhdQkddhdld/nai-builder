@@ -1816,6 +1816,19 @@
     if(!r)return "";
     return viewCache.get(r.id)||thumbUrl(r)||"";
   }
+  function syncPeekBox(stage,imgEl,pk){
+    if(!stage||!pk)return;
+    const cs=getComputedStyle(stage);
+    const pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0;
+    const pt=parseFloat(cs.paddingTop)||0,pb=parseFloat(cs.paddingBottom)||0;
+    const cw=Math.max(1,stage.clientWidth-pl-pr);
+    const ch=Math.max(1,stage.clientHeight-pt-pb);
+    pk.style.left=pl+"px";
+    pk.style.top=pt+"px";
+    pk.style.width=cw+"px";
+    pk.style.height=ch+"px";
+    pk.style.borderRadius=imgEl?(getComputedStyle(imgEl).borderRadius||""):"";
+  }
   function calcSwipeStride(stageW,imgEl){
     const w=stageW||360;
     let cw=w;
@@ -1878,6 +1891,7 @@
         pk.draggable=false;
         stage.append(pk);
       }
+      syncPeekBox(stage,imgEl,pk);
       if(pk.dataset.src!==nUrl){pk.src=nUrl;pk.dataset.src=nUrl;}
       pk.dataset.dir=String(dir);
       pk.style.transition="none";
@@ -1921,13 +1935,17 @@
       peek.src=neighborUrl;
       peek.dataset.src=neighborUrl;
       peek.dataset.dir=String(dir);
+      syncPeekBox(stage,imgEl,peek);
       peek.style.transition="none";
       peek.style.transform="translate3d("+(dir*stride+initDx).toFixed(1)+"px,0,0)";
       stage.append(peek);
       void peek.offsetWidth;
-    }else if(peek&&neighborUrl&&peek.dataset.src!==neighborUrl){
-      peek.src=neighborUrl;
-      peek.dataset.src=neighborUrl;
+    }else if(peek){
+      syncPeekBox(stage,imgEl,peek);
+      if(neighborUrl&&peek.dataset.src!==neighborUrl){
+        peek.src=neighborUrl;
+        peek.dataset.src=neighborUrl;
+      }
     }
     const remFrac=Math.max(0.28,Math.min(1,(stride-Math.abs(initDx))/Math.max(1,stride)));
     const durMs=Math.round(150+remFrac*120);

@@ -8150,9 +8150,6 @@ body.rd-v30 .rd-nai-stage.img img.mb52323-swipe-peek,
 body.rd-v30 .mb52323-swipe-peek,
 .mb52323-swipe-peek{
  position:absolute!important;
- inset:0!important;
- width:100%!important;
- height:100%!important;
  max-width:none!important;
  max-height:none!important;
  object-fit:contain!important;
@@ -8211,5 +8208,23 @@ html[data-ob-reduced] .mb52323-swipe-enter{
   animation:none!important;
   transition:none!important;
  }
+}
+
+/* v5.23.25: handle drag 60fps GPU fast-path (suppress backdrop-filter repaint & isolate pane layout/paint) */
+body.rd-v30.mb513-is-dragging #rd-nai-modal *,
+body.rd-v30.mb513-shade-live #rd-nai-modal .mb314-glass-btn,
+body.rd-v30.mb513-shade-live #rd-nai-modal #mb52112-stage-autores-wrap,
+body.rd-v30.mb513-shade-live #rd-nai-modal #mb5237-canvas-seed-bar{
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}
+body.rd-v30.mb513-shade-live #rd-nai-stage,
+body.rd-v30.mb513-shade-live #mb52141-ai-stream{
+ contain:layout style paint!important;
+}
+body.rd-v30.mb513-shade-live #rd-nai-modal .mb313-media,
+body.rd-v30.mb513-shade-live #mb332-canvas-dock,
+body.rd-v30.mb513-shade-live #mb332-canvas-dock .mb551-tray-list{
+ will-change:transform,opacity!important;
 }
 </style>
