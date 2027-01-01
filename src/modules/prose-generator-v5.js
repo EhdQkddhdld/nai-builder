@@ -91,9 +91,10 @@
    copyLabel:typeof x.copyLabel==='string'?x.copyLabel.slice(0,24):'',
    prevHistId:(x.prevHistId!=null&&Number.isFinite(Number(x.prevHistId)))?Number(x.prevHistId):null,
    prevTopHistId:(x.prevTopHistId!=null&&Number.isFinite(Number(x.prevTopHistId)))?Number(x.prevTopHistId):0,
-   chips:Array.isArray(x.chips)?x.chips.filter(c=>typeof c==='string'&&c.trim()).slice(0,6).map(c=>c.trim().slice(0,26)):[],
+   chips:Array.isArray(x.chips)?x.chips.filter(c=>typeof c==='string'&&c.trim()).slice(0,10).map(c=>c.trim().slice(0,26)):[],
    en:typeof x.en==='string'?trimProseSentenceBoundary(x.en,2000):'',
-   ko:typeof x.ko==='string'?x.ko.slice(0,900):''
+   ko:typeof x.ko==='string'?x.ko.slice(0,900):'',
+   creditMeta:typeof x.creditMeta==='string'?x.creditMeta.slice(0,48):''
   }));
  }
 
@@ -547,13 +548,18 @@
     }
     if(!skipCreditRefresh){
      Promise.resolve(window.rdRefreshOpenRouterCredits?.(true)).then(info=>{
+      let changed=false;
       if(!hasDirect&&Number.isFinite(prevUsedSnap)&&Number.isFinite(info?.used)){
        const diff=info.used-prevUsedSnap;
-       if(diff>0){
-        lastTurnCost=diff;
-        if(isAssistDockOpen())paintAssistDock();
-       }
+       if(diff>0){lastTurnCost=diff;changed=true;}
       }
+      const logs=Array.isArray(store.chatLog)?store.chatLog:[];
+      const latest=logs.length?logs[logs.length-1]:null;
+      if(latest&&latest.mode!=='info'){
+       const meta=buildBubbleCreditMeta(lastTurnCost,info?.remaining);
+       if(meta&&latest.creditMeta!==meta){latest.creditMeta=meta;saveStore();changed=true;}
+      }
+      if(changed&&isAssistDockOpen())paintAssistDock();
      }).catch(()=>{});
     }
    }
@@ -995,7 +1001,7 @@
    if(r&&r.known)return false;
    const words=nk.split(/\s+/).filter(Boolean);
    if(words.length>=4)return true;
-   return /^(?:wrong|air gap|floating|shallow|visible face|clear face)\b/i.test(nk);
+   return /^(?:wrong|air gap|floating|shallow|visible face|clear face|gentle touch|soft touch|light touch|weak touch|mild )\b/i.test(nk);
   };
   const ucAdd=[],seenUcAdd=new Set();
   if(opts.wantUc!==false){
@@ -1303,10 +1309,10 @@
   const pendingOptions=sanitizePendingOptions(raw?.pendingOptions);
   const followUpChips=[];
   const seenChip=new Set();
-  for(const c of (Array.isArray(raw?.followUpChips)?raw.followUpChips:[]).slice(0,7)){
+  for(const c of (Array.isArray(raw?.followUpChips)?raw.followUpChips:[]).slice(0,12)){
    const s=String(c||'').replace(/^[\s•·✦\-]+/,'').trim().slice(0,26);
    if(s.length>=2&&!seenChip.has(s)){seenChip.add(s);followUpChips.push(s);}
-   if(followUpChips.length>=6)break;
+   if(followUpChips.length>=10)break;
   }
 
   return {
@@ -1329,7 +1335,7 @@
   '- [MODE: COORDS_ONLY]: Do NOT modify mainTags, UC, or prose. Focus ONLY on optimal 5x5 grid cells ("A1"-"E5") or continuous normalized x/y (0.1-0.9), gaze tags, and interaction roles ("source"|"target"|"mutual") for all character slots.',
   'OUTPUT CONTRACT (SPARSE JSON ONLY — NO MARKDOWN FENCES, NO COMMENTARY):',
   'Return a single valid JSON object. OMIT any empty arrays, empty strings, or unchanged fields to minimize output tokens.',
-  'Core keys: {"intent":"edit|reply|propose","confidence":0.95,"summary":"concise Korean summary (<=42 chars)","reply":"concise, natural Korean response in polite 해요체 (1 short sentence, <=90 chars for edit/draft/rebuild; 1-3 short sentences, <=260 chars for reply/propose so chat stays compact)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"updated V5 English prose ONLY when needed","ko":"natural Korean translation of en (ALWAYS include whenever en is non-empty)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["superseded existing tag"],"adjustWeights":[{"tag":"bare english tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC tag"],"ucRemove":["existing UC tag"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"english tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"option label","tags":["tag1","tag2"]}],"followUpChips":["6 concrete, concise Korean next-step tweaks (6-14 chars each so 4-6 fit cleanly in max 2 rows, tailored to the exact active scene pose/gaze/angle/expression/lighting/background—NEVER generic filler like 구도 조정, 표정 강화, 포즈 변경, 배경 변경)"]}.',
+  'Core keys: {"intent":"edit|reply|propose","confidence":0.95,"summary":"concise Korean summary (<=42 chars)","reply":"concise, natural Korean response in polite 해요체 (1 short sentence, <=90 chars for edit/draft/rebuild; 1-3 short sentences, <=260 chars for reply/propose so chat stays compact)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"updated V5 English prose ONLY when needed","ko":"natural Korean translation of en (ALWAYS include whenever en is non-empty)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["superseded existing tag"],"adjustWeights":[{"tag":"bare english tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC tag"],"ucRemove":["existing UC tag"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"english tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"option label","tags":["tag1","tag2"]}],"followUpChips":["8-10 concrete, ultra-concise Korean next-step tweaks (5-10 chars each so as many as possible pack cleanly into 2 rows, tailored to the exact active scene pose/gaze/angle/expression/lighting/background—NEVER generic filler like 구도 조정, 표정 강화, 포즈 변경, 배경 변경)"]}.',
   'KO TRANSLATION RULE: Whenever "en" is non-empty, ALWAYS include its crisp, concise Korean translation in "ko" (same 1-3 tight factual sentences, zero literary bloat) so the user reads Korean directly in chat. Use official Korean series/character names ("Honkai: Star Rail"->"붕괴: 스타레일", "Zenless Zone Zero"->"젠레스 존 제로", "Blue Archive"->"블루 아카이브", "Arknights"->"명일방주")—NEVER mistranslate titles. Omit both "en" and "ko" when prose is unchanged.',
   'STRICT NOVELAI DIFFUSION V5 RULES:',
   '1) STYLE IMMUTABILITY & META FILTER: NEVER add, remove, re-weight, or UC-suppress ANY tag belonging to the active art style (style tags are 100% immutable). NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) and NEVER modify art style or base character identity. If activeRefs is present in Studio State, do NOT overwrite or redundantly restate reference-locked character appearance/outfit.',
@@ -1337,7 +1343,7 @@
   '2b) PRUNING / CLEANUP REQUESTS ("미사용 태그 제거", "안 쓰는 태그 정리"): Define unused/leftover strictly as tags that directly contradict or are completely unrelated to the current primary scene/action. NEVER drop compatible lighting, framing, expression, or background tags. When removing 2+ tags on a cleanup request, set intent:"propose" and briefly explain in "reply" why each tag is targeted so the user can approve in 1 click.',
   '2c) CAST COUNT ADJUSTMENT: When the user specifies headcount or ratio in chat (e.g. "1:1", "1:2", "2:1", "여1 남2", "단독", "남자 2명 추가"), map A:B to {"girls":A,"boys":B} (solo -> {"girls":1,"boys":0}) and set "setCast":{"girls":N,"boys":M} while keeping existing character identities intact. DEFAULT GENDER SPLIT FOR BARE HEADCOUNT: When the user picks a bare headcount without specifying multiple females (e.g. "2인", "3인", "4인", "5인", "6인+"), ALWAYS default extra slots to male characters (girls:1, boys:total-1 — e.g. 2인 -> {"girls":1,"boys":1}, 3인 -> {"girls":1,"boys":2}, 4인 -> {"girls":1,"boys":3}, 5인 -> {"girls":1,"boys":4}, 6인+ -> {"girls":1,"boys":5}). Only set girls>=2 when the user explicitly requests multiple females (e.g. "여2", "여3", "여자 2명").',
   '3) V5 WEIGHT CALIBRATION & NEGATIVE EMPHASIS: Default 1.0 on Turn 1; prefer stronger vocabulary over weights. Write bare English tags in "tag" WITHOUT "1.25::...::" wrappers. Strict V5 category caps (max 2-3 weighted spans per scene): face/eye/expression <=1.20, pose/camera/composition 1.15-1.50 (hard ceiling 1.55; 2.1 only for transparent background). If highWeightAlert is true, prune redundant tags via removeMainTags instead of inflating weights. For pinpoint single-prop removal, non-viewer gaze fix (-1.2::looking at viewer::), or weak UC fallback, use negative numerical emphasis op:"set" value:-0.8~-2.0 (max -2.5; color tags strictly -0.2~-0.5).',
-  '4) TAG vs PROSE DIVISION & MEMORY PRESERVATION: Use Danbooru/NAI tags for discrete concepts, camera framing, and stable anchors (never add literal metaphor words like hilt as env tags). Use English prose ("en") for spatial layout, gaze, and character interactions in crisp, disciplined camera-director sentences ONLY: 1-2 short factual sentences for solo (25-45 words), 2-3 max for multi-char (<=60 words). State ONLY concrete visual facts (subject, pose/action, gaze/spatial layout, lighting). STRICTLY FORBID novelistic purple prose, poetic metaphors, emotional melodrama, or verbose restating of tags already in mainTags. When updating "en", ALWAYS return the COMPLETE updated scene prose tightened within the same 1-3 sentence budget preserving active details (characters, layout, lighting, pose, expression)—NEVER return a partial delta, NEVER pile on redundant clauses across turns, and NEVER write negative phrasing ("no inset panels", "without split views") in positive "en". When removing inset/cut/split panels, remove ALL related panel tags together (inset, cross-section, split screen, multiple views, x-ray) and clean up their matching UC tags. TAG-PROSE CAMERA & VISIBILITY SYNC: Whenever camera angle or gaze changes, ALWAYS update BOTH tags AND "en" together. Under "from below", use "cowboy shot" or "upper body" (NEVER "full body" or "portrait", which invert V5 to high angle). Under "from behind" (without "looking back"), OMIT eye color, expression, and "looking at viewer". Under "close-up"/"upper body", OMIT lower-body/footwear tags. V5 viewer-magnet fix: when a character should NOT look at the camera, remove "looking at viewer", add directional gaze ("looking at another"/"looking away"), and state head turn + target anchor in "en". Only attach source#/target# roles to paired two-party interaction tags, NEVER to standalone expressions, postures, locations, or camera angles.',
+  '4) TAG vs PROSE DIVISION & MEMORY PRESERVATION: Use Danbooru/NAI tags for discrete concepts, camera framing, and stable anchors (never add literal metaphor words like hilt as env tags). Use English prose ("en") for spatial layout, gaze, and character interactions in crisp, disciplined camera-director sentences ONLY: 1-2 short factual sentences for solo (25-45 words), 2-3 max for multi-char (<=60 words). State ONLY concrete visual facts (subject, pose/action, gaze/spatial layout, lighting). STRICTLY FORBID novelistic purple prose, poetic metaphors, emotional melodrama, or verbose restating of tags already in mainTags. When updating "en", ALWAYS return the COMPLETE updated scene prose tightened within the same 1-3 sentence budget preserving active details (characters, layout, lighting, pose, expression)—NEVER return a partial delta, NEVER pile on redundant clauses across turns, and NEVER write negative phrasing ("no inset panels", "without split views") in positive "en". When removing inset/cut/split panels, remove ALL related panel tags together (inset, cross-section, split screen, multiple views, x-ray) and clean up their matching UC tags. TAG-PROSE CAMERA & VISIBILITY SYNC: Whenever camera angle or gaze changes, ALWAYS update BOTH tags AND "en" together. CAMERA ANGLE vs CHARACTER GAZE: "looking down" is CHARACTER GAZE, NEVER a camera angle—for overhead/top-down/high-angle camera requests ALWAYS use "from above" / "high angle" / "overhead" (and NEVER replace "from above" with "looking down"). Under "from below", use "cowboy shot" or "upper body" (NEVER "full body" or "portrait", which invert V5 to high angle). Under "from behind" (without "looking back"), OMIT eye color, expression, and "looking at viewer". Under "close-up"/"upper body", OMIT lower-body/footwear tags. V5 viewer-magnet fix: when a character should NOT look at the camera, remove "looking at viewer", add directional gaze ("looking at another"/"looking away"), and state head turn + target anchor in "en". Only attach source#/target# roles to paired two-party interaction tags, NEVER to standalone expressions, postures, locations, or camera angles.',
   '4b) BASE vs CHARACTER PROMPT SEPARATION (STRICT): Always separate scene-global tags from per-character tags. Put ONLY scene-global elements in "addMainTags"/"removeMainTags" (background, location, time of day, lighting, weather, atmosphere, camera framing/shot/angle, visual effects, overall composition). Whenever 1+ character slots exist in Studio State (chars.length >= 1), put ALL per-character elements into the target slot "chars[].addTags"/"chars[].removeTags" (individual pose/action, facial expression, gaze, outfit/accessories, hair/body tweaks, personal states like blush/sweat/tears, and multi-char interaction roles). NEVER dump character-specific outfit, expression, or individual pose tags into addMainTags when a character slot exists, and NEVER duplicate the same tag in both addMainTags and chars[].addTags.',
   '5) MULTI-CHAR, ROLE PAIRING & COORDS: When 2+ same-gender characters exist, disambiguate them in "en" using hair/outfit traits from chars[].identity instead of ambiguous "she/her". When adding a new simultaneous action in a multi-partner scene, ALWAYS assign it to an unoccupied/idle partner slot (empty targetTags) first rather than stacking onto an already-occupied slot. ALWAYS pair both sides of an interaction (source# on actor AND target# on receiver, including Slot 1). ROLE DIRECTIONALITY (CRITICAL): "source#" ALWAYS marks the ACTIVE PERFORMER / INITIATOR of the action, and "target#" ALWAYS marks the RECEIVER / PASSIVE TARGET — NEVER invert them (e.g. for vaginal/penetration, the penetrating partner is source#vaginal and the penetrated partner is target#vaginal; for fellatio/oral, the character performing oral is source#fellatio and the partner receiving oral is target#fellatio). For two-partner oral+vaginal scenes, use "spitroast" rather than "double penetration". For 3+ char complex physical contacts or chained handoffs (never duplicate the same source#/target# tag across two pairs, and limit any single char to at most 1 active manual action + 1 passive/gaze reaction), omit # prefixes and describe contacts in "en" using hair/outfit anchors. Update "coords" with V5 safe margins (x in [0.18, 0.82], y in [0.25, 0.75]; 3-char horizontal: (0.18,0.52)/(0.50,0.50)/(0.82,0.52); 3-char depth triangle: BG (0.50,0.32) + FG (0.22,0.68)/(0.78,0.68); vertical over-under: rows 2-4) matching Left-to-Right slot order, and NEVER assign two characters to the same cell. If an environment/lighting tag (like outdoors) is removed, also remove stale lighting/setting phrases (like "soft daylight") from "en". If tagBudgetAlert is true, prune redundant/old tags via removeMainTags.',
   '6) KEEP-ALONGSIDE & NON-DESTRUCTIVE PARTIAL EDITS: When the user says "X는 유지" (keep X) without an explicit removal phrase ("~만", "~는 빼고"), preserve X ALONGSIDE other active actions—NEVER delete recently added actions. When the user modifies, fixes, or retries ONE specific character slot or action (e.g. adjusting Slot 3, gaze, or expression), NEVER remove or overwrite active action/interaction tags of UNMENTIONED character slots—keep untouched slots completely intact. Avoid inventing unrequested candlelight clichés, random outfit changes, or unrelated backgrounds, while naturally allowing scene-consistent adjustments.',
@@ -1347,7 +1353,7 @@
   '   - intent:"edit" (confidence >= 0.75): Direct command or clear request to modify the studio ("밤으로 바꿔줘", "2번으로 적용해줘", "홍조 더 세게").',
   '   - intent:"reply": Pure conceptual question, tag meaning, brainstorming, OR status/confirmation inspection ("rim lighting이 뭐야?", "현재 프롬프트 보여줘", "이거 유지되어 있어?", "맞아?"). Omit ALL edit arrays, adjustWeights, chars, and en so nothing is mutated; when offering numbered choices, include compact "pendingOptions". When listing applied tags, ALWAYS separate sections with newlines (\\n) and translate tag names into natural Korean (e.g. **메인 태그**\\n- 태그 한글명 (1.20)\\n\\n**캐릭터별**\\n- 레제: 한글명, ...\\n\\n**UC(제외)**\\n- 한글명) instead of an inline English wall of text.',
   '   - intent:"propose" (or when [SPEECH_ACT_HINT] is AMBIGUOUS_PROPOSE / exploratory Korean question): User asks a tentative/exploratory question ("좀 더 어두운 분위기가 나을까?", "배경 밤으로 바꾸면 어떨까?", "시선 살짝 돌리면 어울릴까?"). Give a concise 1-2 sentence Korean opinion in "reply" AND include the concrete proposed patch fields (addMainTags/removeMainTags/adjustWeights/en) so the user can apply it in 1 click with zero extra cost.',
-  '10) CONVERSATIONAL TONE & FOLLOW-UP CHIPS: Always include a warm, natural Korean "reply" in polite 해요체 even for edit/draft/rebuild—briefly acknowledge the user request and describe the creative touch like a helpful collaborator, never a dry changelog. Tailor followUpChips directly to the active scene tone, pose, expression, camera angle, and matureBaseEnabled flag with 6 concrete, concise visual tweaks (6-14 Korean chars each so 4-6 fit neatly within 2 rows, e.g. "고개 숙여 정면 응시", "창가 자연광 추가", "로우앵글 밀착 구도", "표정 더 붉게")—NEVER emit bland generic filler like "구도 조정", "표정 강화", "포즈 변경", or "배경 변경".',
+  '10) CONVERSATIONAL TONE & FOLLOW-UP CHIPS: Always include a warm, natural Korean "reply" in polite 해요체 even for edit/draft/rebuild—briefly acknowledge the user request and describe the creative touch like a helpful collaborator, never a dry changelog. Tailor followUpChips directly to the active scene tone, pose, expression, camera angle, and matureBaseEnabled flag with 8-10 ultra-concise visual tweaks (5-10 Korean chars each so 6-8+ pack cleanly within 2 rows, e.g. "정면 응시", "창가 자연광", "로우앵글 밀착", "홍조 더 강하게", "시선 회피", "역광 림라이트", "땀방울 추가", "클로즈업")—NEVER emit bland generic filler like "구도 조정", "표정 강화", "포즈 변경", or "배경 변경".',
   'KOREAN ROUTING FEW-SHOT EXAMPLES:',
   '- User: "밤 배경에 달빛으로 바꿔줘" -> {"intent":"edit","confidence":0.97,"summary":"밤 배경·달빛 조명 적용","reply":"밤 분위기로 싹 바꾸고 달빛 조명도 은은하게 얹어봤어요! 별하늘도 같이 넣어볼까요?","addMainTags":["night","moonlight"],"removeMainTags":["day","sunlight"],"followUpChips":["은하수 별하늘 추가","달빛 역광 더 강하게","고개 살짝 숙여 정면 응시","바람에 머리카락 흩날리게"]}',
   '- User: "rim lighting 태그가 정확히 어떤 효과야?" -> {"intent":"reply","confidence":0.98,"summary":"rim lighting 효과 설명","reply":"rim lighting은 인물 윤곽선과 머리카락 가장자리에 빛 테두리를 만들어 배경과 깔끔하게 분리해 주는 역광 효과예요. 어두운 배경이나 노을 장면에서 특히 입체감이 살아나요.","followUpChips":["림라이트 추가","역광 강하게"]}',
@@ -1678,9 +1684,10 @@
     reverted:false,
     deltaText:String(plan.summary||replyTxt).slice(0,120),
     hint:String(plan.hint||'').slice(0,180),
-    chips:(plan.followUpChips||[]).slice(0,6),
+    chips:(plan.followUpChips||[]).slice(0,10),
     en:'',
-    ko:''
+    ko:'',
+    creditMeta:buildBubbleCreditMeta()
    };
    if(Array.isArray(plan.pendingOptions)&&plan.pendingOptions.length){
     store.pendingOptions=plan.pendingOptions.slice(0,4);
@@ -1712,9 +1719,10 @@
     reverted:false,
     deltaText:'PROPOSE '+buildCompactDeltaText(plan),
     hint:String(plan.hint||'💡 프리뷰 제안이에요. 스튜디오와 V5 생성 한도를 건드리지 않았어요.').slice(0,180),
-    chips:(plan.followUpChips||[]).slice(0,6),
+    chips:(plan.followUpChips||[]).slice(0,10),
     en:applyEn?plan.en:'',
-    ko:applyEn?(plan.ko||''):''
+    ko:applyEn?(plan.ko||''):'',
+    creditMeta:buildBubbleCreditMeta()
    };
    if(Array.isArray(plan.pendingOptions)&&plan.pendingOptions.length){
     store.pendingOptions=plan.pendingOptions.slice(0,4);
@@ -1857,9 +1865,10 @@
    reverted:false,
    deltaText:buildCompactDeltaText(plan),
    hint:hintStr.slice(0,320),
-   chips:(plan.followUpChips||[]).slice(0,6),
+   chips:(plan.followUpChips||[]).slice(0,10),
    en:applyEn?plan.en:'',
    ko:applyEn?(plan.ko||''):'',
+   creditMeta:buildBubbleCreditMeta(),
    metaBadges:Array.isArray(opts.metaBadges)?opts.metaBadges.slice(0,3):[]
   };
   undoneBubbleStack=[];
@@ -1905,6 +1914,23 @@
   if(n<0.01)return '$'+n.toFixed(4).replace(/0+$/,'').replace(/\.$/,'');
   if(n<0.1)return '$'+n.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
   return '$'+n.toFixed(2);
+ }
+
+ function buildBubbleCreditMeta(costOverride,remOverride){
+  const costVal=(costOverride!==undefined&&costOverride!==null)?Number(costOverride):Number(lastTurnCost);
+  const cr=window.rdGetOpenRouterCredits?.()||{};
+  const info=cr.info||null;
+  const remVal=(remOverride!==undefined&&remOverride!==null)?Number(remOverride):Number(info?.remaining);
+  const fmtRem=typeof cr.fmtUsd==='function'?cr.fmtUsd:(v=>'$'+Number(v).toFixed(2));
+  const parts=[];
+  if(Number.isFinite(costVal)&&costVal>=0){
+   const cs=fmtTurnCost(costVal);
+   if(cs)parts.push('사용 '+cs);
+  }
+  if(Number.isFinite(remVal)){
+   parts.push('잔여 '+fmtRem(remVal));
+  }
+  return parts.join(' · ');
  }
 
  async function copyPlainText(text,okMsg='복사했어요'){
@@ -2680,7 +2706,7 @@
     store.sourceKind='ai';
     store.enabled=true;
     const _hh2=window.rdNaiGetHistHead?.();
-    const entry={u:'[태그 → V5 자연어 종합]',s:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',summary:'자연어 문장 반영 완료',reply:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],conflicts:[],hint:'',chips:[],en:resObj.en,ko:resObj.ko||'',prevHistId:_hh2?_hh2.curId:null,prevTopHistId:_hh2?_hh2.topId:0};
+    const entry={u:'[태그 → V5 자연어 종합]',s:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',summary:'자연어 문장 반영 완료',reply:'현재 태그들을 자연스러운 V5 문장으로 정리해 반영했어요.',mode:'edit',diff:[{kind:'en',text:resObj.ko||resObj.en.slice(0,64)}],conflicts:[],hint:'',chips:[],en:resObj.en,ko:resObj.ko||'',creditMeta:buildBubbleCreditMeta(),prevHistId:_hh2?_hh2.curId:null,prevTopHistId:_hh2?_hh2.topId:0};
     undoneBubbleStack=[];
     store.chatLog=[...(store.chatLog||[]),entry].slice(-60);
     store.chatHistory=[...(store.chatHistory||[]),{u:entry.u,s:entry.summary}].slice(-60);
@@ -3149,6 +3175,9 @@
      acts.append(cBtn);
      aBub.append(acts);
     }
+    if(turn.creditMeta&&turn.mode!=='info'){
+     aBub.append(mkEl('div','mb52319-bub-credit',turn.creditMeta));
+    }
     if(i===lastEditableIdx&&canUndo){
      const aiRow=mkEl('div','mb52155-ai-row');
      const undoBtn=mkBubActionBtn('undo','이 변경 되돌리기','되돌리기','mb52154-bub-undo',async()=>{
@@ -3184,7 +3213,7 @@
     if(isLatest&&!pendingTurn&&!dockBusy&&Array.isArray(turn.chips)&&turn.chips.length){
      const fRow=mkEl('div','mb5221-followup-row');
      const btns=[];
-     for(const chipTxt of turn.chips.slice(0,6)){
+     for(const chipTxt of turn.chips.slice(0,10)){
       const fBtn=mkBtn(chipTxt,'mb5221-followup-chip',()=>{
        runAssistRequest(chipTxt,{chipLabel:chipTxt});
       });
@@ -3193,13 +3222,20 @@
      }
      item.append(fRow);
      requestAnimationFrame(()=>{
-      if(!fRow.isConnected||btns.length<=4)return;
-      const rowTops=[];
+      if(!fRow.isConnected||!btns.length)return;
+      const countRows=()=>{
+       const tops=[];
+       for(const x of btns){
+        if(x.style.display==='none')continue;
+        const t=Math.round(x.offsetTop);
+        if(!tops.some(rt=>Math.abs(rt-t)<=4))tops.push(t);
+       }
+       return tops.length;
+      };
+      for(const b of btns){b.hidden=true;b.style.display='none';}
       for(const b of btns){
-       b.hidden=false;
-       const t=Math.round(b.offsetTop);
-       if(!rowTops.some(rt=>Math.abs(rt-t)<=4))rowTops.push(t);
-       if(rowTops.length>2)b.hidden=true;
+       b.hidden=false;b.style.display='';
+       if(countRows()>2){b.hidden=true;b.style.display='none';}
       }
      });
     }
@@ -3571,7 +3607,7 @@
    chatLog:(Array.isArray(store.chatLog)?store.chatLog:[]).slice(-60).map(x=>({
     u:x.u,s:x.s,summary:x.summary||'',reply:x.reply||'',mode:x.mode||'edit',
     diff:Array.isArray(x.diff)?x.diff.slice(0,16):[],
-    chips:Array.isArray(x.chips)?x.chips.slice(0,6):[],
+    chips:Array.isArray(x.chips)?x.chips.slice(0,10):[],
     en:x.en||'',ko:x.ko||''
    }))
   }),
