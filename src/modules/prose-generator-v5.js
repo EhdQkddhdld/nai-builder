@@ -127,7 +127,7 @@
    const pendingOptionsAge=freshBoot?0:(Number.isFinite(Number(raw?.pendingOptionsAge))?Math.max(0,Number(raw?.pendingOptionsAge)):0);
    const sessionId=(!freshBoot&&typeof raw?.sessionId==='string'&&raw.sessionId.trim())?raw.sessionId.trim().slice(0,128):makeSessionUuid();
    return {
-    enabled:freshBoot?false:(raw?.enabled===true),
+    enabled:freshBoot?true:(raw?.enabled!==false),
     density:raw?.density==='rich'?'rich':'concise',
     tone:raw?.tone==='detailed'?'detailed':'natural',
     mode:raw?.mode==='translate'?'translate':'director',
@@ -149,7 +149,7 @@
     selected:freshBoot?{}:(raw?.selected&&typeof raw.selected==='object'?raw.selected:{})
    };
   }catch(_){
-   return {enabled:false,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,autoGen:false,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],chatLog:[],pendingOptions:[],pendingOptionsAge:0,sessionId:makeSessionUuid(),selected:{}};
+   return {enabled:true,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,autoGen:false,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],chatLog:[],pendingOptions:[],pendingOptionsAge:0,sessionId:makeSessionUuid(),selected:{}};
   }
  }
 
@@ -3427,8 +3427,10 @@
       btns.push(fBtn);
      }
      item.append(fRow);
-     requestAnimationFrame(()=>{
+     const packChips=()=>{
       if(!fRow.isConnected||!btns.length)return;
+      const streamH=r.stream?.clientHeight||280;
+      const maxRows=streamH<210?1:(streamH>=380?3:2);
       const countRows=()=>{
        const tops=[];
        for(const x of btns){
@@ -3441,9 +3443,20 @@
       for(const b of btns){b.hidden=true;b.style.display='none';}
       for(const b of btns){
        b.hidden=false;b.style.display='';
-       if(countRows()>2){b.hidden=true;b.style.display='none';}
+       if(countRows()>maxRows){b.hidden=true;b.style.display='none';}
       }
-     });
+     };
+     requestAnimationFrame(packChips);
+     if(typeof ResizeObserver==='function'&&r.stream){
+      try{if(r.stream._mb52322ChipObs){r.stream._mb52322ChipObs.disconnect();}}catch(_){}
+      let rafId=0;
+      const obs=new ResizeObserver(()=>{
+       if(rafId)cancelAnimationFrame(rafId);
+       rafId=requestAnimationFrame(()=>{rafId=0;packChips();});
+      });
+      obs.observe(r.stream);
+      r.stream._mb52322ChipObs=obs;
+     }
     }
     r.stream.append(item);
    }
@@ -3529,7 +3542,7 @@
   store.customText='';
   store.koBackText='';
   store.sourceKind='';
-  store.enabled=false;
+  store.enabled=true;
   dockStatusMsg='';
   dockStatusKind='muted';
   saveStore();
