@@ -1091,7 +1091,7 @@
   for(const c of (Array.isArray(raw?.followUpChips)?raw.followUpChips:[]).slice(0,5)){
    const s=String(c||'').replace(/^[\s•·✦\-]+/,'').trim().slice(0,22);
    if(s.length>=2&&!seenChip.has(s)){seenChip.add(s);followUpChips.push(s);}
-   if(followUpChips.length>=3)break;
+   if(followUpChips.length>=4)break;
   }
 
   return {
@@ -1114,7 +1114,7 @@
   '- [MODE: COORDS_ONLY]: Do NOT modify mainTags, UC, or prose. Focus ONLY on optimal 5x5 grid cells ("A1"-"E5") or continuous normalized x/y (0.1-0.9), gaze tags, and interaction roles ("source"|"target"|"mutual") for all character slots.',
   'OUTPUT CONTRACT (SPARSE JSON ONLY — NO MARKDOWN FENCES, NO COMMENTARY):',
   'Return a single valid JSON object. OMIT any empty arrays, empty strings, or unchanged fields to minimize output tokens.',
-  'Core keys: {"intent":"edit|reply|propose","confidence":0.95,"summary":"concise Korean summary (<=42 chars)","reply":"warm, natural Korean conversational response in polite 해요체 (1-2 short sentences, <=260 chars for edit/draft/rebuild; 1-5 sentences, <=600 chars for reply/propose)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"updated V5 English prose ONLY when needed","ko":"natural Korean translation of en (ALWAYS include whenever en is non-empty)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["superseded existing tag"],"adjustWeights":[{"tag":"bare english tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC tag"],"ucRemove":["existing UC tag"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"english tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"option label","tags":["tag1","tag2"]}],"followUpChips":["2-3 short Korean next-step buttons (<=14 chars) matched to the active scene mood, framing, expression, pose, and matureBaseEnabled context"]}.',
+  'Core keys: {"intent":"edit|reply|propose","confidence":0.95,"summary":"concise Korean summary (<=42 chars)","reply":"warm, natural Korean conversational response in polite 해요체 (1-2 short sentences, <=260 chars for edit/draft/rebuild; 1-5 sentences, <=600 chars for reply/propose)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"updated V5 English prose ONLY when needed","ko":"natural Korean translation of en (ALWAYS include whenever en is non-empty)","addMainTags":["english danbooru/NAI tag"],"removeMainTags":["superseded existing tag"],"adjustWeights":[{"tag":"bare english tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC tag"],"ucRemove":["existing UC tag"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"english tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["per-char anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"option label","tags":["tag1","tag2"]}],"followUpChips":["3-4 short Korean next-step buttons (<=15 chars) matched to the active scene mood, framing, expression, pose, and spicy/mature tone"]}.',
   'KO TRANSLATION RULE: Whenever "en" is non-empty, ALWAYS include its crisp, concise Korean translation in "ko" (same 1-3 tight factual sentences, zero literary bloat) so the user reads Korean directly in chat. Use official Korean series/character names ("Honkai: Star Rail"->"붕괴: 스타레일", "Zenless Zone Zero"->"젠레스 존 제로", "Blue Archive"->"블루 아카이브", "Arknights"->"명일방주")—NEVER mistranslate titles. Omit both "en" and "ko" when prose is unchanged.',
   'STRICT NOVELAI DIFFUSION V5 RULES:',
   '1) STYLE IMMUTABILITY & META FILTER: NEVER add, remove, re-weight, or UC-suppress ANY tag belonging to the active art style (style tags are 100% immutable). NEVER include meta/quality/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) and NEVER modify art style or base character identity. If activeRefs is present in Studio State, do NOT overwrite or redundantly restate reference-locked character appearance/outfit.',
@@ -1463,7 +1463,7 @@
     reverted:false,
     deltaText:String(plan.summary||replyTxt).slice(0,120),
     hint:String(plan.hint||'').slice(0,180),
-    chips:(plan.followUpChips||[]).slice(0,3),
+    chips:(plan.followUpChips||[]).slice(0,4),
     en:'',
     ko:''
    };
@@ -1666,7 +1666,128 @@
  /* ================= OPTION B: INLINE SPLIT MINI-CHAT DOCK + ALWAYS-ON 1-LINE BAR ================= */
  const CHAT_PLACEHOLDER='AI와 편하게 대화해 보세요…';
  const CHAT_EMPTY_HINT='어떤 장면을 그려볼까요? 편하게 말로 설명해 보세요.';
- const CHAT_STARTER_CHIPS=['지금 구도 피드백해줘','분위기 아이디어 3개 추천','현재 프롬프트 보여줘'];
+ const CHAT_STARTER_POOL=[
+  '관능적인 침실 분위기 연출',
+  '은밀한 시선 클로즈업 구도',
+  '시스루 란제리 무드 추천',
+  '젖은 셔츠·빗속 밀착 씬',
+  '어깨 드러낸 도발적 포즈',
+  '목욕 직후 수증기 실루엣',
+  '침대 위 나른한 하이앵글',
+  '로우앵글 글래머 구도 추천',
+  '붉어진 볼·촉촉한 눈빛 연출',
+  '아슬아슬한 의상 디테일 추가',
+  '은은한 간접조명 야간 무드',
+  '뒤돌아보는 매혹적 백뷰',
+  '거울 앞 속옷 피팅 컨셉',
+  '살짝 흐트러진 셔츠 연출',
+  '밀착 2인 스킨십 구도 추천',
+  '바니걸·스타킹 포인트 연출',
+  '비키니·물방울 하이라이트',
+  '끈적한 네온 밤거리 무드',
+  '침실 커튼 사이 역광 씬',
+  '요염한 다리 꼬기 전신 샷',
+  '입술 강조 초근접 포트레이트',
+  '지금 구도 수위 한 단계 업',
+  '더 아찔한 앵글로 바꿔줘',
+  '지금 구도 피드백해줘',
+  '분위기 아이디어 3개 추천',
+  '현재 프롬프트 보여줘'
+ ];
+ const CHAT_STARTER_COUNT=6;
+ const CHAT_STARTER_CACHE_KEY='mb52313_ai_starters_v1';
+ let activeStarterChips=[];
+ let starterStartupFired=false;
+ let starterAiAbort=null;
+ let starterLastAt=0;
+ function sanitizeStarterList(arr){
+  const out=[],seen=new Set();
+  for(const raw of (Array.isArray(arr)?arr:[])){
+   const s=String(raw||'').replace(/^[\s•·✦\-\d.)]+/,'').replace(/["'“”‘’]/g,'').trim().slice(0,22);
+   if(s.length>=4&&!seen.has(s)){seen.add(s);out.push(s);}
+   if(out.length>=CHAT_STARTER_COUNT)break;
+  }
+  return out;
+ }
+ function loadCachedStarterChips(){
+  try{
+   const raw=JSON.parse(localStorage.getItem(CHAT_STARTER_CACHE_KEY)||'null');
+   const clean=sanitizeStarterList(raw?.chips);
+   if(clean.length===CHAT_STARTER_COUNT)return clean;
+  }catch(_){}
+  return [];
+ }
+ function saveCachedStarterChips(chips){
+  try{localStorage.setItem(CHAT_STARTER_CACHE_KEY,JSON.stringify({ts:Date.now(),chips}));}catch(_){}
+ }
+ function rollStarterChips(prev){
+  const pool=CHAT_STARTER_POOL.slice();
+  for(let i=pool.length-1;i>0;i--){
+   const rnd=(typeof crypto!=='undefined'&&crypto.getRandomValues)?crypto.getRandomValues(new Uint32Array(1))[0]:((Date.now()^((i+1)*2654435761))>>>0);
+   const j=rnd%(i+1);
+   const tmp=pool[i];pool[i]=pool[j];pool[j]=tmp;
+  }
+  const prevSet=new Set(Array.isArray(prev)?prev:[]);
+  const fresh=pool.filter(x=>!prevSet.has(x));
+  const picked=fresh.slice(0,CHAT_STARTER_COUNT);
+  if(picked.length<CHAT_STARTER_COUNT){
+   for(const x of pool){if(picked.length>=CHAT_STARTER_COUNT)break;if(!picked.includes(x))picked.push(x);}
+  }
+  activeStarterChips=picked;
+  return activeStarterChips;
+ }
+ async function refreshAiStarterChips(reason='startup'){
+  const logs=Array.isArray(store?.chatLog)?store.chatLog:[];
+  if(reason==='afterGen'&&logs.length>0)return false;
+  if(dockBusy||pendingTurn)return false;
+  const cfg=getAiCfg();
+  if(!cfg||!cfg.endpoint||!cfg.model)return false;
+  const isOR=/openrouter\.ai/i.test(cfg.endpoint);
+  if(isOR&&!cfg.key)return false;
+  const now=Date.now();
+  if(now-starterLastAt<1500&&reason!=='reset')return false;
+  starterLastAt=now;
+  try{starterAiAbort?.abort();}catch(_){}
+  const ac=new AbortController();
+  starterAiAbort=ac;
+  const sum=window.rdGetStudioQuickSummary?.();
+  const stLbl=sum?.filled?.style?String(sum.labels?.style||'').trim():'';
+  const chLbl=sum?.filled?.char?String(sum.labels?.char||'').trim():'';
+  const prevChips=activeStarterChips.slice(0,CHAT_STARTER_COUNT);
+  const sys='You generate 6 fresh, alluring, creative Korean prompt-chip suggestions for an anime illustration studio (NovelAI V5). Mix bold/sensual/intimate moods, outfits, provocative camera angles, steamy lighting, and pose/expression ideas. Keep each chip concise Korean (8-16 chars, no numbering, no emoji, no quotes). Return ONLY valid JSON: {"chips":["...","...","...","...","...","..."]}.';
+  const usr='Trigger: '+reason
+   +(stLbl?('\nArt style: '+stLbl):'')
+   +(chLbl?('\nCharacter: '+chLbl):'')
+   +(prevChips.length?('\nAvoid repeating: '+prevChips.join(', ')):'')
+   +'\nReturn 6 brand-new diverse Korean chips in JSON.';
+  const parseChips=(txt)=>{
+   try{
+    const m=String(txt||'').match(/\{[\s\S]*\}/);
+    const obj=JSON.parse(m?m[0]:String(txt||''));
+    return sanitizeStarterList(obj?.chips);
+   }catch(_){return [];}
+  };
+  try{
+   let res=await callOpenRouterChat(cfg,{system:sys,user:usr,temperature:0.95,maxTokens:240,timeoutMs:12000,signal:ac.signal,skipCreditRefresh:true,jsonMode:'object',returnMeta:true});
+   let chips=parseChips(typeof res==='string'?res:res?.text);
+   if(chips.length<CHAT_STARTER_COUNT&&isOR&&String(res?.model||cfg.model||'').toLowerCase()!==REFUSAL_FALLBACK_MODEL){
+    const fbCfg={...cfg,model:REFUSAL_FALLBACK_MODEL};
+    res=await callOpenRouterChat(fbCfg,{system:sys,user:usr,temperature:0.95,maxTokens:240,timeoutMs:12000,signal:ac.signal,skipCreditRefresh:true,jsonMode:'object',returnMeta:true});
+    chips=parseChips(typeof res==='string'?res:res?.text);
+   }
+   if(ac.signal.aborted||chips.length<CHAT_STARTER_COUNT)return false;
+   activeStarterChips=chips;
+   saveCachedStarterChips(chips);
+   const curLogs=Array.isArray(store?.chatLog)?store.chatLog:[];
+   if(!curLogs.length&&!pendingTurn)paintAssistDock();
+   return true;
+  }catch(_){
+   return false;
+  }finally{
+   if(starterAiAbort===ac)starterAiAbort=null;
+  }
+ }
+ window.rdRefreshAiStarters=(reason)=>refreshAiStarterChips(reason);
  let dockEl=null,dockOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let pendingTurn=null,lastRenderedLogLen=-1;
  let dockRefs=null;
@@ -2193,7 +2314,7 @@
    if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(doReset);
    else doReset();
    if(undoBefore&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(undoBefore);
-   store.chatLog=[];store.chatHistory=[];store.pendingOptions=[];store.pendingOptionsAge=0;
+   store.chatLog=[];rollStarterChips(activeStarterChips);setTimeout(()=>{refreshAiStarterChips('reset');},60);store.chatHistory=[];store.pendingOptions=[];store.pendingOptionsAge=0;activeStarterChips=[];
    store.dirInput='';store.customText='';store.koBackText='';store.sourceKind='';store.enabled=false;
    store.sessionId=makeSessionUuid();
    saveStore();
@@ -2705,7 +2826,16 @@
    guideRow.append(gStyle,gArrow,gChar);
    emptyWrap.append(guideRow);
    const starters=mkEl('div','mb5221-starter-row');
-   for(const sTxt of CHAT_STARTER_CHIPS){
+   if(!activeStarterChips.length){
+    const cached=loadCachedStarterChips();
+    if(cached.length===CHAT_STARTER_COUNT)activeStarterChips=cached;
+    else rollStarterChips();
+   }
+   if(!starterStartupFired){
+    starterStartupFired=true;
+    setTimeout(()=>{refreshAiStarterChips('startup');},120);
+   }
+   for(const sTxt of activeStarterChips){
     const sBtn=mkBtn(sTxt,'mb5221-starter-chip',()=>{
      runAssistRequest(sTxt,{chipLabel:sTxt});
     });

@@ -2171,15 +2171,8 @@
       await galDelete(target.map(r=>r.id));
       const remaining=await galList();
       histItems=remaining;
-      if(remaining.length){
-        const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
-        if(!curStill){
-          await showFromGallery(remaining[0].id,false,{scrollStage:false});
-        }else{
-          syncPinBtn();
-          paintHist();
-        }
-      }else{
+      const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
+      if(cur?.id!=null&&!curStill){
         if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
         cur=null;curBlob=null;
         showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>생성된 이미지가 여기에 표시돼요.</p>');
@@ -2188,9 +2181,10 @@
         if($("rd-nai-fs"))$("rd-nai-fs").disabled=true;
         if($("rd-nai-copy"))$("rd-nai-copy").disabled=true;
         if($("mb334-inpaint-btn"))$("mb334-inpaint-btn").disabled=true;if($("mb3372-cover-btn"))$("mb3372-cover-btn").disabled=true;if($("mb518-pure-fs-btn"))$("mb518-pure-fs-btn").disabled=true;
-        syncPinBtn();
-        paintHist();
+        window.rdFlowSyncRefine?.(null);
       }
+      syncPinBtn();
+      paintHist();
       galRefreshCount();
       toast("선택한 "+target.length+"장을 삭제했어요","ok");
       return {deleted:target.length};
@@ -2973,7 +2967,7 @@
         if(rec.saved&&(isRefine||nextOrigin===plan.lineage))setOrigin(null);
         plan.next=index+1;
         jobs.complete(rec);
-        showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});
+        showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});window.rdRefreshAiStarters?.("afterGen");
         if(window.rdV30Current?.()==="studio"){window.rdCloseCanvasQuickSheet?.();window.rdCloseCanvasRefine?.();window.rdOpenDesignTab?.("result");}
         stage.scrollIntoView({block:"start"});
         toast(rec.temporary?"생성 완료 · 이번 세션에만 보관":rec.saved?(isMulti?("생성 완료 ("+(index+1)+"/"+requests.length+")"):"생성 완료 · 기록에 저장"):"생성 완료 · 기록 저장 실패",rec.saved&&!rec.temporary?"ok":"warn");
@@ -5094,7 +5088,7 @@
       let rec;try{rec=await galAdd(blob,meta);rec.saved=true;}catch(e){rec={id:Date.now(),ts:Date.now(),meta,saved:false};toast(e.message,"warn");}
       jobs.complete(rec);
       if(rec.saved)setOrigin(null);
-      showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});
+      showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});window.rdRefreshAiStarters?.("afterGen");
       toast("인페인트 완료 · 기록에 저장했어요","ok");
       return true;
     }catch(e){
