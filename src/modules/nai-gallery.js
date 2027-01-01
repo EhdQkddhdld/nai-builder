@@ -2967,7 +2967,7 @@
         if(rec.saved&&(isRefine||nextOrigin===plan.lineage))setOrigin(null);
         plan.next=index+1;
         jobs.complete(rec);
-        showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});window.rdRefreshAiStarters?.("afterGen");
+        showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});
         if(window.rdV30Current?.()==="studio"){window.rdCloseCanvasQuickSheet?.();window.rdCloseCanvasRefine?.();window.rdOpenDesignTab?.("result");}
         stage.scrollIntoView({block:"start"});
         toast(rec.temporary?"생성 완료 · 이번 세션에만 보관":rec.saved?(isMulti?("생성 완료 ("+(index+1)+"/"+requests.length+")"):"생성 완료 · 기록에 저장"):"생성 완료 · 기록 저장 실패",rec.saved&&!rec.temporary?"ok":"warn");
@@ -5088,7 +5088,7 @@
       let rec;try{rec=await galAdd(blob,meta);rec.saved=true;}catch(e){rec={id:Date.now(),ts:Date.now(),meta,saved:false};toast(e.message,"warn");}
       jobs.complete(rec);
       if(rec.saved)setOrigin(null);
-      showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});window.rdRefreshAiStarters?.("afterGen");
+      showRec(rec,blob,{reveal:true});galRefreshCount();syncPinBtn();window.rdV28Complete?.("studio");window.rdV3372RefreshSub?.(false,{afterGen:true});
       toast("인페인트 완료 · 기록에 저장했어요","ok");
       return true;
     }catch(e){
