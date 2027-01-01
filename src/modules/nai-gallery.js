@@ -1035,8 +1035,8 @@
           }
         }
         if(cNeg.length){
-          const inner=cNeg.join(", ");
-          const blk="-2::"+inner+(/\d$/.test(inner)?" ::":"::");
+          const inner=cNeg.slice(0,3).join(", ");
+          const blk="-1.5::"+inner+(/\d$/.test(inner)?" ::":"::");
           cap=cap?(cap+", "+blk):blk;
         }
       }
