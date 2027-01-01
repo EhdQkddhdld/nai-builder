@@ -632,7 +632,8 @@
   const t=role?role+raw.replace(/^(?:source|target|mutual)#/i,''):raw;
   const w=Number(item?.weight);
   if(!Number.isFinite(w)||w===1)return t;
-  return item?.dotClose?(String(w)+'::'+t+', ::'):((item.rolePrefix?w.toFixed(2):String(w))+'::'+t+'::');
+  const closeSep=/\d$/.test(t)?' ::':'::';
+  return item?.dotClose?(String(w)+'::'+t+', ::'):((item.rolePrefix?w.toFixed(2):String(w))+'::'+t+closeSep);
  }
 
  function stepWeight(item,step){
@@ -10706,7 +10707,7 @@ const customGroups=readTabCustomGroups(tabId);
    if(snap&&(patch.clearSceneFirst||(Array.isArray(patch.coords)&&patch.coords.length)))snap._mbPrevCoords=prevCoords;
    let addedMain=0,removedMain=0,addedUc=0,removedUc=0,charChanges=0,coordsSet=0,weightsAdjusted=0,weightTouchedSlot=false;
    const appliedWeights=[],appliedMainAdds=[],appliedMainRems=[],appliedUcAdds=[],appliedUcRems=[],appliedCharOps=[];
-   const STANDALONE_ROLE_BLOCK_RE=/^(?:blush|blushing|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation|looking at viewer|looking back|looking away|looking to the side|looking down|looking up|eye contact|head tilt|peace sign|v|wink|pout|grin|smirk|ahegao|half-closed eyes|drooling|saliva|tongue out|biting own lip|embarrassed|flustered|nervous|shy|surprised|angry|sad|happy|frown)$/i;
+   const STANDALONE_ROLE_BLOCK_RE=/^(?:blush|blushing|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation|looking at viewer|looking back|looking away|looking to the side|looking down|looking up|eye contact|head tilt|peace sign|v|wink|pout|grin|smirk|ahegao|half-closed eyes|drooling|saliva|tongue out|biting own lip|embarrassed|flustered|nervous|shy|surprised|angry|sad|happy|frown|standing|sitting|kneeling|lying|on back|on stomach|on bed|spread legs|all fours|from behind|from side|from above|from below|leaning forward|bent over|squatting|crouching)$/i;
    if(patch.setCast&&typeof patch.setCast==='object'){
     const wantGirls=Number.isInteger(patch.setCast.girls)?Math.max(0,Math.min(6,patch.setCast.girls)):null;
     const wantBoys=Number.isInteger(patch.setCast.boys)?Math.max(0,Math.min(6,patch.setCast.boys)):null;
@@ -10927,7 +10928,7 @@ const customGroups=readTabCustomGroups(tabId);
      else if(wItem.op==='add'&&Number.isFinite(Number(wItem.value)))rawNext=curW+Number(wItem.value);
      else if(wItem.weight!==null&&wItem.weight!==undefined&&Number.isFinite(Number(wItem.weight)))rawNext=Number(wItem.weight);
      else rawNext=curW+Number(wItem.delta||0);
-     const nextW=setLiveWeight(rawNext);
+     const nextW=(rawNext<0)?Math.max(-2.5,Math.min(-0.2,Math.round(rawNext*20)/20)):setLiveWeight(rawNext);
      if(Math.abs(nextW-curW)<0.005)return true;
      if(inlineM)hit.tag=inlineM[2].trim();
      hit.weight=nextW;
@@ -10958,7 +10959,8 @@ const customGroups=readTabCustomGroups(tabId);
     if(!done){
      const rUp=window.rdMb401Codex.resolveDirectorTag(wItem?.tag,'action');
      if(rUp.valid&&!isStyleProtected(rUp.tag)){
-      const targetW=setLiveWeight(wItem.op==='set'&&Number.isFinite(Number(wItem.value))?Number(wItem.value):(1+Number(wItem.value||wItem.delta||0)));
+      const _rawW=wItem.op==='set'&&Number.isFinite(Number(wItem.value))?Number(wItem.value):(1+Number(wItem.value||wItem.delta||0));
+      const targetW=(_rawW<0)?Math.max(-2.5,Math.min(-0.2,Math.round(_rawW*20)/20)):setLiveWeight(_rawW);
       if(sIdx>=0&&sIdx<castSlots.length){
        const sl=castSlots[sIdx];
        if(!sl.targets)sl.targets={};
