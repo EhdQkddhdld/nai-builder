@@ -2597,14 +2597,7 @@
         }else{
           syncPinBtn();paintHist();
         }
-      }else if(remaining.length){
-        const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
-        if(!curStill){
-          await showFromGallery(remaining[0].id,false,{scrollStage:false,quiet:true});
-        }else{
-          syncPinBtn();paintHist();
-        }
-      }else if(toRemove.length){
+      }else if(prevNum===null||toRemove.length||!(cur?.id!=null&&remaining.some(r=>r.id===cur.id))){
         if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
         cur=null;curBlob=null;
         showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>생성된 이미지가 여기에 표시돼요.</p>');
@@ -2613,6 +2606,8 @@
         if($("rd-nai-fs"))$("rd-nai-fs").disabled=true;
         if($("rd-nai-copy"))$("rd-nai-copy").disabled=true;
         if($("mb334-inpaint-btn"))$("mb334-inpaint-btn").disabled=true;if($("mb3372-cover-btn"))$("mb3372-cover-btn").disabled=true;if($("mb518-pure-fs-btn"))$("mb518-pure-fs-btn").disabled=true;
+        syncPinBtn();paintHist();
+      }else{
         syncPinBtn();paintHist();
       }
       galRefreshCount();
