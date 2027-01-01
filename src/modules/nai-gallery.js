@@ -1285,6 +1285,7 @@
       if(rec)rec.pinned=!!on;
     }
     if(rec&&prevRec?.id===id){prevRec.pinned=rec.pinned;syncPreviewActions();}
+    if(rec){try{window.MB_PROSE_V5?.syncPinnedRecipe?.(rec,Boolean(rec.pinned));}catch(_){}}
     return rec;
   }
   async function galSetNote(id,note){
@@ -4654,7 +4655,7 @@
         galRefreshCount();
       }
       paintFsHud();
-      toast(rec.pinned?"갤러리에 핀 했어요":"갤러리에서 뺐어요","ok");
+      const _lc=window.MB_PROSE_V5?.getLearnedStats?.()?.recipes||0;toast(rec.pinned?("갤러리에 핀 했어요"+(_lc?" · 자동 학습 ("+_lc+"건)":"")):"갤러리에서 뺐어요","ok");
     });
     inp.addEventListener("click",async()=>{
       const rec=fsCurrentRec();if(!rec)return;
@@ -4964,7 +4965,7 @@
     if(t.closest("#rd-gv-reuse")){const rp=$("rd-gv-reuse-pop");if(rp)rp.hidden=true;reuseSettings(r.meta,false,r.id);return;}
     if(t.closest("#rd-gv-reuse-seed")){const rp=$("rd-gv-reuse-pop");if(rp)rp.hidden=true;reuseSettings(r.meta,true,r.id);return;}
     if(t.closest("#rd-gv-cover")){const ms=$("rd-gv-more-sheet");if(ms)ms.hidden=true;if(!cur||cur.id!==r.id){try{await showFromGallery(r.id);}catch(_){return;}}viewClose();window.rdV30Route?.("studio");setTimeout(()=>{$("mb3372-cover-btn")?.click();},40);return;}
-    if(t.closest("#rd-gv-pin")){const rec=await galSetPinned(r.id,!r.pinned);if(!rec){toast("기록 또는 저장 상태를 확인해 주세요.","warn");return;}r.pinned=rec.pinned;if(cur&&cur.id===r.id){cur.pinned=r.pinned;syncPinBtn();}await galPaint();if(libMode==="gal"&&!r.pinned){if(!galItems.length){viewClose();return;}viewOpen(Math.min(galIdx,galItems.length-1));}else viewOpen(galItems.findIndex(x=>x.id===r.id));toast(r.pinned?"갤러리에 핀 했어요":"갤러리에서 뺐어요","ok");return;}
+    if(t.closest("#rd-gv-pin")){const rec=await galSetPinned(r.id,!r.pinned);if(!rec){toast("기록 또는 저장 상태를 확인해 주세요.","warn");return;}r.pinned=rec.pinned;if(cur&&cur.id===r.id){cur.pinned=r.pinned;syncPinBtn();}await galPaint();if(libMode==="gal"&&!r.pinned){if(!galItems.length){viewClose();return;}viewOpen(Math.min(galIdx,galItems.length-1));}else viewOpen(galItems.findIndex(x=>x.id===r.id));const _lc2=window.MB_PROSE_V5?.getLearnedStats?.()?.recipes||0;toast(r.pinned?("갤러리에 핀 했어요"+(_lc2?" · 자동 학습 ("+_lc2+"건)":"")):"갤러리에서 뺐어요","ok");return;}
     if(t.closest("#rd-gv-del")){if(!await rdConfirm({title:"삭제 확인",body:"이 그림을 삭제할까요? 되돌릴 수 없어요.",confirmText:"삭제",danger:true}))return;const i=galIdx;try{await galDelete([r.id]);}catch(error){toast(error.message,"warn");return;}await galPaint();toast("삭제했어요","ok");if(!galItems.length){viewClose();return;}viewOpen(Math.min(i,galItems.length-1));return;}
   });
   document.addEventListener("keydown",ev=>{

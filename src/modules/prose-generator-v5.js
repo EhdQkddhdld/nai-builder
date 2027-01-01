@@ -1326,6 +1326,203 @@
  }
 
  /* Phase 2: 100% Immutable Static System Prefix (>=1,100 tokens) for maximum OpenRouter Prompt Caching */
+ /* v5.23.21: App-dedicated local learning DB (verified recipes + reverted avoid patterns) */
+ const LEARN_RECIPES_KEY='mb52321_learned_recipes_v1';
+ const LEARN_AVOID_KEY='mb52321_learned_avoid_v1';
+ let learnSeq=0;
+ const LEARN_BUCKETS=[
+  ['cam_below',/아래에서\s*위|로우\s*앵글|밑에서|올려다|from below|low angle|worm/i],
+  ['cam_above',/위에서\s*아래|하이\s*앵글|내려다|부감|머리\s*위|from above|high angle|overhead|top-down/i],
+  ['cam_diag',/대각선|기울|더치|dutch angle|tilted/i],
+  ['cam_behind',/뒤에서|뒷모습|백뷰|from behind|rear/i],
+  ['cam_side',/옆에서|측면|옆모습|from side|profile/i],
+  ['zoom_in',/클로즈업|당기|가까이|확대|포커스|close-up|focus/i],
+  ['xray_cut',/x-?ray|엑스레이|단면|투시|인셋|cross-section|cutaway/i],
+  ['pose_lie',/눕|누워|바로\s*눕|옆으로\s*눕|on back|lying/i],
+  ['pose_mount',/올라타|위에서\s*하|기승|걸터|straddling|cowgirl/i],
+  ['multi_2p',/2인|둘이|남자|커플|2명|1boy/i]
+ ];
+ function readLearnList(key){
+  try{const arr=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(arr)?arr:[];}catch(_){return [];}
+ }
+ function writeLearnList(key,arr){
+  try{localStorage.setItem(key,JSON.stringify(arr));}catch(_){}
+ }
+ function extractLearnTokens(text){
+  const raw=String(text||'').toLowerCase();
+  const toks=new Set();
+  for(const [b,re] of LEARN_BUCKETS){if(re.test(raw))toks.add('B:'+b);}
+  const words=raw.match(/[가-힣]{2,}|[a-z][a-z0-9_-]{2,}/g)||[];
+  for(const w of words){
+   if(w.length<=24)toks.add(w);
+   if(toks.size>=24)break;
+  }
+  return [...toks];
+ }
+ const LEARN_PRAISE_RE=/(?:좋아|좋네|좋다|좋았|딱이야|딱이네|딱\s*좋|이거야|이거다|바로\s*이거|굿|굳|완벽|마음에\s*들|맘에\s*들|잘\s*나왔|잘나왔|성공|오케이|ㅇㅋ|예쁘|이쁘|대박|최고|정확해|괜찮네|괜찮다|마음에들|맘에들|나이스|nice|perfect|great)/i;
+ const LEARN_NEG_RE=/(?:안\s*좋|안좋|안\s*예|안\s*이쁘|안\s*나왔|별로|아니야|아닌데|아니고|잖아|왜\s|이상해|어색|틀렸|망했|최악|실패|못\s*알아|못알아|안\s*맞|안맞|구려|이상하)/i;
+ const LEARN_BOILER_RE=/^(?:best quality|amazing quality|very aesthetic|absurdres|highres|no text|watermark|signature|lowres|worst quality|bad quality|normal quality|very displeasing|displeasing|bad anatomy|bad hands|bad feet|deformed|extra digits|missing fingers|jpeg artifacts|censored|mosaic censoring|bar censor|artist:)/i;
+ function isPositiveFeedbackText(text){
+  const s=String(text||'').trim();
+  if(!s||s.length>120)return false;
+  return LEARN_PRAISE_RE.test(s)&&!LEARN_NEG_RE.test(s);
+ }
+ function splitPromptForLearn(str,limit){
+  return String(str||'').split(',').map(x=>x.trim()).filter(x=>x&&!LEARN_BOILER_RE.test(x.replace(/^[0-9.]+::|::$/g,'').trim())).slice(0,limit);
+ }
+ function saveLearnedRecipeFromTurn(turn,source='praise'){
+  if(!turn)return null;
+  const studio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],ucCommon:[],chars:[],coords:[],activeRefs:[],style:{name:'',dotMode:false},hasImage:false};
+  const list=readLearnList(LEARN_RECIPES_KEY);
+  const enStr=String(turn.en||store.customText||'').trim();
+  const mainTags=(studio.mainTags||[]).slice(0,10).map(x=>x.weight&&Math.abs(x.weight-1)>0.01?(x.weight+'::'+x.tag+'::'):x.tag);
+  const ucCommon=(studio.ucCommon||[]).slice(0,5);
+  const coords=(studio.coords||[]).map(c=>c.cell||('S'+c.slot)).filter(Boolean);
+  const seedText=[turn.u||'',turn.s||'',mainTags.join(' '),enStr].join(' ');
+  const rec={
+   id:'lr_'+Date.now()+'_'+(++learnSeq).toString(36),
+   source,
+   ts:Date.now(),
+   intent:String(turn.u||turn.s||'성공 구도').trim().slice(0,80),
+   summary:String(turn.s||'').trim().slice(0,60),
+   charCount:Array.isArray(studio.chars)?studio.chars.length:0,
+   mainTags,
+   ucCommon,
+   coords,
+   en:enStr.slice(0,260),
+   tokens:extractLearnTokens(seedText)
+  };
+  list.unshift(rec);
+  if(list.length>60)list.length=60;
+  writeLearnList(LEARN_RECIPES_KEY,list);
+  return {rec,count:list.length};
+ }
+ function removeLearnedRecipeById(id){
+  if(!id)return 0;
+  const list=readLearnList(LEARN_RECIPES_KEY).filter(r=>r&&r.id!==id);
+  writeLearnList(LEARN_RECIPES_KEY,list);
+  return list.length;
+ }
+ function syncPinnedRecipe(galRec,isPinned){
+  if(!galRec||galRec.id==null)return {learned:false,count:readLearnList(LEARN_RECIPES_KEY).length};
+  const pinId='pin:'+String(galRec.id);
+  if(!isPinned){
+   const cnt=removeLearnedRecipeById(pinId);
+   return {learned:false,removed:true,count:cnt};
+  }
+  const meta=galRec.meta||{};
+  const snap=meta.chatSnapshot||null;
+  const chatLog=Array.isArray(snap?.chatLog)?snap.chatLog:[];
+  let lastTurn=null;
+  for(let i=chatLog.length-1;i>=0;i--){
+   const t=chatLog[i];
+   if(t&&t.mode!=='info'&&t.mode!=='reply'){lastTurn=t;break;}
+  }
+  const mainTags=splitPromptForLearn(meta.prompt||'',12);
+  const ucCommon=splitPromptForLearn(meta.uc||'',5);
+  const charsArr=Array.isArray(meta.chars)?meta.chars:[];
+  const coords=charsArr.map(c=>c&&c.coord?String(c.coord):'').filter(Boolean);
+  const enStr=String(snap?.en||'').trim();
+  const intent=String(lastTurn?.u||meta.shotLabel||meta.charName||'핀 고정 레시피').trim().slice(0,80);
+  const summary=String(lastTurn?.s||lastTurn?.summary||meta.shotLabel||'').trim().slice(0,60);
+  if(!mainTags.length&&!enStr)return {learned:false,count:readLearnList(LEARN_RECIPES_KEY).length};
+  const seedText=[intent,summary,mainTags.join(' '),enStr].join(' ');
+  const rec={
+   id:pinId,
+   source:'pin',
+   ts:Number(galRec.ts)||Date.now(),
+   intent,
+   summary,
+   charCount:charsArr.length,
+   mainTags,
+   ucCommon,
+   coords,
+   en:enStr.slice(0,260),
+   tokens:extractLearnTokens(seedText)
+  };
+  const list=readLearnList(LEARN_RECIPES_KEY).filter(r=>r&&r.id!==pinId);
+  list.unshift(rec);
+  if(list.length>60)list.length=60;
+  writeLearnList(LEARN_RECIPES_KEY,list);
+  return {learned:true,rec,count:list.length};
+ }
+ async function syncAllPinnedRecipes(){
+  try{
+   if(typeof window.rdNai?.galList!=='function')return 0;
+   const rows=await window.rdNai.galList();
+   const pinned=rows.filter(r=>r&&r.pinned).slice(0,30);
+   let added=0;
+   for(const r of pinned.reverse()){
+    const res=syncPinnedRecipe(r,true);
+    if(res.learned)added++;
+   }
+   return added;
+  }catch(_){return 0;}
+ }
+ function maybeAutoLearnFromPraise(userText){
+  if(!isPositiveFeedbackText(userText))return null;
+  const log=Array.isArray(store.chatLog)?store.chatLog:[];
+  let prevTurn=null;
+  for(let i=log.length-1;i>=0;i--){
+   const t=log[i];
+   if(t&&t.mode!=='info'&&t.mode!=='reply'){prevTurn=t;break;}
+  }
+  if(!prevTurn||prevTurn.learnedId)return null;
+  const saved=saveLearnedRecipeFromTurn(prevTurn,'praise');
+  if(!saved)return null;
+  prevTurn.learnedId=saved.rec.id;
+  saveStore();
+  window.rdToast?.('✨ 직전 레시피 자동 학습됨 (누적 '+saved.count+'건)','ok');
+  return saved;
+ }
+ function recordRevertedPattern(turn){
+  if(!turn||(!turn.u&&!turn.deltaText))return;
+  const list=readLearnList(LEARN_AVOID_KEY);
+  const intent=String(turn.u||'').trim().slice(0,80);
+  const delta=String(turn.deltaText||turn.s||'').trim().slice(0,100);
+  if(!intent&&!delta)return;
+  list.unshift({ts:Date.now(),intent,revertedDelta:delta,tokens:extractLearnTokens(intent+' '+delta)});
+  if(list.length>24)list.length=24;
+  writeLearnList(LEARN_AVOID_KEY,list);
+ }
+ function buildLearnedContextBlock(text,studio){
+  const recipes=readLearnList(LEARN_RECIPES_KEY);
+  const avoids=readLearnList(LEARN_AVOID_KEY);
+  if(!recipes.length&&!avoids.length)return '';
+  const qSeed=[text||'',...(studio?.mainTags||[]).map(x=>x.tag)].join(' ');
+  const qToks=new Set(extractLearnTokens(qSeed));
+  if(!qToks.size)return '';
+  const curChars=Array.isArray(studio?.chars)?studio.chars.length:0;
+  const scoreItem=(item,hasCharCount)=>{
+   const toks=Array.isArray(item?.tokens)?item.tokens:[];
+   let sc=0;
+   for(const t of toks){
+    if(qToks.has(t))sc+=t.startsWith('B:')?3:2;
+   }
+   if(sc>0&&hasCharCount&&item.charCount===curChars)sc+=1;
+   return sc;
+  };
+  const parts=[];
+  const topRecipes=recipes.map(r=>({r,sc:scoreItem(r,true)})).filter(x=>x.sc>=2).sort((a,b)=>b.sc-a.sc||b.r.ts-a.r.ts).slice(0,2);
+  if(topRecipes.length){
+   const lines=topRecipes.map(({r},idx)=>{
+    const bits=[`#${idx+1} intent="${r.intent}"`];
+    if(r.mainTags?.length)bits.push('tags=['+r.mainTags.slice(0,8).join(', ')+']');
+    if(r.ucCommon?.length)bits.push('uc=['+r.ucCommon.slice(0,3).join(', ')+']');
+    if(r.coords?.length)bits.push('coords=['+r.coords.join(',')+']');
+    if(r.en)bits.push('en="'+r.en.slice(0,180)+'"');
+    return bits.join(' | ');
+   });
+   parts.push('[USER_LEARNED_RECIPES] (Proven user-saved successes for similar requests; reuse effective camera/tag/prose patterns):\n'+lines.join('\n'));
+  }
+  const topAvoids=avoids.map(a=>({a,sc:scoreItem(a,false)})).filter(x=>x.sc>=2).sort((a,b)=>b.sc-a.sc||b.a.ts-a.a.ts).slice(0,2);
+  if(topAvoids.length){
+   const lines=topAvoids.map(({a},idx)=>`#${idx+1} req="${a.intent}" -> user reverted: "${a.revertedDelta}"`);
+   parts.push('[USER_AVOID_PATTERNS] (Recently reverted edits; do NOT repeat these mistakes):\n'+lines.join('\n'));
+  }
+  return parts.join('\n');
+ }
+
  const STATIC_UNIFIED_SYSTEM_PROMPT=[
   'You are the integrated NovelAI Diffusion V5 AI Assistant inside NAI Builder.',
   'Always follow the [ACTIVE_MODE], [INTENT_GUARDS], and [SPEECH_ACT_HINT] headers provided in the user message.',
@@ -1355,7 +1552,8 @@
   '   - intent:"edit" (confidence >= 0.75): Direct command or clear request to modify the studio ("밤으로 바꿔줘", "2번으로 적용해줘", "홍조 더 세게").',
   '   - intent:"reply": Pure conceptual question, tag meaning, brainstorming, OR status/confirmation inspection ("rim lighting이 뭐야?", "현재 프롬프트 보여줘", "이거 유지되어 있어?", "맞아?"). Omit ALL edit arrays, adjustWeights, chars, and en so nothing is mutated; when offering numbered choices, include compact "pendingOptions". When listing applied tags, ALWAYS separate sections with newlines (\\n) and translate tag names into natural Korean (e.g. **메인 태그**\\n- 태그 한글명 (1.20)\\n\\n**캐릭터별**\\n- 레제: 한글명, ...\\n\\n**UC(제외)**\\n- 한글명) instead of an inline English wall of text.',
   '   - intent:"propose" (or when [SPEECH_ACT_HINT] is AMBIGUOUS_PROPOSE / exploratory Korean question): User asks a tentative/exploratory question ("좀 더 어두운 분위기가 나을까?", "배경 밤으로 바꾸면 어떨까?", "시선 살짝 돌리면 어울릴까?"). Give a concise 1-2 sentence Korean opinion in "reply" AND include the concrete proposed patch fields (addMainTags/removeMainTags/adjustWeights/en) so the user can apply it in 1 click with zero extra cost.',
-  '10) CONVERSATIONAL TONE & FOLLOW-UP CHIPS: Always include a warm, natural Korean "reply" in polite 해요체 even for edit/draft/rebuild—briefly acknowledge the user request and describe the creative touch like a helpful collaborator, never a dry changelog. Tailor followUpChips directly to the active scene tone, pose, expression, camera angle, and matureBaseEnabled flag with 8-10 ultra-concise visual tweaks (5-10 Korean chars each so 6-8+ pack cleanly within 2 rows, e.g. "정면 응시", "창가 자연광", "로우앵글 밀착", "홍조 더 강하게", "시선 회피", "역광 림라이트", "땀방울 추가", "클로즈업")—NEVER emit bland generic filler like "구도 조정", "표정 강화", "포즈 변경", or "배경 변경".',
+  '9b) APP LEARNED MEMORY: When [USER_LEARNED_RECIPES] is provided, treat those saved tag/weight/prose/coord patterns as proven user-verified solutions for similar camera or composition requests. When [USER_AVOID_PATTERNS] is provided, never repeat those reverted edits.',
+ '10) CONVERSATIONAL TONE & FOLLOW-UP CHIPS: Always include a warm, natural Korean "reply" in polite 해요체 even for edit/draft/rebuild—briefly acknowledge the user request and describe the creative touch like a helpful collaborator, never a dry changelog. Tailor followUpChips directly to the active scene tone, pose, expression, camera angle, and matureBaseEnabled flag with 8-10 ultra-concise visual tweaks (5-10 Korean chars each so 6-8+ pack cleanly within 2 rows, e.g. "정면 응시", "창가 자연광", "로우앵글 밀착", "홍조 더 강하게", "시선 회피", "역광 림라이트", "땀방울 추가", "클로즈업")—NEVER emit bland generic filler like "구도 조정", "표정 강화", "포즈 변경", or "배경 변경".',
   'KOREAN ROUTING FEW-SHOT EXAMPLES:',
   '- User: "밤 배경에 달빛으로 바꿔줘" -> {"intent":"edit","confidence":0.97,"summary":"밤 배경·달빛 조명 적용","reply":"밤 분위기로 싹 바꾸고 달빛 조명도 은은하게 얹어봤어요! 별하늘도 같이 넣어볼까요?","addMainTags":["night","moonlight"],"removeMainTags":["day","sunlight"],"followUpChips":["은하수 별하늘 추가","달빛 역광 더 강하게","고개 살짝 숙여 정면 응시","바람에 머리카락 흩날리게"]}',
   '- User: "rim lighting 태그가 정확히 어떤 효과야?" -> {"intent":"reply","confidence":0.98,"summary":"rim lighting 효과 설명","reply":"rim lighting은 인물 윤곽선과 머리카락 가장자리에 빛 테두리를 만들어 배경과 깔끔하게 분리해 주는 역광 효과예요. 어두운 배경이나 노을 장면에서 특히 입체감이 살아나요.","followUpChips":["림라이트 추가","역광 강하게"]}',
@@ -1439,12 +1637,14 @@
   const proseModeHint=store.enabled
    ?'[PROSE_MODE]: ON (include concise "en" and Korean "ko" when scene changes)'
    :'[PROSE_MODE]: OFF (natural-language prose is DISABLED by user — OMIT "en" and "ko" completely and express all edits strictly through tags, chars[], coords, weights, and UC)';
+  const learnedBlock=buildLearnedContextBlock(text||defaultReq,studio);
   const userMsg=[
    `[ACTIVE_MODE]: ${activeModeTag}`,
    proseModeHint,
    `[INTENT_GUARDS]: allowEnvLight=${intents.allowEnvLight}, allowCandle=${intents.allowCandle}, allowCloth=${intents.allowCloth}, wantsTextRender=${intents.wantsTextRender}${hasPartnerHint?', singleSlotWarning=true':''}`,
    `[SPEECH_ACT_HINT]: ${preset?'DIRECTIVE':intents.speechActHint}`,
    visionBlock,
+   learnedBlock,
    'Current Studio State JSON:',
    JSON.stringify(slimState),
    compressedHist?('\nCompressed Recent Deltas (max 4):\n'+compressedHist):'',
@@ -2661,6 +2861,9 @@
   if(reqVisionMode==='reference')reqMetaBadges.push('🖼️ 레퍼런스');
   if(reqPrecision)reqMetaBadges.push('🧠 정밀');
 
+  if(!preset&&!action&&effText){
+   maybeAutoLearnFromPraise(effText);
+  }
   if(!preset&&!action&&tryHandleLocalChatCommand(text)){
    return;
   }
@@ -3184,6 +3387,7 @@
      const aiRow=mkEl('div','mb52155-ai-row');
      const undoBtn=mkBubActionBtn('undo','이 변경 되돌리기','되돌리기','mb52154-bub-undo',async()=>{
       if(typeof window.undoLast!=='function')return;
+      recordRevertedPattern(turn);
       const snapTurn={u:turn.u,s:turn.s,mode:turn.mode||'edit'};
       const prevSig=chatSig();
       inBubbleHistoryOp=true;
@@ -3513,6 +3717,14 @@
   buildCompressedHistory,
   inferStaticModelProfile,
   STATIC_UNIFIED_SYSTEM_PROMPT,
+  getLearnedStats:()=>({recipes:readLearnList(LEARN_RECIPES_KEY).length,avoids:readLearnList(LEARN_AVOID_KEY).length}),
+  exportLearnedData:()=>({recipes:readLearnList(LEARN_RECIPES_KEY),avoids:readLearnList(LEARN_AVOID_KEY)}),
+  clearLearnedData:()=>{writeLearnList(LEARN_RECIPES_KEY,[]);writeLearnList(LEARN_AVOID_KEY,[]);},
+  syncPinnedRecipe,
+  syncAllPinnedRecipes,
+  isPositiveFeedbackText,
+  maybeAutoLearnFromPraise,
+  buildLearnedContextBlock,
   runDirectorWithAi:runUnifiedAssistWithAi,
   runUnifiedAssistWithAi,
   clearChatForNewScene,
@@ -3650,6 +3862,7 @@
   root.rdIsAiOpenedFrom12Tab=()=>Boolean(openedFrom12Tab);
   root.rdSyncV5ProseBadge=syncBadge;
   root.rdSyncAiDirectorBadge=syncDirectorBadge;
+  if(typeof window!=='undefined'){setTimeout(()=>{if(!readLearnList(LEARN_RECIPES_KEY).length)syncAllPinnedRecipes();},1500);}
  }
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:(typeof window!=='undefined'?window:this));
