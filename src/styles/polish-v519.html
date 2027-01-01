@@ -8141,7 +8141,28 @@ body.rd-v30 #mb332-quick-sheet .mb5209-style-grid .mb5209-style-card .mb52013-st
  font-size:11px!important;
 }
 
-/* v5.23.20: image swipe slide & drag-follow motion */
+/* v5.23.23: native-gallery 1:1 carousel swipe (16px gap, live neighbor peek, continuous settle) */
+#rd-nai-stage,#rd-fs-stage,#rd-gv-stage{
+ overflow:hidden!important;
+}
+body.rd-v30 #rd-nai-stage img.mb52323-swipe-peek,
+body.rd-v30 .rd-nai-stage.img img.mb52323-swipe-peek,
+body.rd-v30 .mb52323-swipe-peek,
+.mb52323-swipe-peek{
+ position:absolute!important;
+ inset:0!important;
+ width:100%!important;
+ height:100%!important;
+ max-width:none!important;
+ max-height:none!important;
+ object-fit:contain!important;
+ pointer-events:none!important;
+ z-index:2;
+ margin:0!important;
+ animation:none!important;
+ will-change:transform;
+}
+body.rd-v30 #rd-nai-stage img.mb52320-swipe-ghost,
 body.rd-v30 .rd-nai-stage.img img.mb52320-swipe-ghost,
 body.rd-v30 .mb52320-swipe-ghost,
 .mb52320-swipe-ghost{
@@ -8152,36 +8173,37 @@ body.rd-v30 .mb52320-swipe-ghost,
  max-height:none!important;
  object-fit:contain!important;
  margin:0!important;
- border-radius:10px!important;
- will-change:transform,opacity;
- transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .24s ease;
+ animation:none!important;
+ will-change:transform;
+ transition:transform .24s cubic-bezier(.22,1,.36,1);
 }
-@keyframes mb52320SlideInNext{
- from{transform:translate3d(34%,0,0) scale(.97);opacity:.22}
- to{transform:translate3d(0,0,0) scale(1);opacity:1}
+body.rd-v30 #rd-nai-stage img.mb52323-is-dragging,
+#rd-fs-stage img.mb52323-is-dragging,
+#rd-gv-stage img.mb52323-is-dragging,
+.mb52323-is-dragging{
+ animation:none!important;
 }
-@keyframes mb52320SlideInPrev{
- from{transform:translate3d(-34%,0,0) scale(.97);opacity:.22}
- to{transform:translate3d(0,0,0) scale(1);opacity:1}
+@keyframes mb52323CarouselEnter{
+ from{transform:translate3d(var(--mb52323-enter-x,100%),0,0)}
+ to{transform:translate3d(0,0,0)}
 }
-.mb52320-swipe-in-next{
- animation:mb52320SlideInNext .26s cubic-bezier(.22,1,.36,1);
- will-change:transform,opacity;
-}
-.mb52320-swipe-in-prev{
- animation:mb52320SlideInPrev .26s cubic-bezier(.22,1,.36,1);
- will-change:transform,opacity;
+body.rd-v30 #rd-nai-stage img.mb52323-swipe-enter,
+#rd-fs-stage img.mb52323-swipe-enter,
+#rd-gv-stage img.mb52323-swipe-enter,
+.mb52323-swipe-enter{
+ animation:mb52323CarouselEnter .24s cubic-bezier(.22,1,.36,1)!important;
+ will-change:transform;
 }
 html[data-ob-reduced] .mb52320-swipe-ghost,
-html[data-ob-reduced] .mb52320-swipe-in-next,
-html[data-ob-reduced] .mb52320-swipe-in-prev{
+html[data-ob-reduced] .mb52323-swipe-peek,
+html[data-ob-reduced] .mb52323-swipe-enter{
  animation:none!important;
  transition:none!important;
 }
 @media(prefers-reduced-motion:reduce){
  .mb52320-swipe-ghost,
- .mb52320-swipe-in-next,
- .mb52320-swipe-in-prev{
+ .mb52323-swipe-peek,
+ .mb52323-swipe-enter{
   animation:none!important;
   transition:none!important;
  }

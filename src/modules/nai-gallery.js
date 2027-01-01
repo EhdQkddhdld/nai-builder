@@ -1802,20 +1802,110 @@
       }
     }
     if(kind!=="img"){const sz=readForm().size.split("x").map(Number);s.style.setProperty("--ar",sz[0]+"/"+sz[1]);}}
+  const SWIPE_GAP_PX=16;
   function isSwipeMotionReduced(){
     return document.documentElement.hasAttribute("data-ob-reduced")||Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
   }
-  function captureSwipeGhost(stage,imgEl){
+  function clearSwipePeek(stage){
+    if(!stage)return;
+    stage.querySelectorAll(".mb52323-swipe-peek").forEach(n=>n.remove());
+  }
+  function getNeighborPreviewUrl(list,idx){
+    if(!Array.isArray(list)||idx<0||idx>=list.length)return "";
+    const r=list[idx];
+    if(!r)return "";
+    return viewCache.get(r.id)||thumbUrl(r)||"";
+  }
+  function calcSwipeStride(stageW,imgEl){
+    const w=stageW||360;
+    let cw=w;
+    if(imgEl&&imgEl.naturalWidth&&imgEl.naturalHeight&&imgEl.clientHeight){
+      const renderedW=imgEl.clientHeight*(imgEl.naturalWidth/imgEl.naturalHeight);
+      if(Number.isFinite(renderedW)&&renderedW>40)cw=Math.min(w,renderedW);
+    }
+    return Math.round((w+cw)/2)+SWIPE_GAP_PX;
+  }
+  function updateCarouselDrag(stage,imgEl,dx,atEdge,getNeighborUrl,animate){
+    if(!stage||!imgEl||isSwipeMotionReduced())return 0;
+    const stageW=stage.clientWidth||360;
+    const stride=calcSwipeStride(stageW,imgEl);
+    const peek=stage.querySelector(".mb52323-swipe-peek");
+    if(!dx){
+      const tr=animate?"transform .24s cubic-bezier(.22,1,.36,1)":"none";
+      imgEl.style.transition=tr;
+      imgEl.style.transform="";
+      imgEl.style.opacity="";
+      if(animate){
+        const clearDrag=()=>{imgEl.classList.remove("mb52323-is-dragging");};
+        imgEl.addEventListener("transitionend",clearDrag,{once:true});
+        setTimeout(clearDrag,280);
+      }else{
+        imgEl.classList.remove("mb52323-is-dragging");
+      }
+      if(peek){
+        const pDir=Number(peek.dataset.dir)||1;
+        if(animate){
+          peek.style.transition=tr;
+          peek.style.transform="translate3d("+(pDir*stride).toFixed(1)+"px,0,0)";
+          const rm=()=>{if(peek.isConnected)peek.remove();};
+          peek.addEventListener("transitionend",rm,{once:true});
+          setTimeout(rm,280);
+        }else{
+          peek.remove();
+        }
+      }
+      return 0;
+    }
+    const effDx=atEdge?Math.sign(dx)*Math.min(58,Math.abs(dx)*0.28):Math.max(-stageW,Math.min(stageW,dx));
+    imgEl.classList.remove("rd-v28-image-ready","mb316-reveal");
+    imgEl.classList.add("mb52323-is-dragging");
+    imgEl.style.transition="none";
+    imgEl.style.transform="translate3d("+effDx.toFixed(1)+"px,0,0)";
+    imgEl.style.opacity="";
+    const dir=dx<0?1:-1;
+    if(atEdge){
+      if(peek)peek.remove();
+      return effDx;
+    }
+    const nUrl=typeof getNeighborUrl==="function"?getNeighborUrl(dir):"";
+    if(nUrl){
+      let pk=peek;
+      if(!pk){
+        pk=document.createElement("img");
+        pk.className="mb52323-swipe-peek";
+        pk.alt="";
+        pk.setAttribute("aria-hidden","true");
+        pk.draggable=false;
+        stage.append(pk);
+      }
+      if(pk.dataset.src!==nUrl){pk.src=nUrl;pk.dataset.src=nUrl;}
+      pk.dataset.dir=String(dir);
+      pk.style.transition="none";
+      pk.style.transform="translate3d("+(effDx+dir*stride).toFixed(1)+"px,0,0)";
+    }else if(peek){
+      peek.remove();
+    }
+    return effDx;
+  }
+  function shouldCommitSwipe(dx,dy,dt,stageW){
+    const absX=Math.abs(dx),absY=Math.abs(dy);
+    if(absX<=absY*1.12)return false;
+    const vx=absX/Math.max(16,dt||16);
+    const distThreshold=Math.min(72,Math.max(42,(stageW||360)*0.22));
+    return absX>distThreshold||(absX>22&&vx>0.32);
+  }
+  function captureSwipeGhost(stage,imgEl,startDx=0){
     if(isSwipeMotionReduced()||!stage||!imgEl)return null;
     const src=imgEl.currentSrc||imgEl.getAttribute("src")||"";
     if(!src)return null;
     const sr=stage.getBoundingClientRect();
     const ir=imgEl.getBoundingClientRect();
     if(!sr.width||!sr.height||!ir.width||!ir.height)return null;
-    return {src,left:ir.left-sr.left,top:ir.top-sr.top,width:ir.width,height:ir.height,stageW:sr.width};
+    return {src,left:ir.left-sr.left,top:ir.top-sr.top,width:ir.width,height:ir.height,stageW:sr.width,stride:calcSwipeStride(sr.width,imgEl),startDx:Number(startDx)||0};
   }
   function launchSwipeGhost(stage,snap,dir){
     if(!stage||!snap||!dir||isSwipeMotionReduced())return;
+    clearSwipePeek(stage);
     stage.querySelectorAll(".mb52320-swipe-ghost").forEach(n=>n.remove());
     const g=document.createElement("img");
     g.className="mb52320-swipe-ghost";
@@ -1827,33 +1917,36 @@
     g.style.top=snap.top.toFixed(1)+"px";
     g.style.width=snap.width.toFixed(1)+"px";
     g.style.height=snap.height.toFixed(1)+"px";
-    g.style.transform="translate3d(0,0,0) scale(1)";
+    g.style.transform="translate3d(0,0,0)";
     g.style.opacity="1";
     stage.append(g);
-    const exitX=(dir>0?-1:1)*Math.max(160,Math.round(snap.stageW*0.58));
+    const stride=snap.stride||(snap.stageW+SWIPE_GAP_PX);
+    const remainingX=-dir*stride-(snap.startDx||0);
     requestAnimationFrame(()=>{
       if(!g.isConnected)return;
-      g.style.transform="translate3d("+exitX+"px,0,0) scale(0.95)";
-      g.style.opacity="0";
+      g.style.transform="translate3d("+remainingX.toFixed(1)+"px,0,0)";
     });
     const cleanup=()=>{if(g.isConnected)g.remove();};
     g.addEventListener("transitionend",cleanup,{once:true});
-    setTimeout(cleanup,320);
+    setTimeout(cleanup,300);
   }
-  function animateSwipeEnter(imgEl,dir){
+  function animateSwipeEnter(imgEl,dir,stageW=0,startDx=0,explicitStride=0){
     if(!imgEl||!dir||isSwipeMotionReduced())return;
-    const cls=dir>0?"mb52320-swipe-in-next":"mb52320-swipe-in-prev";
-    imgEl.classList.remove("mb52320-swipe-in-next","mb52320-swipe-in-prev");
+    const w=stageW||imgEl.parentElement?.clientWidth||360;
+    const stride=explicitStride||calcSwipeStride(w,imgEl);
+    const fromX=dir*stride+(Number(startDx)||0);
+    imgEl.style.setProperty("--mb52323-enter-x",fromX.toFixed(1)+"px");
+    imgEl.classList.remove("mb52320-swipe-in-next","mb52320-swipe-in-prev","mb52323-swipe-enter","mb52323-is-dragging","rd-v28-image-ready","mb316-reveal");
     void imgEl.offsetWidth;
-    imgEl.classList.add(cls);
-    const cleanup=()=>imgEl.classList.remove(cls);
+    imgEl.classList.add("mb52323-swipe-enter");
+    const cleanup=()=>{imgEl.classList.remove("mb52323-swipe-enter");imgEl.style.removeProperty("--mb52323-enter-x");};
     imgEl.addEventListener("animationend",cleanup,{once:true});
-    setTimeout(cleanup,320);
+    setTimeout(cleanup,300);
   }
   function showRec(rec,blob,opts={}){
     stopHoldCompare();
     const prevStage=$("rd-nai-stage");
-    const ghostSnap=opts.swipeDir?captureSwipeGhost(prevStage,$("rd-nai-img")):null;
+    const ghostSnap=opts.swipeDir?captureSwipeGhost(prevStage,$("rd-nai-img"),opts.swipeStartDx||0):null;
     const oldUrl=curUrl;
     if(oldUrl){
       if(ghostSnap)setTimeout(()=>{try{URL.revokeObjectURL(oldUrl);}catch(_){}},360);
@@ -1868,7 +1961,7 @@
     stage.replaceChildren(imgEl);
     if(opts.swipeDir){
       if(ghostSnap)launchSwipeGhost(stage,ghostSnap,opts.swipeDir);
-      animateSwipeEnter(imgEl,opts.swipeDir);
+      animateSwipeEnter(imgEl,opts.swipeDir,ghostSnap?.stageW||stage?.clientWidth||0,opts.swipeStartDx||0,ghostSnap?.stride||0);
     }
     const p=rec.meta;
     [...$("pose-ab-results").querySelectorAll("button")].forEach((button,index)=>button.setAttribute("aria-pressed",String("AB"[index]===p.poseShotAB)));
@@ -2117,14 +2210,14 @@
     const ok=await loadABSlot("B",id);
     if(ok){abActive="B";paintABStage();paintHist();alignStageToView();}
   }
-  async function stepHistoryBy(delta){
+  async function stepHistoryBy(delta,startDx=0){
     if(busy||abMode||histItems.length<2)return;
     const idx=cur?histItems.findIndex(x=>x.id===cur.id):-1;
     if(idx<0)return;
     const next=idx+delta;
     if(next<0){toast("가장 최근 기록이에요");return;}
     if(next>=histItems.length){toast("가장 처음 기록이에요");return;}
-    await showFromGallery(histItems[next].id,true,{scrollStage:false,quiet:true,swipeDir:delta});
+    await showFromGallery(histItems[next].id,true,{scrollStage:false,quiet:true,swipeDir:delta,swipeStartDx:startDx});
     const activeBtn=$("rd-nai-hist")?.querySelector('.rd-nai-th[data-id="'+histItems[next].id+'"]');
     activeBtn?.scrollIntoView({behavior:"smooth",inline:"nearest",block:"nearest"});
   }
@@ -2254,57 +2347,55 @@
   function mountStageWave3(stage){
     if(!stage||stage.dataset.mb315Wave3)return;
     stage.dataset.mb315Wave3="1";
+    let stageDragEffDx=0;
     const setStageDragOffset=(dx,animate)=>{
       const img=$("rd-nai-img");
-      if(!img||isSwipeMotionReduced())return;
-      img.style.transition=animate?"transform .22s cubic-bezier(.22,1,.36,1),opacity .22s ease":"none";
-      if(!dx){img.style.transform="";img.style.opacity="";return;}
+      if(!img||isSwipeMotionReduced())return 0;
       const idx=cur?histItems.findIndex(x=>x.id===cur.id):-1;
       const atEdge=(dx>0&&idx<=0)||(dx<0&&idx>=histItems.length-1);
-      const effDx=atEdge?Math.sign(dx)*Math.min(52,Math.abs(dx)*0.26):Math.sign(dx)*Math.min(180,Math.abs(dx)*0.85);
-      const prog=Math.min(1,Math.abs(effDx)/220);
-      img.style.transform="translate3d("+effDx.toFixed(1)+"px,0,0) scale("+(1-prog*0.045).toFixed(3)+")";
-      img.style.opacity=(1-prog*0.26).toFixed(3);
+      stageDragEffDx=updateCarouselDrag(stage,img,dx,atEdge,dir=>getNeighborPreviewUrl(histItems,idx+dir),animate);
+      return stageDragEffDx;
     };
     const canStepDelta=delta=>{
       const idx=cur?histItems.findIndex(x=>x.id===cur.id):-1;
       return idx>=0&&idx+delta>=0&&idx+delta<histItems.length;
     };
-    let sx=null,sy=null,spId=null,spDragging=false;
+    let sx=null,sy=null,spId=null,spDragging=false,spStartT=0;
     stage.addEventListener("pointerdown",ev=>{
       if(ev.pointerType==="touch")return;
       if(busy||abMode||!cur||histItems.length<2)return;
       if(ev.target.closest?.("button"))return;
-      sx=ev.clientX;sy=ev.clientY;spId=ev.pointerId;spDragging=false;
+      sx=ev.clientX;sy=ev.clientY;spId=ev.pointerId;spDragging=false;spStartT=performance.now();stageDragEffDx=0;
     },{passive:true});
     stage.addEventListener("pointermove",ev=>{
       if(ev.pointerType==="touch"||sx==null||spId!==ev.pointerId)return;
       const dx=ev.clientX-sx,dy=ev.clientY-sy;
-      if(!spDragging&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.2)spDragging=true;
+      if(!spDragging&&Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.12)spDragging=true;
       if(spDragging)setStageDragOffset(dx,false);
     },{passive:true});
     stage.addEventListener("pointerup",ev=>{
       if(ev.pointerType==="touch"||sx==null||spId!==ev.pointerId)return;
-      const dx=ev.clientX-sx,dy=ev.clientY-sy,wasDrag=spDragging;sx=null;spId=null;spDragging=false;
-      if(Math.abs(dx)>44&&Math.abs(dx)>Math.abs(dy)*1.35){
+      const dx=ev.clientX-sx,dy=ev.clientY-sy,dt=performance.now()-spStartT,wasDrag=spDragging,effDx=stageDragEffDx;
+      sx=null;spId=null;spDragging=false;
+      if(shouldCommitSwipe(dx,dy,dt,stage.clientWidth)){
         const delta=dx<0?1:-1;
         stageSwipeAt=Date.now();
-        if(!canStepDelta(delta))setStageDragOffset(0,true);
-        stepHistoryBy(delta);
+        if(!canStepDelta(delta)){setStageDragOffset(0,true);stepHistoryBy(delta,0);}
+        else stepHistoryBy(delta,effDx);
       }else if(wasDrag){
         setStageDragOffset(0,true);
       }
     },{passive:true});
     stage.addEventListener("pointercancel",ev=>{if(spId===ev.pointerId){sx=null;spId=null;spDragging=false;setStageDragOffset(0,true);}},{passive:true});
-    let tx=null,ty=null,tLastX=null,tAxis="";
+    let tx=null,ty=null,tLastX=null,tLastY=null,tAxis="",tStartT=0;
     stage.addEventListener("touchstart",ev=>{
       if(busy||abMode||!cur||histItems.length<2||ev.touches.length!==1)return;
       if(ev.target.closest?.("button"))return;
-      const t=ev.touches[0];tx=tLastX=t.clientX;ty=t.clientY;tAxis="";
+      const t=ev.touches[0];tx=tLastX=t.clientX;ty=tLastY=t.clientY;tAxis="";tStartT=performance.now();stageDragEffDx=0;
     },{passive:true});
     stage.addEventListener("touchmove",ev=>{
       if(tx===null||ev.touches.length!==1){tx=null;tAxis="";setStageDragOffset(0,true);return;}
-      const t=ev.touches[0],dx=t.clientX-tx,dy=t.clientY-ty;tLastX=t.clientX;
+      const t=ev.touches[0],dx=t.clientX-tx,dy=t.clientY-ty;tLastX=t.clientX;tLastY=t.clientY;
       if(!tAxis){
         if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.1)tAxis="x";
         else if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)*1.2)tAxis="y";
@@ -2316,12 +2407,13 @@
     },{passive:false});
     stage.addEventListener("touchend",()=>{
       if(tx===null)return;
-      const dx=(tLastX??tx)-tx,axis=tAxis;tx=ty=tLastX=null;tAxis="";
-      if(axis==="x"&&Math.abs(dx)>40){
+      const dx=(tLastX??tx)-tx,dy=(tLastY??ty)-ty,dt=performance.now()-tStartT,axis=tAxis,effDx=stageDragEffDx;
+      tx=ty=tLastX=tLastY=null;tAxis="";
+      if(axis==="x"&&shouldCommitSwipe(dx,dy,dt,stage.clientWidth)){
         const delta=dx<0?1:-1;
         stageSwipeAt=Date.now();
-        if(!canStepDelta(delta))setStageDragOffset(0,true);
-        stepHistoryBy(delta);
+        if(!canStepDelta(delta)){setStageDragOffset(0,true);stepHistoryBy(delta,0);}
+        else stepHistoryBy(delta,effDx);
       }else if(axis==="x"){
         setStageDragOffset(0,true);
       }
@@ -3148,7 +3240,7 @@
     if(t.closest("#rd-nai-dl")){download();return;}
     if(t.closest("#rd-nai-again")){generateConfigured();return;}
     if(t.closest("#rd-nai-togal")){if(cur&&cur.saved){closeModal(true);galOpen(cur.id,"hist");}return;}
-    const th=t.closest(".rd-nai-th");if(th){if(th.closest("#mb5234-hist-grid"))return;const tid=Number(th.dataset.id);showFromGallery(tid,true,{scrollStage:true});return;}
+    const th=t.closest(".rd-nai-th");if(th){if(th.closest("#mb5234-hist-grid"))return;const tid=Number(th.dataset.id);const _ci=cur?histItems.findIndex(x=>x.id===cur.id):-1,_ti=histItems.findIndex(x=>x.id===tid),_sd=(_ci>=0&&_ti>=0&&_ci!==_ti)?(_ti>_ci?1:-1):0;showFromGallery(tid,true,{scrollStage:true,swipeDir:_sd});return;}
     if(t.closest("#rd-nai-autosize")){
       const b=$("rd-nai-autosize");
       const nextOn=b.getAttribute("aria-pressed")!=="true";
@@ -3187,6 +3279,10 @@
       else if(ev.key==="ArrowLeft"){ev.preventDefault();ev.stopImmediatePropagation();fsStep(-1);}
       else if(ev.key==="ArrowRight"){ev.preventDefault();ev.stopImmediatePropagation();fsStep(1);}
       return;
+    }
+    if(document.body.classList.contains("rd-gv-open")){
+      if(ev.key==="ArrowLeft"&&galIdx>0){ev.preventDefault();ev.stopImmediatePropagation();viewOpen(galIdx-1,{swipeDir:-1});return;}
+      if(ev.key==="ArrowRight"&&galIdx>=0&&galIdx<galItems.length-1){ev.preventDefault();ev.stopImmediatePropagation();viewOpen(galIdx+1,{swipeDir:1});return;}
     }
     if(ev.key==="Escape"&&document.body.classList.contains("rd-nai-open")&&!document.body.classList.contains("rd-gal-open"))closeModal();
     if(ev.key==="Enter"&&ev.target&&ev.target.id==="rd-nai-key"){ev.preventDefault();$("rd-nai-keysave").click();}
@@ -4294,8 +4390,10 @@
     if(i<0||i>=galItems.length)return;galIdx=i;const r=galItems[i];const v=$("rd-gal-viewer");v.hidden=false;document.body.classList.add("rd-gv-open");
     const request=++viewRequest;const img=$("rd-gv-img");const gvStage=$("rd-gv-stage");
     const swipeDir=opts.swipeDir||0;
-    const ghostSnap=swipeDir?captureSwipeGhost(gvStage,img):null;
+    const swipeStartDx=Number(opts.swipeStartDx)||0;
+    const ghostSnap=swipeDir?captureSwipeGhost(gvStage,img,swipeStartDx):null;
     if(img){img.style.transition="";img.style.transform="";img.style.opacity="";}
+    if(!swipeDir)clearSwipePeek(gvStage);
     let url=viewCache.get(r.id)||null;
     if(!url){
       viewUrl=null;img.removeAttribute("src");window.rdV28ImagePending?.(img);
@@ -4308,7 +4406,7 @@
     img.src=viewUrl;window.rdV28WatchImage?.(img);
     if(swipeDir){
       if(ghostSnap)launchSwipeGhost(gvStage,ghostSnap,swipeDir);
-      animateSwipeEnter(img,swipeDir);
+      animateSwipeEnter(img,swipeDir,ghostSnap?.stageW||gvStage?.clientWidth||0,swipeStartDx);
     }
     const keepIds=new Set([r.id]);
     if(i>0)keepIds.add(galItems[i-1].id);
@@ -4446,7 +4544,7 @@
     document.body.append(root);
 
     const pts=new Map();
-    let pX=null,pY=null,pId=null,startTx=0,startTy=0,dragMode=null;
+    let pX=null,pY=null,pId=null,startTx=0,startTy=0,dragMode=null,fsDragStartT=0,fsDragEffDx=0;
     let pinchDist=0,pinchScale=1,pinchMidX=0,pinchMidY=0,pinchTx=0,pinchTy=0;
     let lastTapAt=0,lastTapX=0,lastTapY=0;
     const pairMetrics=()=>{
@@ -4468,7 +4566,7 @@
       }
       if(pts.size===1){
         pX=ev.clientX;pY=ev.clientY;pId=ev.pointerId;startTx=fsTx;startTy=fsTy;
-        dragMode=fsScale>1.02?"pan":"idle";fsSwiped=false;
+        dragMode=fsScale>1.02?"pan":"idle";fsSwiped=false;fsDragStartT=performance.now();fsDragEffDx=0;
       }
     },{passive:true});
     stage.addEventListener("pointermove",ev=>{
@@ -4488,15 +4586,11 @@
         if(Math.hypot(dx,dy)>5)fsSwiped=true;
         fsTx=startTx+dx;fsTy=startTy+dy;
         applyFsTransform(false);
-      }else if(dragMode==="swipe"||(dragMode==="idle"&&fsScale<=1.02&&fsItems.length>1&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.15)){
+      }else if(dragMode==="swipe"||(dragMode==="idle"&&fsScale<=1.02&&fsItems.length>1&&Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.12)){
         dragMode="swipe";fsSwiped=true;
         if(!isSwipeMotionReduced()){
           const atEdge=(dx>0&&fsIdx<=0)||(dx<0&&fsIdx>=fsItems.length-1);
-          const effDx=atEdge?Math.sign(dx)*Math.min(54,Math.abs(dx)*0.26):dx*0.92;
-          const prog=Math.min(1,Math.abs(effDx)/280);
-          img.style.transition="none";
-          img.style.transform="translate3d("+effDx.toFixed(1)+"px,0,0) scale("+(1-prog*0.04).toFixed(3)+")";
-          img.style.opacity=(1-prog*0.26).toFixed(3);
+          fsDragEffDx=updateCarouselDrag(stage,img,dx,atEdge,dir=>getNeighborPreviewUrl(fsItems,fsIdx+dir),false);
         }
       }else if(dragMode!=="swipe"&&fsScale<=1.02&&dy>12&&dy>Math.abs(dx)*1.2){
         dragMode="dismiss";fsSwiped=true;
@@ -4521,14 +4615,14 @@
       const dx=ev.clientX-pX,dy=ev.clientY-pY;pX=null;pId=null;
       if(dragMode==="swipe"){
         dragMode=null;
+        const dt=performance.now()-fsDragStartT;
         const dir=dx<0?1:-1;
-        if(Math.abs(dx)>48&&fsIdx+dir>=0&&fsIdx+dir<fsItems.length){
+        if(shouldCommitSwipe(dx,dy,dt,stage.clientWidth)&&fsIdx+dir>=0&&fsIdx+dir<fsItems.length){
           fsSwiped=true;
-          fsStep(dir);
+          fsStep(dir,fsDragEffDx);
           return;
         }
-        img.style.transition="transform .22s cubic-bezier(.22,1,.36,1),opacity .22s ease";
-        img.style.opacity="";
+        updateCarouselDrag(stage,img,0,false,null,true);
         applyFsTransform(true);
         return;
       }
@@ -4764,11 +4858,11 @@
     fsMode=null;fsItems=[];fsIdx=0;
     return true;
   }
-  async function fsStep(delta){
+  async function fsStep(delta,startDx=0){
     const next=fsIdx+delta;
     if(next<0||next>=fsItems.length)return;
     const fsStage=$("rd-fs-stage"),fsImg=$("rd-fs-img");
-    const ghostSnap=captureSwipeGhost(fsStage,fsImg);
+    const ghostSnap=captureSwipeGhost(fsStage,fsImg,startDx);
     const prevTemp=fsTempUrl;
     if(ghostSnap&&prevTemp){
       fsTempUrl=null;
@@ -4783,7 +4877,7 @@
       await paintFsItem();
     }
     if(ghostSnap)launchSwipeGhost(fsStage,ghostSnap,delta);
-    animateSwipeEnter($("rd-fs-img"),delta);
+    animateSwipeEnter($("rd-fs-img"),delta,ghostSnap?.stageW||fsStage?.clientWidth||0,startDx);
   }
 
   function reuseSettings(m,withSeed=false,recordId=null){
@@ -4985,32 +5079,30 @@
       galClose();
     }
   });
-  let swX=null,swY=null,swId=null,swDragging=false,gvSwipedAt=0;
+  let swX=null,swY=null,swId=null,swDragging=false,gvSwipedAt=0,swStartT=0,gvDragEffDx=0;
   const setGvDragOffset=(dx,animate)=>{
-    const img=$("rd-gv-img");
-    if(!img||isSwipeMotionReduced())return;
-    img.style.transition=animate?"transform .22s cubic-bezier(.22,1,.36,1),opacity .22s ease":"none";
-    if(!dx){img.style.transform="";img.style.opacity="";return;}
+    const stage=$("rd-gv-stage"),img=$("rd-gv-img");
+    if(!stage||!img||isSwipeMotionReduced())return 0;
     const atEdge=(dx>0&&galIdx<=0)||(dx<0&&galIdx>=galItems.length-1);
-    const effDx=atEdge?Math.sign(dx)*Math.min(52,Math.abs(dx)*0.26):Math.sign(dx)*Math.min(200,Math.abs(dx)*0.88);
-    const prog=Math.min(1,Math.abs(effDx)/240);
-    img.style.transform="translate3d("+effDx.toFixed(1)+"px,0,0) scale("+(1-prog*0.04).toFixed(3)+")";
-    img.style.opacity=(1-prog*0.26).toFixed(3);
+    gvDragEffDx=updateCarouselDrag(stage,img,dx,atEdge,dir=>getNeighborPreviewUrl(galItems,galIdx+dir),animate);
+    return gvDragEffDx;
   };
-  document.addEventListener("pointerdown",ev=>{if(ev.target.closest&&ev.target.closest("#rd-gv-stage")&&!ev.target.closest(".rd-gv-nav")){swX=ev.clientX;swY=ev.clientY;swId=ev.pointerId;swDragging=false;}},{passive:true});
+  document.addEventListener("pointerdown",ev=>{if(ev.target.closest&&ev.target.closest("#rd-gv-stage")&&!ev.target.closest(".rd-gv-nav")){swX=ev.clientX;swY=ev.clientY;swId=ev.pointerId;swDragging=false;swStartT=performance.now();gvDragEffDx=0;}},{passive:true});
   document.addEventListener("pointermove",ev=>{
     if(swX==null||swId!==ev.pointerId||galItems.length<2)return;
     const dx=ev.clientX-swX,dy=ev.clientY-swY;
-    if(!swDragging&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.15)swDragging=true;
+    if(!swDragging&&Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.12)swDragging=true;
     if(swDragging)setGvDragOffset(dx,false);
   },{passive:true});
   document.addEventListener("pointerup",ev=>{
     if(swX==null||swId!==ev.pointerId)return;
-    const dx=ev.clientX-swX,dy=ev.clientY-swY,wasDrag=swDragging;swX=null;swId=null;swDragging=false;
-    if(Math.abs(dx)>48&&Math.abs(dy)<110&&Math.abs(dx)>Math.abs(dy)*1.25){
+    const dx=ev.clientX-swX,dy=ev.clientY-swY,dt=performance.now()-swStartT,wasDrag=swDragging,effDx=gvDragEffDx;
+    swX=null;swId=null;swDragging=false;
+    const gvStage=$("rd-gv-stage");
+    if(shouldCommitSwipe(dx,dy,dt,gvStage?.clientWidth||360)){
       const dir=dx<0?1:-1,target=galIdx+dir;
       gvSwipedAt=Date.now();
-      if(target>=0&&target<galItems.length)viewOpen(target,{swipeDir:dir});
+      if(target>=0&&target<galItems.length)viewOpen(target,{swipeDir:dir,swipeStartDx:effDx});
       else setGvDragOffset(0,true);
     }else if(wasDrag){
       gvSwipedAt=Date.now();
