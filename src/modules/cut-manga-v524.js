@@ -1910,7 +1910,9 @@
   if(!container)return;
   const list=loadSharedCast();
   const singleBar=Boolean(opts&&opts.singleBar);
-  const activeChar=opts?.activeChar||null;
+  const activeChars=Array.isArray(opts?.activeChars)
+   ?opts.activeChars.filter(Boolean)
+   :(opts?.activeChar?[opts.activeChar]:[]);
   const wrap=el('div','mb524-inline-cast-bar'+(singleBar?' is-single':''));
 
   if(singleBar){
@@ -1918,7 +1920,16 @@
    const paintSingle=()=>{
     wrap.replaceChildren();
     const curList=loadSharedCast();
-    const hasAny=Boolean(activeChar||curList.length);
+    const sheetCharIds=new Set(curList.map(sh=>String(sh?.charId||'').trim()).filter(Boolean));
+    const sheetNames=new Set(curList.map(sh=>String(sh?.name||'').trim()).filter(Boolean));
+    const visibleActiveChars=activeChars.filter(ac=>{
+     const cid=String(ac?.charId||'').trim();
+     const nm=String(ac?.name||'').trim();
+     if(cid&&sheetCharIds.has(cid))return false;
+     if(!cid&&nm&&sheetNames.has(nm))return false;
+     return Boolean(nm);
+    });
+    const hasAny=Boolean(visibleActiveChars.length||curList.length);
     if(!hasAny)managing=false;
     wrap.classList.toggle('is-managing',managing);
 
@@ -1941,23 +1952,23 @@
     wrap.append(head);
 
     const row=el('div','mb524-inline-cast-chips is-single');
-    if(activeChar){
+    for(const ac of visibleActiveChars){
      const pill=el('div','mb524-cast-pill-grp is-active-char'+(managing?' is-mgr':''));
      if(managing){
-      const edB=btn(activeChar.name,'mb524-cast-pill-main',()=>activeChar.onAiCustom?.());
+      const edB=btn(ac.name,'mb524-cast-pill-main',()=>ac.onAiCustom?.());
       edB.title='AI 커마 수정';
       const clrBtn=btn('×','mb524-cast-pill-x',()=>{
-       activeChar.onClear?.();
+       ac.onClear?.();
       });
       clrBtn.title='선택 해제';
-      clrBtn.setAttribute('aria-label',activeChar.name+' 해제');
+      clrBtn.setAttribute('aria-label',ac.name+' 해제');
       pill.append(edB,clrBtn);
      }else{
-      const openBtn=btn(activeChar.name,'mb524-cast-pill-main',()=>activeChar.onAiCustom?.());
+      const openBtn=btn(ac.name,'mb524-cast-pill-main',()=>ac.onAiCustom?.());
       openBtn.title='AI 커마 열기';
-      openBtn.setAttribute('aria-label',activeChar.name+' AI 커마 열기');
+      openBtn.setAttribute('aria-label',ac.name+' AI 커마 열기');
       pill.append(openBtn);
-      if(activeChar.hasCustom){
+      if(ac.hasCustom){
        pill.classList.add('has-custom');
        const badge=el('span','mb524-cast-pill-badge','✨');
        badge.setAttribute('aria-hidden','true');
