@@ -7397,6 +7397,9 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        }
        if(castAddPin.childElementCount>0)castBar.append(castAddPin);
       }
+      if(typeof window.MB_CUT_MANGA?.renderInlineCastSheets==='function'){
+       window.MB_CUT_MANGA.renderInlineCastSheets(body,()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});});
+      }
       const kindHost=node('div',null,'mb563-kind-host');
       body.append(kindHost);
       if(activeSlot.role==='partner'){
