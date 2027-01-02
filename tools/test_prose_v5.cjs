@@ -20,10 +20,20 @@ function test(name, fn) {
   }
 }
 
+const asyncTests = [];
+function testAsync(name, fn) {
+  asyncTests.push({ name, fn });
+}
+
 function createProseHarness() {
   const storage = new Map();
+  let mockFetchFn = async () => { throw new Error('mockFetch not configured'); };
+  let mockStudioFn = () => ({ mainTags: [], ucCommon: [], chars: [], coords: [], activeRefs: [], style: { name: '', dotMode: false }, hasImage: false });
   const sandbox = {
     console,
+    AbortController,
+    Promise,
+    fetch: (...args) => mockFetchFn(...args),
     Math,
     Date,
     JSON,
@@ -64,6 +74,7 @@ function createProseHarness() {
   sandbox.window = sandbox;
   sandbox.window.rdMb401Codex = {
     isCodexLoaded: () => false,
+    getStudioDirectorState: () => mockStudioFn(),
     resolveDirectorTag: (raw, hint) => {
       const clean = String(raw || '').trim().replace(/^(?:source|target|mutual)#/i, '').trim().toLowerCase();
       return {
@@ -84,7 +95,10 @@ function createProseHarness() {
   vm.runInNewContext(instrumented, sandbox, { filename: 'prose-generator-v5.js' });
   return {
     ...sandbox.window.__testProseInternals,
-    storage
+    storage,
+    sandbox,
+    setMockFetch: (fn) => { mockFetchFn = fn; },
+    setMockStudio: (fn) => { mockStudioFn = fn; }
   };
 }
 
@@ -492,16 +506,70 @@ test('31. v5.25.3 Speech-bubble editor hotfix — non-shrinking stage/children, 
 });
 
 
-test('32. v5.25.4 Vague request E2E keeps mode=propose and preserves hint without overwrite', () => {
-  assert(proseSrc.includes("const isVaguePreview=Boolean(effAmbiguity==='vague'&&!store.boldAutoApply&&plan.intent==='edit'&&!opts.fromOrthogonalChip);"), 'isVaguePreview flag must be defined');
-  assert(proseSrc.includes("const wantsPropose=!preset&&(isVaguePreview||plan.intent==='propose'"), 'wantsPropose must include isVaguePreview');
-  assert(proseSrc.includes("if(isVaguePreview)hints.push('💡 요청이 포괄적이어서 생성 전 프리뷰로 띄웠어요."), 'vague preview hint must be merged into hints[]');
-  assert(proseSrc.includes('fromOrthogonalChip:Boolean(opts.fromOrthogonalChip),preVagueSnapshot:opts.preVagueSnapshot||null'), 'runAssistRequest must forward fromOrthogonalChip and preVagueSnapshot');
+testAsync('32. v5.25.5 Real async runUnifiedAssistWithAi vague request keeps mode=propose & hint without overwrite', async () => {
+  h.storage.set('mb_ai_search_cfg_v1', JSON.stringify({ endpoint: 'https://openrouter.ai/api/v1/chat/completions', key: 'sk-or-test-key', model: 'google/gemini-2.5-flash' }));
+  h.setMockStudio(() => ({
+    mainTags: [{ tag: 'classroom', weight: 1, tab: 'env' }],
+    ucCommon: [],
+    chars: [{ slot: 1, role: 'female', label: '캐릭1', charIdentity: '1girl, silver hair', baseTags: ['silver hair'], targetTags: [{ tag: 'standing', role: '' }], ucTags: [] }],
+    coords: [], activeRefs: [], style: { name: '', dotMode: false }, hasImage: false
+  }));
+  h.setMockFetch(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            intent: 'edit',
+            confidence: 0.92,
+            ambiguity: 'vague',
+            summary: '조명과 분위기 보정',
+            addMainTags: ['warm lighting', 'golden hour']
+          })
+        }
+      }]
+    })
+  }));
+  const plan = await h.runUnifiedAssistWithAi('좀 더 분위기 있게 예쁘게 바꿔줘', {});
+  assert.strictEqual(plan.mode, 'propose', 'Vague request without boldAutoApply must stay in propose mode at runtime');
+  assert.strictEqual(plan.ambiguityLevel, 'vague', 'plan.ambiguityLevel must be vague');
+  assert.strictEqual(plan.orthogonalChips.length, 3, 'plan.orthogonalChips must have 3 orthogonal axes');
+  assert(String(plan.hint || '').includes('생성 전 프리뷰로 띄웠어요'), 'plan.hint must preserve vague preview guidance without overwrite');
 });
 
-test('33. v5.25.4 3+ char multiCharWarnings merged into plan.hint without overwrite', () => {
-  assert(proseSrc.includes("if(Array.isArray(plan.multiCharWarnings)&&plan.multiCharWarnings.length){"), 'multiCharWarnings must be merged into hints[]');
-  assert(proseSrc.includes("for(const w of plan.multiCharWarnings.slice(0,2)){if(w?.message)hints.push('⚠ '+w.message);}"), 'up to 2 multiCharWarnings must appear in hints[]');
+testAsync('33. v5.25.5 Real async runUnifiedAssistWithAi 3+ char multiCharWarnings merged into plan.hint', async () => {
+  h.storage.set('mb_ai_search_cfg_v1', JSON.stringify({ endpoint: 'https://openrouter.ai/api/v1/chat/completions', key: 'sk-or-test-key', model: 'google/gemini-2.5-flash' }));
+  h.setMockStudio(() => ({
+    mainTags: [{ tag: 'classroom', weight: 1, tab: 'env' }],
+    ucCommon: [],
+    chars: [
+      { slot: 1, role: 'female', label: '캐릭1', charIdentity: '1girl', baseTags: [], targetTags: [{ tag: 'standing', role: '' }], ucTags: [] },
+      { slot: 2, role: 'female', label: '캐릭2', charIdentity: '1girl', baseTags: [], targetTags: [{ tag: 'standing', role: '' }], ucTags: [] },
+      { slot: 3, role: 'male', label: '남자1', charIdentity: '1boy', baseTags: [], targetTags: [{ tag: 'standing', role: '' }], ucTags: [] }
+    ],
+    coords: [], activeRefs: [], style: { name: '', dotMode: false }, hasImage: false
+  }));
+  h.setMockFetch(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            intent: 'edit',
+            confidence: 0.9,
+            ambiguity: 'clear',
+            summary: '1번 포옹 시도',
+            chars: [{ slot: 1, addTags: [{ tag: 'hugging', role: 'source' }] }]
+          })
+        }
+      }]
+    })
+  }));
+  const plan = await h.runUnifiedAssistWithAi('1번 캐릭터가 포옹하게 해줘', {});
+  assert(Array.isArray(plan.multiCharWarnings) && plan.multiCharWarnings.length >= 1, '3+ char ambiguous interaction must emit multiCharWarnings at runtime');
+  assert(String(plan.hint || '').includes('3인 이상 씬에서'), 'plan.hint must preserve multiCharWarnings without overwrite');
 });
 
 test('34. v5.25.4 Persistence round-trip: loadStore boldAutoApply & sanitizeChatLog vague fields', () => {
@@ -609,9 +677,122 @@ test('40. v5.25.4 isPositiveFeedbackText blocks edit-verb praise false positives
   assert.strictEqual(h.isPositiveFeedbackText('와 진짜 예쁘다 딱 좋아'), true, 'Genuine praise must trigger auto-learn');
 });
 
-if (process.exitCode) {
-  console.error('Regression tests FAILED.');
-  process.exit(1);
-}
+test('41. v5.25.5 codex-v401 AI learn UI uses intent/revertedDelta fields & refreshes on open/toggle/click', () => {
+  assert(codexSrc.includes("r.summary||r.intent||'레시피'"), 'Recipe display must read r.summary || r.intent');
+  assert(codexSrc.includes("a.intent||a.revertedDelta||'회피'"), 'Avoid display must read a.intent || a.revertedDelta');
+  assert(codexSrc.includes("box.addEventListener('toggle',()=>{if(box.open)refreshLearnStats();});"), 'box toggle must refresh learn stats');
+  assert(codexSrc.includes('try{refreshLearnStatsFn?.();}catch(_){}'), 'rdOpenAiSettings must refresh learn stats');
+});
 
-console.log(`All 40 v5.25.4 regression tests PASSED.`);
+test('42. v5.25.5 analyzeCutPromptGuards respects V5 vs V4.5 (4-5) modelVersion & ucPreset + charIdentity/baseTags', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const cSandbox = {
+    console, Math, Date, JSON, Set, Map, Array, Object, String, Number, Boolean, RegExp, Error, parseInt, parseFloat, isFinite, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 0,
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    document: { readyState: 'loading', addEventListener: () => {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, append() {} }), body: { append() {} } },
+    window: {}
+  };
+  cSandbox.window = cSandbox;
+  vm.runInNewContext(cutSrc, cSandbox, { filename: 'cut-manga-v524.js' });
+  const longMain = Array.from({ length: 480 }, (_, i) => `detailed_tag_${i}`).join(', ');
+  const v5Res = cSandbox.window.MB_CUT_MANGA.analyzeCutPromptGuards({
+    mainPrompt: longMain,
+    charPrompts: ['1girl, furry, wolf ears'],
+    ucTags: [],
+    modelVersion: 'nai-diffusion-5-full',
+    ucPreset: 'heavy',
+    hasDiegeticText: false
+  });
+  assert.strictEqual(v5Res.t5Exceeded, false, 'NAI V5 must NOT trigger V4.5 512 T5 overflow warning');
+  assert(v5Res.warnings.some(w => w.code === 'UC_PRESET_CONFLICT'), 'Heavy UC preset with furry tag must trigger UC_PRESET_CONFLICT');
+  const v45Res = cSandbox.window.MB_CUT_MANGA.analyzeCutPromptGuards({
+    mainPrompt: longMain,
+    charPrompts: ['1girl, standing'],
+    ucTags: [],
+    modelVersion: 'nai-diffusion-4-5-full',
+    ucPreset: 'none',
+    hasDiegeticText: false
+  });
+  assert.strictEqual(v45Res.t5Exceeded, true, 'NAI V4.5 (nai-diffusion-4-5-full) MUST trigger V4.5 512 T5 overflow warning');
+  assert(proseSrc.includes("modelVersion:_naiOpts.model||'nai-diffusion-5-full'"), 'prose-generator-v5 must pass NAI modelVersion to analyzeCutPromptGuards');
+  assert(proseSrc.includes("ucPreset:_naiOpts.ucPreset||''"), 'prose-generator-v5 must pass NAI ucPreset to analyzeCutPromptGuards');
+  assert(proseSrc.includes('[c.charIdentity,...(Array.isArray(c.baseTags)?c.baseTags:[]),...(c.targetTags||[]).map(t=>t.tag)]'), 'charStrs must include charIdentity and baseTags');
+});
+
+test('43. v5.25.5 Cut-Manga extractTagsFromCutSnapshot parses object-shaped sl.targets & ignores disabled items', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const cSandbox = {
+    console, Math, Date, JSON, Set, Map, Array, Object, String, Number, Boolean, RegExp, Error, parseInt, parseFloat, isFinite, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 0,
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    document: { readyState: 'loading', addEventListener: () => {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, append() {} }), body: { append() {} } },
+    window: {}
+  };
+  cSandbox.window = cSandbox;
+  vm.runInNewContext(cutSrc, cSandbox, { filename: 'cut-manga-v524.js' });
+  const room = {
+    id: 'r2', title: '오브젝트 타깃 테스트', castIds: [], activeCutId: 'c2',
+    cuts: [
+      {
+        id: 'c1', note: '1컷', confirmed: true,
+        snapshot: {
+          mb_cast_slots_v1: JSON.stringify({
+            slots: [{
+              targets: {
+                pose: [{ tag: 'holding umbrella', disabled: false }, { tag: 'holding sword', disabled: true }],
+                expr: [{ tag: 'blush', disabled: false }]
+              }
+            }]
+          })
+        },
+        bubbles: []
+      },
+      { id: 'c2', note: '2컷', confirmed: false, snapshot: null, bubbles: [] }
+    ]
+  };
+  const ctx = cSandbox.window.MB_CUT_MANGA.buildCutContinuityContext({ room, cutId: 'c2', castSheets: [] });
+  assert(ctx.prev_cut_delta.camera_and_props.includes('holding umbrella'), 'Must extract active tags from object-shaped sl.targets');
+  assert(!ctx.prev_cut_delta.camera_and_props.includes('holding sword'), 'Must skip disabled tags inside object-shaped sl.targets');
+});
+
+test('44. v5.25.5 3+ char passive verb normalization & requestAiCastCustomize drops !r.valid tags', () => {
+  const patches = [
+    { slot: 1, label: '캐릭1', addTags: [{ tag: 'hugging', role: 'source', tab: 'action' }], removeTags: [], addUc: [], removeUc: [] },
+    { slot: 2, label: '캐릭2', addTags: [{ tag: 'being hugged', role: 'target', tab: 'action' }], removeTags: [], addUc: [], removeUc: [] }
+  ];
+  const mockResolve = (t, hint) => ({ valid: true, tag: t, ko: '포옹', tab: hint || 'action', tabLabel: '동작', known: true });
+  const res = h.reconcileMultiCharRoles(
+    patches,
+    [{ slot: 1, targetTags: [] }, { slot: 2, targetTags: [] }, { slot: 3, targetTags: [] }],
+    3,
+    false,
+    mockResolve
+  );
+  assert.strictEqual(patches[1].addTags[0].tag, 'hugging', '3+ char branch must normalize passive being hugged to canonical hugging');
+  assert.strictEqual(res.warnings.length, 0, 'Matched 1-to-1 source#hugging and target#hugging in 3+ char scene must not emit ambiguity warning');
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  assert(cutSrc.includes("const r=typeof resolver==='function'?resolver(t,'char'):null;\n    if(r&&!r.valid)continue;"), 'requestAiCastCustomize must drop invalid resolved char tags');
+  assert(cutSrc.includes("const r=typeof resolver==='function'?resolver(u,'uc'):null;\n    if(r&&!r.valid)continue;"), 'requestAiCastCustomize must drop invalid resolved UC tags');
+});
+
+(async () => {
+  for (const t of asyncTests) {
+    try {
+      await t.fn();
+      passed++;
+      console.log(`  PASS: ${t.name}`);
+    } catch (err) {
+      console.error(`  FAIL: ${t.name}
+   `, err && err.stack ? err.stack : err);
+      process.exitCode = 1;
+    }
+  }
+  if (process.exitCode) {
+    console.error('Regression tests FAILED.');
+    process.exit(1);
+  }
+  console.log(`All ${passed} v5.25.5 regression tests PASSED.`);
+})();

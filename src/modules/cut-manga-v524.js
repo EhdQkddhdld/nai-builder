@@ -1118,6 +1118,7 @@
    for(const t of rawTags){
     if(isSlotCustom&&/^(?:1girl|1boy|2girls|2boys|solo)$/i.test(t.trim()))continue;
     const r=typeof resolver==='function'?resolver(t,'char'):null;
+    if(r&&!r.valid)continue;
     const val=r?.valid?r.tag:t.trim().toLowerCase();
     const nk=normKey(val);
     if(!nk||seenTag.has(nk))continue;
@@ -1129,6 +1130,7 @@
    const seenUc=new Set();
    for(const u of rawUc){
     const r=typeof resolver==='function'?resolver(u,'uc'):null;
+    if(r&&!r.valid)continue;
     const val=r?.valid?r.tag:u.trim().toLowerCase();
     const nk=normKey(val);
     if(!nk||nk==='uncensored'||r?.isUncensored||seenTag.has(nk)||seenUc.has(nk))continue;
@@ -3119,7 +3121,18 @@
    const slots=Array.isArray(castObj)?castObj:(Array.isArray(castObj?.slots)?castObj.slots:[]);
    for(const sl of slots){
     if(Array.isArray(sl?.targets)){
-     for(const t of sl.targets)addTag(typeof t==='string'?t:t?.tag);
+     for(const t of sl.targets){
+      if(typeof t==='string')addTag(t);
+      else if(t&&!t.disabled)addTag(t.tag);
+     }
+    }else if(sl?.targets&&typeof sl.targets==='object'){
+     for(const arr of Object.values(sl.targets)){
+      if(!Array.isArray(arr))continue;
+      for(const t of arr){
+       if(typeof t==='string')addTag(t);
+       else if(t&&!t.disabled)addTag(t.tag);
+      }
+     }
     }
    }
   }catch(_){}
@@ -3200,7 +3213,7 @@
   const totalTok=estT5Tokens(mainP)+charPs.reduce((acc,s)=>acc+estT5Tokens(s),0);
   const warnings=[];
   const modelVer=String(ctx.modelVersion||'v4.5').toLowerCase();
-  const isV45=modelVer.includes('4.5')||modelVer.includes('v4');
+  const isV45=modelVer.includes('4.5')||modelVer.includes('4-5')||modelVer.includes('v4');
   const t5Limit=512;
   const t5Exceeded=isV45&&totalTok>t5Limit;
   const t5Near=isV45&&!t5Exceeded&&totalTok>=440;

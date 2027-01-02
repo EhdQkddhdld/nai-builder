@@ -1014,10 +1014,16 @@
     for(const nt of cp.addTags){
      const bk=norm(nt.tag);
      if(!bk||!nt.role)continue;
-     const canon=nt.role==='target'?getAsymmetricPartnerTag(bk,'target'):bk;
+     const canon=getAsymmetricPartnerTag(bk,nt.role);
+     if(canon!==bk){
+      const rSelf=typeof resolveTagFn==='function'?resolveTagFn(canon,nt.tab||'action'):null;
+      nt.tag=rSelf?.valid?rSelf.tag:canon;
+      if(rSelf?.ko)nt.ko=rSelf.ko;
+      if(rSelf?.known)nt.known=true;
+     }
      if(nt.role==='source')addSlot(roleSrc,canon,si);
      else if(nt.role==='target')addSlot(roleTgt,canon,si);
-     else if(nt.role==='mutual')addSlot(roleMut,bk,si);
+     else if(nt.role==='mutual')addSlot(roleMut,canon,si);
     }
    }
   }
@@ -2236,13 +2242,16 @@
   if(cutContinuity&&typeof window.MB_CUT_MANGA?.analyzeCutPromptGuards==='function'){
    try{
     const prevAfter=buildPreviewStudioAfterPlan(studio,plan);
+    const _naiOpts=window.rdNai?.getOpts?.()||{};
     const mainStr=(prevAfter.mainTags||[]).map(x=>x.tag).join(', ')+(plan.en?(', '+plan.en):'');
-    const charStrs=(prevAfter.chars||[]).map(c=>(c.targetTags||[]).map(t=>t.tag).join(', '));
+    const charStrs=(prevAfter.chars||[]).map(c=>[c.charIdentity,...(Array.isArray(c.baseTags)?c.baseTags:[]),...(c.targetTags||[]).map(t=>t.tag)].filter(Boolean).join(', '));
     const ucStrs=[...(studio.ucCommon||[]),...(plan.ucAdd||[]).map(x=>x.tag)];
     const gRes=window.MB_CUT_MANGA.analyzeCutPromptGuards({
      mainPrompt:mainStr,
      charPrompts:charStrs,
      ucTags:ucStrs,
+     modelVersion:_naiOpts.model||'nai-diffusion-5-full',
+     ucPreset:_naiOpts.ucPreset||'',
      hasDiegeticText:Boolean(intents.wantsTextRender)
     });
     if(Array.isArray(gRes?.warnings))cutGuardWarnings=gRes.warnings;

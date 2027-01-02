@@ -6334,6 +6334,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     if(orCreditCtrl===ac){orCreditCtrl=null;orCreditLoading=false;emitOrCredits();}
    }
   }
+  let refreshLearnStatsFn=null;
   window.rdRefreshOpenRouterCredits=fetchOpenRouterCredits;
   window.rdGetOpenRouterCredits=()=>({info:orCreditInfo,loading:orCreditLoading,error:orCreditErr,fmtUsd:fmtOrUsd});
   window.rdOpenAiSettings=function(anchorEl){
@@ -6351,6 +6352,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      ui.d.addEventListener('close',()=>{aiSet.open=wasOpen;},{once:true});
      ui.show();
      fetchOpenRouterCredits(false);
+     try{refreshLearnStatsFn?.();}catch(_){}
      const keyIn=aiSet.querySelector('input[type="password"]');
      if(keyIn&&!keyIn.value){try{keyIn.focus();}catch(_){}}
      return;
@@ -6362,6 +6364,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     if(!box)return;
     box.open=true;
     fetchOpenRouterCredits(false);
+    try{refreshLearnStatsFn?.();}catch(_){}
     try{box.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
    },60);
   };
@@ -6636,15 +6639,18 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     const st=window.MB_PROSE_V5?.getLearnedStats?.()||{recipes:0,avoids:0};
     learnLbl.textContent=`AI 학습 기억 관리 (성공 ${st.recipes||0} · 회피 ${st.avoids||0})`;
    };
+   refreshLearnStatsFn=refreshLearnStats;
+   box.addEventListener('toggle',()=>{if(box.open)refreshLearnStats();});
    const learnViewBtn=button('목록 보기',()=>{
+    refreshLearnStats();
     learnDetail.hidden=!learnDetail.hidden;
     learnViewBtn.textContent=learnDetail.hidden?'목록 보기':'목록 닫기';
     if(!learnDetail.hidden){
      learnDetail.textContent='';
      const data=window.MB_PROSE_V5?.exportLearnedData?.()||{recipes:[],avoids:[]};
      const lines=[];
-     for(const r of (data.recipes||[]).slice(0,5))lines.push('✓ '+(r.summary||r.u||r.id||'레시피'));
-     for(const a of (data.avoids||[]).slice(0,5))lines.push('✕ '+(a.summary||a.u||a.id||'회피'));
+     for(const r of (data.recipes||[]).slice(0,5))lines.push('✓ '+(r.summary||r.intent||'레시피'));
+     for(const a of (data.avoids||[]).slice(0,5))lines.push('✕ '+(a.intent||a.revertedDelta||'회피'));
      learnDetail.textContent=lines.length?lines.join(' / '):'저장된 AI 학습 기억이 없어요.';
     }
    });
