@@ -10419,7 +10419,7 @@ const customGroups=readTabCustomGroups(tabId);
     for(const [g,gItems] of extraByGrp){
      renderCustomSection(g+' · 커스텀',gItems,g);
     }
-    if(!hasInlineTarget&&!hasCustom){
+    if(!hasInlineTarget){
      const addRow=node('div',null,'mb518-custom-bar');
      const addBtn=button('+ 추가',()=>openAddDlg(addBtn));
      addBtn.className='mb518-cadd-btn';
