@@ -6391,7 +6391,8 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       const curIdx=tools.findIndex(x=>x.id===mb332ActiveTool);
       if(curIdx<0)return;
       const targetIdx=dx<0?curIdx+1:curIdx-1;
-      const hasTarget=targetIdx>=0&&targetIdx<tools.length;
+      const canConfirmStudio=Boolean(mb332ReturnToAi&&mb332ActiveTool==='char'&&dx<0&&targetIdx===tools.length);
+      const hasTarget=(targetIdx>=0&&targetIdx<tools.length)||canConfirmStudio;
       const effDx=hasTarget?Math.max(-160,Math.min(160,dx)):Math.max(-44,Math.min(44,dx*0.22));
       swDx=dx;
       const sc=(1-Math.min(Math.abs(effDx)/2800,0.022)).toFixed(4);mb332Sheet.style.transform='translate3d('+effDx.toFixed(1)+'px,0,0) scale('+sc+')';
@@ -6399,9 +6400,13 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       const thr=swipeThreshold();
       const peek=ensurePeek();
       if(hasTarget&&Math.abs(dx)>=28){
-       const tgt=tools[targetIdx];
        const nowArmed=Math.abs(dx)>=thr;
-       peek.textContent=dx<0?(tgt.label+' →'):('← '+tgt.label);
+       if(canConfirmStudio){
+        peek.textContent='스튜디오 확정 →';
+       }else{
+        const tgt=tools[targetIdx];
+        peek.textContent=dx<0?(tgt.label+' →'):('← '+tgt.label);
+       }
        peek.className='mb571-swipe-peek '+(dx<0?'right':'left')+(nowArmed?' armed':'');
        peek.hidden=false;
        if(nowArmed&&!swArmed){try{window.rdHaptic?.('tap');window.AndroidBridge?.hapticKind?.('tap','weak');}catch(_){}}
@@ -6425,12 +6430,25 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       const tools=getSheetTools();
       const curIdx=tools.findIndex(x=>x.id===mb332ActiveTool);
       const nextIdx=dx<0?curIdx+1:curIdx-1;
-      const canSwitch=curIdx>=0&&nextIdx>=0&&nextIdx<tools.length;
+      const canConfirmStudio=Boolean(mb332ReturnToAi&&mb332ActiveTool==='char'&&dx<0&&nextIdx===tools.length);
+      const canSwitch=curIdx>=0&&((nextIdx>=0&&nextIdx<tools.length)||canConfirmStudio);
       const thr=swipeThreshold();
       const vx=Math.abs(dx)/dt;
       const shouldCommit=canSwitch&&Math.abs(dy)<=55&&Math.abs(dx)>Math.abs(dy)*1.4&&(Math.abs(dx)>=thr||(Math.abs(dx)>=40&&vx>=0.45));
-      if(shouldCommit){animateCommit(nextIdx,dx<0);}
-      else{hidePeek();resetSheetTransform(true);}
+      if(shouldCommit){
+       if(canConfirmStudio){
+        swAnim=true;hidePeek();
+        try{window.rdHaptic?.('step');window.AndroidBridge?.hapticKind?.('step','normal');}catch(_){}
+        mb332Sheet.style.transition='';mb332Sheet.style.transform='';mb332Sheet.style.opacity='';mb332Sheet.style.willChange='';
+        mb332ActiveTool='';
+        mb332AfterSelect();
+        mb332RenderQuickSheet({keepScroll:false});
+        mb332SyncDockLabels();
+        setTimeout(()=>{swAnim=false;},210);
+       }else{
+        animateCommit(nextIdx,dx<0);
+       }
+      }else{hidePeek();resetSheetTransform(true);}
       swDx=0;swArmed=false;
      },{passive:true});
     }
@@ -7501,8 +7519,8 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         }
         skinBar.append(lbl,row);
        };
-       syncSkinBar();
-       body.append(skinBar);
+       /* v5.25.10: Costumes moved into AI Customizer modal chat to keep Character tab layout static */
+       skinBar.hidden=true;
        const cacheKey=allChars.length+':'+Object.keys(catalog).length+':'+allChars.map(c=>{const ch=catalog[c.dataset.val];return (ch?.name||'')+':'+Object.values(ch?.skins||{}).map(v=>v?.name||'').join(',');}).join('|');
        if(!window._mb513CharIdx||window._mb513CharIdx.key!==cacheKey){
         const factions=new Map(CHAR_FACTION_GROUPS.flatMap(g=>g.options));

@@ -141,7 +141,7 @@
     dirCoords:raw?.dirCoords!==false,
     dirEn:raw?.dirEn===true,
     autoGen:raw?.autoGen===true,
-    boldAutoApply:raw?.boldAutoApply===true,
+    boldAutoApply:raw?.boldAutoApply!==false,
     sourceKind:freshBoot?'':(['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:''),
     koInput:freshBoot?'':(typeof raw?.koInput==='string'?raw.koInput:''),
     dirInput:freshBoot?'':(typeof raw?.dirInput==='string'?raw.dirInput:''),
@@ -155,7 +155,7 @@
     selected:freshBoot?{}:(raw?.selected&&typeof raw.selected==='object'?raw.selected:{})
    };
   }catch(_){
-   return {enabled:true,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,autoGen:false,boldAutoApply:false,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],chatLog:[],pendingOptions:[],pendingOptionsAge:0,sessionId:makeSessionUuid(),selected:{}};
+   return {enabled:true,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,autoGen:false,boldAutoApply:true,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],chatLog:[],pendingOptions:[],pendingOptionsAge:0,sessionId:makeSessionUuid(),selected:{}};
   }
  }
 
@@ -726,7 +726,7 @@
   if(intents?.wantsTextRender===false&&/\bText\s*:/i.test(s))return true;
   return false;
  }
- const STANDALONE_NON_INTERACTION_RE=/^(?:blush|blushing|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation|looking at viewer|looking back|looking away|looking to the side|looking down|looking up|eye contact|head tilt|peace sign|v|wink|pout|grin|smirk|ahegao|half-closed eyes|drooling|saliva|tongue out|biting own lip|embarrassed|flustered|nervous|shy|surprised|angry|sad|happy|frown|standing|sitting|kneeling|lying|on back|on stomach|on bed|spread legs|all fours|from behind|from side|from above|from below|leaning forward|bent over|squatting|crouching)$/i;
+ const STANDALONE_NON_INTERACTION_RE=/^(?:blush|blushing|blushed|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|sweaty|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation|looking at viewer|looking back|looking away|looking to the side|looking down|looking up|eye contact|head tilt|peace sign|v|wink|pout|grin|smirk|ahegao|half-closed eyes|drooling|saliva|tongue out|biting own lip|embarrassed|flustered|nervous|shy|surprised|angry|sad|happy|frown|standing|sitting|kneeling|lying|on back|on stomach|on bed|spread legs|all fours|from behind|from side|from above|from below|leaning forward|bent over|squatting|crouching|close-up|extreme close-up|upper body|lower body|full body|portrait|cowboy shot|wide shot|medium shot|tight framing|dutch angle|foreshortening|pov|first-person view|depth of field|blurry foreground|blurry background|cropped|cropped torso|cropped arms|cropped legs|male focus|female focus|solo focus|face focus|breast focus|ass focus|hip focus|foot focus|faceless|faceless male|faceless female|muscular|muscular male|toned|broad shoulders|veins|tall male|large male|dark-skinned male|bald|short hair|long hair|naked|nude|topless|bottomless|completely nude|undressing|clothed|thick thighs|wide hips|large breasts|huge breasts|small breasts|penis|erection|pussy|vagina|ass|buttocks|thighs|legs|arms|hands|back|chest|abs|navel)$/i;
  function trimProseSentenceBoundary(raw,maxLen){
   const s=String(raw||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
   if(!s||s.length<=maxLen)return s;
@@ -1167,7 +1167,11 @@
    return {valid:/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(c),tag:c,ko:'',tab:hint||'action',tabLabel:'',known:false,isUncensored:c==='uncensored'};
   };
   const normK=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
-  const clearSceneFirst=Boolean(opts.clearSceneFirst||raw?.clearSceneFirst);
+  const rawAddMainCheck=Array.isArray(raw?.addMainTags)?raw.addMainTags.map(x=>normK(typeof x==='string'?x:x?.tag)).filter(Boolean):[];
+  const FRAMING_ONLY_RE=/^(?:close-up|extreme close-up|upper body|lower body|full body|portrait|cowboy shot|wide shot|medium shot|tight framing|dutch angle|foreshortening|pov|first-person view|depth of field|from above|from below|from side|from behind|solo focus|face focus|male focus|female focus|looking at viewer|looking back|eye contact|cropped|cropped torso|cropped arms|cropped legs)$/i;
+  const EXPLICIT_RESET_RE=/(?:새\s*장면|처음부터|다\s*지우고|완전\s*바꿔|싹\s*바꿔|다른\s*장소|배경\s*바꿔|전부\s*초기화|리빌드|rebuild)/i;
+  const dampenClearScene=Boolean(!opts.clearSceneFirst&&raw?.clearSceneFirst&&rawAddMainCheck.length>0&&rawAddMainCheck.every(t=>FRAMING_ONLY_RE.test(t))&&!EXPLICIT_RESET_RE.test(String(opts.userText||'')));
+  const clearSceneFirst=Boolean(opts.clearSceneFirst||(raw?.clearSceneFirst&&!dampenClearScene));
   const existingMainList=clearSceneFirst?[]:(studioState?.mainTags||[]);
   const existingMain=new Set(existingMainList.map(x=>normK(x.tag)));
   const existingUc=new Set((studioState?.ucCommon||[]).map(x=>normK(x)));
@@ -1382,6 +1386,15 @@
    if(words.length>=4)return true;
    return /^(?:wrong|air gap|floating|shallow|visible face|clear face|gentle touch|soft touch|light touch|weak touch|mild )\b/i.test(nk);
   };
+  const projGirlsCount=setCast&&Number.isInteger(setCast.girls)?setCast.girls:curGirls;
+  const projBoysCount=setCast&&Number.isInteger(setCast.boys)?setCast.boys:curPartners;
+  const hasMultiBoys=projBoysCount>=2||[...activePosSet].some(t=>/^(?:multiple boys|[2-9]\+?boys|6\+boys)$/.test(t));
+  const hasMultiGirls=projGirlsCount>=2||[...activePosSet].some(t=>/^(?:multiple girls|[2-9]\+?girls|6\+girls)$/.test(t));
+  const isContradictoryCountUc=nk=>{
+   if(hasMultiBoys&&/^(?:extra boys|multiple boys|[2-6]\+?boys|1boy|boy|male)$/.test(nk))return true;
+   if(hasMultiGirls&&/^(?:extra girls|multiple girls|[2-6]\+?girls|1girl|girl|female)$/.test(nk))return true;
+   return false;
+  };
   const ucAdd=[],seenUcAdd=new Set();
   if(opts.wantUc!==false){
    for(const rawT of (Array.isArray(raw?.ucAdd)?raw.ucAdd:[]).slice(0,10)){
@@ -1389,6 +1402,7 @@
     if(!r.valid||r.isUncensored)continue;
     const nk=normK(r.tag);
     if(isInventedUcPhrase(r,nk))continue;
+    if(isContradictoryCountUc(nk))continue;
     if(seenUcAdd.has(nk)||existingUc.has(nk)||activePosSet.has(nk))continue;
     seenUcAdd.add(nk);
     ucAdd.push({tag:r.tag,ko:r.ko,on:true});
@@ -1403,12 +1417,33 @@
     seenUcRm.add(nk);
     ucRemove.push({tag:nk,on:true});
    }
+   /* v5.25.10: Auto-remove contradictory count UCs (e.g. extra boys on multi-boy scene) */
+   for(const exU of existingUc){
+    if(isContradictoryCountUc(exU)&&!seenUcRm.has(exU)){
+     seenUcRm.add(exU);
+     ucRemove.push({tag:exU,on:true});
+    }
+   }
+   /* v5.25.10: Auto-remove stale env/pose UCs on scene rebuild or environment change */
+   const hasEnvAdd=addMainTags.some(x=>x.tab==='env'||/^(?:bedroom|bed|classroom|office|bathroom|kitchen|living room|hotel room|outdoors|indoors|beach|park|street|city|alley|forest|rooftop|train|car interior)$/i.test(normK(x.tag)));
+   const STALE_SCENE_UC_RE=/^(?:against wall|wall|pillar|columns?|standing|sitting|kneeling|lying|outdoors|indoors|bedroom|classroom|alley|street|forest|beach)$/i;
+   if(clearSceneFirst||hasEnvAdd){
+    for(const exU of existingUc){
+     if(STALE_SCENE_UC_RE.test(exU)&&!seenUcAdd.has(exU)&&!seenUcRm.has(exU)){
+      seenUcRm.add(exU);
+      ucRemove.push({tag:exU,on:true});
+     }
+    }
+   }
    /* Phase 3: Auto-remove 'no text' from UC when user requests text rendering */
    if(opts.wantsTextRender&&existingUc.has('no text')&&!seenUcRm.has('no text')){
     seenUcRm.add('no text');
     ucRemove.push({tag:'no text',on:true});
    }
   }
+  const effectiveMainUcSet=new Set();
+  for(const exU of existingUc){if(!seenUcRm.has(exU))effectiveMainUcSet.add(exU);}
+  for(const au of ucAdd){effectiveMainUcSet.add(normK(au.tag));}
 
   const projectedChars=(()=>{
    if(!setCast)return curChars.map((c,i)=>({...(c||{}),role:c?.role||(i===0?'female':'male'),label:c?.label||('캐릭'+(i+1))}));
@@ -1478,7 +1513,7 @@
      if(!r.valid||r.isUncensored)continue;
      const nk=normK(r.tag);
      if(isInventedUcPhrase(r,nk))continue;
-     if(seenCU.has(nk)||curSlotUc.has(nk)||slotAddSet.has(nk)||(activePosSet.has(nk)&&!slotRmSet.has(nk)))continue;
+     if(seenCU.has(nk)||curSlotUc.has(nk)||effectiveMainUcSet.has(nk)||isContradictoryCountUc(nk)||slotAddSet.has(nk)||(activePosSet.has(nk)&&!slotRmSet.has(nk)))continue;
      seenCU.add(nk);
      addUc.push({tag:r.tag,ko:r.ko,on:true});
     }
@@ -1904,7 +1939,7 @@
   '- singleSlotWarning=true: User hints at 2+ people while only 1 slot exists; set "setCast" when appropriate.',
   'MODES:',
   '- DRAFT: Only style/character exist. Assemble 6-10 high-impact Danbooru/NAI tags (pose, action, expression, gaze, framing, fitting setting/natural lighting) + multi-char roles/coords/anti-bleed UC + crisp V5 "en" & "ko".',
-  '- REBUILD: Set "clearSceneFirst":true to wipe old scene tags/targets/coords while keeping art style & character identities, then build fresh 6-10 tags + prose.',
+  '- REBUILD: Set "clearSceneFirst":true ONLY when changing location/full scene (never for framing/close-up/focus-only edits in the same setting). Keep art style & character identities, then build fresh 6-10 tags + prose.',
   '- EDIT: Incremental edit only. Keep untouched tags, art style, identities, and "currentProse". Omit "en"/"ko" for pure weight/UC/single-tag tweaks. When replacing action, pose, framing, gaze, expression, outfit, time, or setting, list ALL superseded tags in BOTH "removeMainTags" AND affected "chars[].removeTags".',
   '- UC_ONLY: Populate ONLY common ucAdd/ucRemove and per-character chars[].ucAdd/ucRemove (<=3 observed anti-bleed traits per slot).',
   '- COORDS_ONLY: Populate ONLY 5x5 cells ("A1"-"E5") or normalized x/y (0.18-0.82, 0.25-0.75), gaze, and interaction roles ("source"|"target"|"mutual").',
@@ -1916,7 +1951,7 @@
   '1) IMMUTABILITY & CLEAN TAGS: Art style tags are 100% immutable (never add/remove/reweight/UC them). Never emit quality/meta/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) or overwrite activeRefs-locked appearance.',
   '2) UC HYGIENE: Never put "uncensored" in ucAdd or chars[].ucAdd. Never UC-suppress an active positive tag (remove it from positive first). Use canonical short Danbooru tags only (<=3 per slot). Remove contradicted earlier UC tags when gaze/visibility flips.',
   '2b) CLEANUP REQUESTS: Remove only directly contradictory/unrelated tags; if removing 2+ tags, set intent:"propose" and briefly explain why in "reply".',
-  '2c) CAST COUNT: Map ratio A:B to setCast:{"girls":A,"boys":B} (solo->{"girls":1,"boys":0}). For bare headcount ("2인","3인","4인"), default extra slots to boys (girls:1, boys:total-1); set girls>=2 only when multiple females are explicitly requested.',
+  '2c) CAST COUNT: Map ratio A:B to setCast:{"girls":A,"boys":B} (solo->{"girls":1,"boys":0}). For bare headcount ("2인","3인","4인"), default extra slots to boys (girls:1, boys:total-1); set girls>=2 only when multiple females are explicitly requested. For camera focus/close-up on one character without removing others, prefer solo focus/face focus/close-up over shrinking setCast.',
   '3) WEIGHTS & NEGATIVE EMPHASIS: Bare English tag in "tag" (no "1.25::...::" wrapper). Keep 1.0 on Turn 1; max 2-3 weighted spans/scene (face/eye <=1.20, pose/camera 1.15-1.50, ceiling 1.55). Use negative emphasis op:"set" value:-0.8~-2.0 (color -0.2~-0.5) for pinpoint prop removal or viewer-magnet gaze fix (-1.2::looking at viewer::).',
   '4) PROSE, CAMERA & COMPLAINT POLARITY:',
   '   - "en" budget: 1-2 factual sentences solo (25-45 words), 2-3 max multi-char (<=60 words). Concrete visual facts only (subject, pose/action, gaze/layout, lighting); zero purple prose or negative wording ("no inset"). Always return COMPLETE updated "en" when changed.',
@@ -2198,6 +2233,7 @@
    allowCandle:intents.allowCandle,
    allowCloth:intents.allowCloth,
    wantsTextRender:intents.wantsTextRender,
+   userText:text,
    isDraftLike,
    clearSceneFirst:isRebuild
   });
@@ -2622,15 +2658,34 @@
 
  /* ================= OPTION B: INLINE SPLIT MINI-CHAT DOCK + ALWAYS-ON 1-LINE BAR ================= */
  const CHAT_PLACEHOLDER='AI와 편하게 대화해 보세요…';
- const CHAT_EMPTY_HINT='몇 명을 그려볼까요?';
- const CHAT_HEADCOUNT_CHIPS=[
-  {label:'1인',prompt:'1인 구도(여 1, 남 0)로 그려줘'},
-  {label:'2인',prompt:'2인 구도(여 1, 남 1)로 그려줘'},
-  {label:'3인',prompt:'3인 구도(여 1, 남 2)로 그려줘'},
-  {label:'4인',prompt:'4인 구도(여 1, 남 3)로 그려줘'},
-  {label:'5인',prompt:'5인 구도(여 1, 남 4)로 그려줘'},
-  {label:'6인+',prompt:'6인 이상 단체 구도(여 1, 남 5)로 그려줘'}
- ];
+ const CHAT_EMPTY_HINT='원하는 장면을 입력해 보세요';
+ const CHAT_STARTER_PROMPTS={
+  solo:[
+   {label:'햇살 창가 상반신',prompt:'햇살이 들어오는 창가에서 카메라를 바라보며 부드럽게 미소 짓는 상반신 구도로 그려줘'},
+   {label:'네온 야경 뒤돌아봄',prompt:'비 온 뒤 네온사인이 반사되는 밤거리에서 뒤돌아보는 시네마틱 구도로 그려줘'},
+   {label:'카페 테이블 클로즈업',prompt:'따뜻한 조명의 카페 테이블에 팔을 괴고 바라보는 클로즈업 구도로 그려줘'},
+   {label:'역광 로우앵글 전신',prompt:'노을 역광을 등지고 바람에 머리카락이 날리는 로우앵글 전신 구도로 그려줘'}
+  ],
+  duo:[
+   {label:'마주 보는 투샷',prompt:'두 사람이 가까운 거리에서 서로 마주 보며 대화하는 상반신 투샷 구도로 그려줘'},
+   {label:'어깨 기대어 앉기',prompt:'소파에 나란히 앉아 한쪽이 어깨에 기대는 따뜻한 실내 구도로 그려줘'},
+   {label:'손잡고 걷는 거리',prompt:'석양 지는 거리를 두 사람이 손을 잡고 나란히 걷는 자연스러운 투샷으로 그려줘'},
+   {label:'등 맞댄 대립 구도',prompt:'두 사람이 등을 맞대고 각자 다른 방향을 경계하는 역동적인 로우앵글 구도로 그려줘'}
+  ],
+  group:[
+   {label:'중앙 포커스 둘러싸기',prompt:'1번 캐릭터를 중앙에 두고 나머지 인물들이 자연스럽게 둘러싸는 구도로 배치해 줘'},
+   {label:'실내 테이블 둘러앉기',prompt:'아늑한 실내 테이블에 전원 둘러앉아 각자 다른 표정으로 대화하는 단체 샷으로 그려줘'},
+   {label:'계단·난간 다단 배치',prompt:'계단과 난간을 활용해 앞뒤 높낮이가 살아있는 단체 전신 구도로 배치해 줘'},
+   {label:'원근감 깊은 그룹 샷',prompt:'전경·중경·배경으로 인물을 분산 배치해 원근감이 살아있는 시네마틱 그룹 샷으로 그려줘'}
+  ]
+ };
+ function getStarterSetForCount(cnt){
+  const n=Math.max(0,parseInt(cnt,10)||0);
+  if(n>=3)return {hint:n+'인 씬 준비 완료 · 단체 구도를 정해 보세요',chips:CHAT_STARTER_PROMPTS.group};
+  if(n===2)return {hint:'2인 씬 준비 완료 · 두 사람의 구도를 정해 보세요',chips:CHAT_STARTER_PROMPTS.duo};
+  if(n===1)return {hint:'1인 씬 준비 완료 · 어떤 장면을 그려볼까요?',chips:CHAT_STARTER_PROMPTS.solo};
+  return {hint:CHAT_EMPTY_HINT,chips:CHAT_STARTER_PROMPTS.solo};
+ }
  let dockEl=null,dockOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let pendingTurn=null,lastRenderedLogLen=-1;
  let dockRefs=null;
@@ -3190,6 +3245,10 @@
    if(lblEl)lblEl.textContent=txt;else dockRefs.seedCharBtn.textContent=txt;
    dockRefs.seedCharBtn.classList.toggle('is-filled',chFilled);
   }
+  if(!syncAiToolbarSeed._painting&&isAssistDockOpen()&&!(Array.isArray(store.chatLog)&&store.chatLog.length)&&!undoneBubbleStack.length&&!pendingTurn){
+   syncAiToolbarSeed._painting=true;
+   try{paintAssistDock();}finally{syncAiToolbarSeed._painting=false;}
+  }
  }
 
 
@@ -3748,8 +3807,11 @@
    const chLbl=String(sum?.labels?.char||'').trim();
    const stFilled=Boolean(sum?.filled?.style&&stLbl);
    const chFilled=Boolean(sum?.filled?.char&&chLbl);
+   const rawSlotsNow=window.rdMb401Codex?.getCastSlots?.()||[];
+   const activeCharCount=chFilled?Math.max(1,rawSlotsNow.length||1):0;
+   const starterSet=getStarterSetForCount(activeCharCount);
    const emptyWrap=mkEl('div','mb5221-empty-wrap');
-   emptyWrap.append(mkEl('p','mb52144-chat-empty-line',CHAT_EMPTY_HINT));
+   emptyWrap.append(mkEl('p','mb52144-chat-empty-line',starterSet.hint));
    const guideRow=mkEl('div','mb5222-guide-row');
    const gStyle=mkBtn(stFilled?('✓ 1. 화풍 · '+stLbl):'1. 화풍 선택','mb5222-guide-btn'+(stFilled?' is-done':''),()=>{
     window.rdOpenStudioToolSheet?.('style');
@@ -3761,7 +3823,7 @@
    guideRow.append(gStyle,gArrow,gChar);
    emptyWrap.append(guideRow);
    const starters=mkEl('div','mb5221-starter-row');
-   for(const hc of CHAT_HEADCOUNT_CHIPS){
+   for(const hc of starterSet.chips){
     const sBtn=mkBtn(hc.label,'mb5221-starter-chip',()=>{
      runAssistRequest(hc.prompt,{chipLabel:hc.label});
     });
@@ -3889,6 +3951,7 @@
        paintAssistDock();
        window.rdToast?.(store.boldAutoApply?'모호한 요청도 즉시 과감히 반영할게요':'모호한 요청은 생성 전 프리뷰로 먼저 보여드릴게요','ok');
       });
+      boldBtn.hidden=true;
       pWrap.append(boldBtn);
      }
      aBub.append(pWrap);
@@ -4432,8 +4495,11 @@
       ?'ABCDE'[Math.max(0,Math.min(4,Math.round((v.x-.1)/.2)))]+(Math.max(0,Math.min(4,Math.round((v.y-.1)/.2)))+1):'AI 선택';
      const secs=[['메인',pr.pos||''],['메인 UC',pr.neg||'']];
      const chOut=[];
+     const customCoordMap=window.rdNai?.getCustomCoords?.()||{};
      for(const [i,c] of (pr.chars||[]).entries()){
-      const cellStr=toCoord(c.cell);
+      const ov=customCoordMap[i]||customCoordMap[String(i)]||null;
+      const effCell=(ov&&Number.isFinite(ov.x)&&Number.isFinite(ov.y))?ov:c.cell;
+      const cellStr=toCoord(effCell);
       secs.push(['캐릭터 '+(i+1)+' · '+cellStr,c.text||''],['캐릭터 '+(i+1)+' UC',c.uc||'']);
       chOut.push({slot:i+1,coord:cellStr,prompt:c.text||'',uc:c.uc||''});
      }
