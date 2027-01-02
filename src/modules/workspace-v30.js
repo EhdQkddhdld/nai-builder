@@ -1322,7 +1322,7 @@ function mb313Dialog(title,trigger){
 }
 window.mb313Dialog=mb313Dialog;
 window.rdGalleryFilterDialog=(trigger,options,currentFilters,count,apply)=>{
- const ui=mb313Dialog('보관함 필터',trigger);if(!ui)return;
+ const ui=mb313Dialog('히스토리 보관함 필터',trigger);if(!ui)return;
  ui.d.classList.add('mb343-dialog');
  const grid=node('div',null,'mb343-fields'),controls=new Map();
  const reset=button('필터 초기화',()=>{for(const el of controls.values())el.value='';refresh();});
@@ -8080,7 +8080,7 @@ function installIcons() {
  const workspaceIcons = {home:'home',builder:'builder',studio:'studio',lab:'search',gallery:'gallery',codex:'codex'};
  const glyphIcons = new Map([
   ['🎲','random'],['🔒','lock'],['🔓','unlock'],['📌','pin'],['⬇','download'],['💾','save'],['🗑','trash'],['🎨','generate'],
-  ['🔑','key'],['🕒','history'],['🔍','search'],['📋','copy'],['＋','plus'],['⚙','settings'],['🖼','image'],['↩','undo'],['↺','reset'],['↻','reset'],['‹','back'],['›','forward'],['↗','arrow-right'],['⋮','more'],['⋯','more'],['✕','close'],['×','close'],['🕰','history'],['←','arrow-left'],['→','arrow-right'],['ⓘ','info'],['⚠','warning'],['✓','check'],['✔','check'],['⛶','expand'],['☰','menu'],['★','star'],['☆','star-outline'],['⚡','bolt'],['⚖','balance'],['☷','builder'],['♧','lab'],['▧','gallery'],['▤','codex']
+  ['🔑','key'],['🕒','history'],['📂','history'],['🔍','search'],['📋','copy'],['＋','plus'],['⚙','settings'],['🖼','image'],['↩','undo'],['↺','reset'],['↻','reset'],['‹','back'],['›','forward'],['↗','arrow-right'],['⋮','more'],['⋯','more'],['✕','close'],['×','close'],['🕰','history'],['←','arrow-left'],['→','arrow-right'],['ⓘ','info'],['⚠','warning'],['✓','check'],['✔','check'],['⛶','expand'],['☰','menu'],['★','star'],['☆','star-outline'],['⚡','bolt'],['⚖','balance'],['☷','builder'],['♧','lab'],['▧','gallery'],['▤','codex']
  ]);
  const labelIcons = [
   [/^(?:완료|확인|선택 완료|.* 적용|적용)$/,'check'],

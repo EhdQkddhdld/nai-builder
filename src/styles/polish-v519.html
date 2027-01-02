@@ -9053,143 +9053,345 @@ body.rd-v30.rd-theme-light .mb524-bub-ta{background:#FFFFFF!important;border-col
 body.rd-v30.rd-theme-light .mb524-bub-opt.is-del{background:#FEF2F2!important;color:#B91C1C!important;border-color:rgba(220,38,38,0.34)!important;}
 
 
-/* === v5.25.7: 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) Unified Obsidian Indigo UI === */
+/* === v5.25.9: 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) Studio & Cut-Manga Unified Flat Obsidian UI === */
 body.rd-v30 #rd-v30-lab,
 body.rd-v30 #rd-gal,
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog{
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x),
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x)::backdrop{
  background:#0B0E17!important;
  color:#F8FAFC!important;
 }
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog{
+/* 1. Tag Codex Full-Bleed Appbar & Borderless Transparent Back Chevron (matches Studio & Cut-Manga) */
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x){
  inset:0!important;margin:0!important;padding:0!important;
  width:100vw!important;max-width:100vw!important;
  height:100dvh!important;max-height:100dvh!important;
  border-radius:0!important;border:0!important;
  box-shadow:none!important;
 }
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog > .mb313-picker-head,
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog > header{
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) > .mb313-picker-head,
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) > header{
  display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;
  min-height:52px!important;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px!important;
- background:#0B0E17!important;border-bottom:1px solid rgba(148,163,184,0.16)!important;
+ background:#0B0E17!important;border-bottom:1px solid rgba(148,163,184,0.14)!important;
+ box-shadow:none!important;
 }
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog .mb5257-codex-back{
- width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;
- border-radius:10px!important;border:1px solid transparent!important;background:transparent!important;
- color:#F8FAFC!important;font-size:24px!important;font-weight:600!important;line-height:1!important;
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) button.mb313-close.mb5257-codex-back{
+ width:40px!important;min-width:40px!important;max-width:40px!important;
+ height:40px!important;min-height:40px!important;
+ padding:0!important;margin:0!important;
+ border-radius:10px!important;border:0!important;
+ background:transparent!important;background-image:none!important;box-shadow:none!important;
+ color:#F8FAFC!important;--hf015-icon-color:currentColor!important;
+ font-size:24px!important;font-weight:600!important;line-height:1!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
 }
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog .mb313-picker-body{
- padding:12px 12px calc(16px + env(safe-area-inset-bottom,0px))!important;
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) > .mb313-picker-head h2{
+ font-size:17px!important;font-weight:800!important;color:#F8FAFC!important;margin:0!important;letter-spacing:-0.01em!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb313-picker-body{
+ padding:12px 12px calc(18px + env(safe-area-inset-bottom,0px))!important;
  background:#0B0E17!important;
 }
-/* Unified Cards & Panels across all 3 menus */
+/* 2. NAI Inspector (#rd-v30-lab) — Full-Bleed Canvas, No Double Card, Clear CTA Hierarchy */
+body.rd-v30 #rd-v30-lab{
+ padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+ box-shadow:none!important;min-height:calc(100dvh - 52px)!important;
+}
 body.rd-v30 #rd-v30-lab #mb336-dropper{
- padding:12px 12px 24px!important;gap:10px!important;
+ padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))!important;
+ gap:10px!important;margin:0!important;
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
 }
 body.rd-v30 #rd-v30-lab .mb336-drop-head{
  background:#141926!important;border:1px solid rgba(148,163,184,0.18)!important;
- border-radius:13px!important;padding:12px 14px!important;
+ border-radius:14px!important;padding:12px 14px!important;box-shadow:none!important;
 }
 body.rd-v30 #rd-v30-lab .mb336-drop-head h3{display:none!important;}
-body.rd-v30 #rd-v30-lab .mb336-drop-sub{color:#CBD5E1!important;font-size:13.5px!important;line-height:1.5!important;}
+body.rd-v30 #rd-v30-lab .mb336-drop-sub{color:#CBD5E1!important;font-size:13.5px!important;line-height:1.5!important;margin:0!important;}
 body.rd-v30 #rd-v30-lab .mb336-drop-btn-row{gap:8px!important;}
 body.rd-v30 #rd-v30-lab .mb336-drop-zone{
- min-height:54px!important;border-radius:12px!important;padding:12px 14px!important;
- border:1px solid rgba(129,140,248,0.45)!important;background:#141926!important;
- color:#F8FAFC!important;font-size:14px!important;font-weight:750!important;
+ min-height:48px!important;border-radius:12px!important;padding:10px 14px!important;
+ border:1px solid #717CD3!important;background:#505DC9!important;background-image:none!important;
+ color:#FFFFFF!important;--hf015-icon-color:currentColor!important;
+ font-size:14px!important;font-weight:750!important;box-shadow:none!important;
 }
 body.rd-v30 #rd-v30-lab .mb336-drop-zone.secondary{
- border-color:rgba(148,163,184,0.22)!important;background:#181F33!important;color:#E2E8F0!important;
+ border:1px solid rgba(148,163,184,0.22)!important;background:#141926!important;background-image:none!important;
+ color:#E2E8F0!important;--hf015-icon-color:currentColor!important;box-shadow:none!important;
 }
-body.rd-v30 #rd-v30-lab .mb336-drop-status{color:#A9B0E5!important;font-size:13px!important;padding:0 2px!important;}
+body.rd-v30 #rd-v30-lab .mb336-drop-status{color:#A9B0E5!important;font-size:13px!important;padding:2px 2px!important;margin:0!important;}
 body.rd-v30 #rd-v30-lab .mb337-inspect-box,
 body.rd-v30 #rd-v30-lab .mb336-drop-form,
 body.rd-v30 #rd-v30-lab .mb336-drop-hist-box{
  background:#141926!important;border:1px solid rgba(148,163,184,0.18)!important;
- border-radius:13px!important;padding:12px!important;
+ border-radius:14px!important;padding:12px 14px!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-v30-lab .mb337-raw-pre,
+body.rd-v30 #rd-v30-lab .mb337-chip-cloud{
+ background:#111625!important;border:1px solid rgba(148,163,184,0.18)!important;
+ border-radius:12px!important;color:#E2E8F0!important;
+}
+body.rd-v30 #rd-v30-lab .mb337-chip{
+ min-height:36px!important;padding:6px 12px!important;border-radius:999px!important;
+ border:1px solid rgba(148,163,184,0.22)!important;background:#181F33!important;
+ color:#CBD5E1!important;font-size:13px!important;font-weight:700!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-v30-lab .mb337-chip.on{
+ background:#505DC9!important;border-color:#717CD3!important;color:#FFFFFF!important;box-shadow:none!important;
 }
 body.rd-v30 #rd-v30-lab .mb336-drop-save,
 body.rd-v30 #rd-v30-lab .mb337-param-btn{
- background:#505DC9!important;border:1px solid #717CD3!important;color:#FFFFFF!important;
- border-radius:11px!important;min-height:44px!important;font-weight:750!important;
+ background:#505DC9!important;background-image:none!important;border:1px solid #717CD3!important;color:#FFFFFF!important;
+ --hf015-icon-color:currentColor!important;
+ border-radius:12px!important;min-height:44px!important;font-weight:750!important;box-shadow:none!important;
 }
-/* Unified 16px Inputs across all 3 menus */
+/* 3. History Gallery (#rd-gal & Filter Dialog) — Clean Pill Tabs, Zero Black Track Smudge, Zero Gradients/Glows */
+body.rd-v30 #rd-gal .mb315-gal-bar{
+ padding:10px 12px 6px!important;gap:8px!important;
+ background:transparent!important;border-bottom:0!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes{
+ background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;gap:8px!important;
+}
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button,
+body.rd-v30 #rd-gal .mb315-gal-bar .mb315-gal-cols button,
+body.rd-v30 #rd-gal #rd-gal-col-cycle{
+ min-height:40px!important;height:40px!important;padding:0 14px!important;
+ border-radius:999px!important;
+ background:#181F33!important;background-image:none!important;
+ border:1px solid rgba(148,163,184,0.22)!important;
+ color:#E2E8F0!important;--hf015-icon-color:currentColor!important;
+ font-size:13.5px!important;font-weight:700!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button[aria-pressed="true"],
+body.rd-v30 #rd-gal .mb315-gal-bar .mb315-gal-cols button[aria-pressed="true"]{
+ background:#505DC9!important;background-image:none!important;
+ border:1px solid #717CD3!important;color:#FFFFFF!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-gal #mb343-filter.mb5205-gal-icon{
+ background:#141926!important;border:1px solid rgba(148,163,184,0.22)!important;
+ border-radius:12px!important;color:#E2E8F0!important;--hf015-icon-color:currentColor!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-gal .rd-gal-empty{
+ background:#121622!important;border:1px dashed rgba(148,163,184,0.28)!important;
+ border-radius:14px!important;padding:28px 18px!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-gal .rd-gal-empty button{
+ background:#505DC9!important;background-image:none!important;
+ border:1px solid #717CD3!important;border-radius:12px!important;
+ color:#FFFFFF!important;font-size:14px!important;font-weight:750!important;
+ min-height:44px!important;padding:0 22px!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-gal .mb518-folder-chip{
+ border-radius:999px!important;background:#181F33!important;
+ border:1px solid rgba(148,163,184,0.22)!important;color:#E2E8F0!important;box-shadow:none!important;
+}
+body.rd-v30 #rd-gal .mb518-folder-chip.active{
+ background:#505DC9!important;border-color:#717CD3!important;color:#FFFFFF!important;box-shadow:none!important;
+}
+/* History Gallery Filter Dialog (dialog.mb343-dialog) — Flat Obsidian Modal */
+body.rd-v30 dialog.mb313-picker.mb343-dialog:not(#_x){
+ background:#141926!important;border:1px solid rgba(148,163,184,0.20)!important;
+ border-radius:16px!important;color:#F8FAFC!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb343-dialog:not(#_x) > .mb313-picker-head{
+ background:#141926!important;border-bottom:1px solid rgba(148,163,184,0.14)!important;
+}
+body.rd-v30 dialog.mb313-picker.mb343-dialog:not(#_x) .mb313-close{
+ background:#181F33!important;border:1px solid rgba(148,163,184,0.22)!important;
+ border-radius:10px!important;color:#E2E8F0!important;--hf015-icon-color:currentColor!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-fields select{
+ background:#111625!important;border:1px solid rgba(148,163,184,0.24)!important;
+ border-radius:12px!important;color:#F8FAFC!important;font-size:16px!important;min-height:44px!important;
+}
+body.rd-v30 dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-actions{
+ background:#141926!important;border-top:1px solid rgba(148,163,184,0.14)!important;gap:8px!important;
+}
+body.rd-v30 dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-actions button:first-child{
+ background:#181F33!important;background-image:none!important;
+ border:1px solid rgba(148,163,184,0.22)!important;border-radius:12px!important;
+ color:#E2E8F0!important;min-height:44px!important;font-weight:700!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-actions button:last-child{
+ background:#505DC9!important;background-image:none!important;
+ border:1px solid #717CD3!important;border-radius:12px!important;
+ color:#FFFFFF!important;min-height:44px!important;font-weight:750!important;box-shadow:none!important;
+}
+/* 4. Unified 16px Inputs Across All 3 Menus */
 body.rd-v30 #rd-v30-lab .mb336-drop-input,
 body.rd-v30 #rd-v30-lab .mb336-drop-ta,
 body.rd-v30 #rd-gal #rd-gal-search,
-body.rd-v30 dialog.mb401-codex-dialog .mb401-input{
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-input,
+body.rd-v30 dialog.mb401-ed-dialog:not(#_x) .mb401-input,
+body.rd-v30 dialog.mb401-ed-dialog:not(#_x) textarea{
  background:#111625!important;border:1px solid rgba(148,163,184,0.24)!important;
- border-radius:11px!important;color:#F8FAFC!important;font-size:16px!important;min-height:44px!important;
+ border-radius:12px!important;color:#F8FAFC!important;font-size:16px!important;min-height:44px!important;
+ box-shadow:none!important;
 }
-/* Unified Filter Pills & Active Accent (#505DC9 + #FFFFFF) across all 3 menus */
-body.rd-v30 #rd-gal .mb315-gal-bar{padding:10px 12px 6px!important;gap:8px!important;}
-body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button,
-body.rd-v30 #rd-gal .mb315-gal-bar .mb315-gal-cols button,
-body.rd-v30 dialog.mb401-codex-dialog .mb401-cat-chip,
-body.rd-v30 dialog.mb401-codex-dialog .mb401-seg button,
+/* 5. Tag Codex & Tag Editor Unified Pills, Cards & Primary Actions (double-ID specificity beats editorial-v314 :is(#group-count)) */
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-clr-btn{
+ width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+ background:#141926!important;border:1px solid rgba(148,163,184,0.22)!important;
+ border-radius:12px!important;color:#E2E8F0!important;--hf015-icon-color:currentColor!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) button.mb401-cat-chip,
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-seg button,
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-tool-chip,
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-recent-chip,
 body.rd-v30 #rd-v30-lab .mb337-mini-btn{
+ min-height:36px!important;height:auto!important;padding:6px 14px!important;
+ border-radius:999px!important;
+ background:#181F33!important;background-image:none!important;
+ border:1px solid rgba(148,163,184,0.22)!important;
+ color:#E2E8F0!important;font-size:13px!important;font-weight:700!important;
+ box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) button.mb401-cat-chip[aria-pressed="true"],
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-seg button[aria-pressed="true"],
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-tool-chip[aria-pressed="true"]{
+ background:#505DC9!important;background-image:none!important;
+ border:1px solid #717CD3!important;color:#FFFFFF!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-stat{
+ color:#94A3B8!important;font-size:13px!important;margin:2px 0!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-tag-card,
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-row{
+ background:#141926!important;border:1px solid rgba(148,163,184,0.18)!important;
+ border-radius:14px!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-mini-btn,
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-btn,
+body.rd-v30 dialog.mb401-ed-dialog:not(#_x) .mb401-mini-btn,
+body.rd-v30 dialog.mb401-ed-dialog:not(#_x) .mb401-btn{
+ background:#181F33!important;background-image:none!important;
+ border:1px solid rgba(148,163,184,0.22)!important;border-radius:10px!important;
+ color:#E2E8F0!important;--hf015-icon-color:currentColor!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) :is(.mb401-mini-btn,.mb401-btn).mb401-primary,
+body.rd-v30 dialog.mb401-ed-dialog:not(#_x) :is(.mb401-mini-btn,.mb401-btn).mb401-primary{
+ background:#505DC9!important;background-image:none!important;
+ border:1px solid #717CD3!important;color:#FFFFFF!important;--hf015-icon-color:currentColor!important;box-shadow:none!important;
+}
+body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-rel-chip{
+ min-height:30px!important;height:auto!important;padding:4px 11px!important;
+ border-radius:999px!important;
  background:#181F33!important;border:1px solid rgba(148,163,184,0.22)!important;
- border-radius:10px!important;color:#E2E8F0!important;font-weight:700!important;
+ color:#CBD5E1!important;font-size:13px!important;font-weight:600!important;
+ box-shadow:none!important;
 }
-body.rd-v30 #rd-gal .mb315-gal-bar .rd-lib-modes button[aria-pressed="true"],
-body.rd-v30 #rd-gal .mb315-gal-bar .mb315-gal-cols button[aria-pressed="true"],
-body.rd-v30 dialog.mb401-codex-dialog .mb401-cat-chip[aria-pressed="true"],
-body.rd-v30 dialog.mb401-codex-dialog .mb401-seg button[aria-pressed="true"]{
- background:#505DC9!important;border-color:#717CD3!important;color:#FFFFFF!important;
+body.rd-v30 dialog.mb401-ed-dialog:not(#_x){
+ background:#141926!important;border:1px solid rgba(148,163,184,0.20)!important;
+ border-radius:16px!important;color:#F8FAFC!important;box-shadow:none!important;
 }
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog::backdrop{background:#0B0E17!important;}
-body.rd-v30 dialog.mb313-picker.mb401-codex-dialog > .mb313-picker-head h2{
- font-size:17px!important;font-weight:800!important;color:#F8FAFC!important;margin:0!important;letter-spacing:-0.01em!important;
-}
-body.rd-v30 dialog.mb401-codex-dialog .mb401-tool-chip,
-body.rd-v30 dialog.mb401-codex-dialog .mb401-recent-chip{
- background:#181F33!important;border:1px solid rgba(148,163,184,0.22)!important;
- border-radius:10px!important;color:#E2E8F0!important;font-weight:700!important;min-height:36px!important;
-}
-body.rd-v30 dialog.mb401-codex-dialog .mb401-tool-chip[aria-pressed="true"]{
- background:#505DC9!important;border-color:#717CD3!important;color:#FFFFFF!important;
-}
-body.rd-v30 dialog.mb401-codex-dialog .mb401-stat{color:#94A3B8!important;font-size:13px!important;margin:2px 0!important;}
-body.rd-v30 dialog.mb401-codex-dialog .mb401-tag-card,
-body.rd-v30 dialog.mb401-codex-dialog .mb401-row{
- background:#141926!important;border:1px solid rgba(148,163,184,0.18)!important;border-radius:12px!important;
-}
-/* Light Theme Unified Overrides for all 3 menus */
+/* 6. Light Theme Complete Parity for All 3 Menus & Modals */
 body.rd-v30.rd-theme-light #rd-v30-lab,
 body.rd-v30.rd-theme-light #rd-gal,
-body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog,
-body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog > .mb313-picker-head,
-body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog .mb313-picker-body{
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x),
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x)::backdrop,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) > .mb313-picker-head,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb313-picker-body{
  background:#F8FAFC!important;color:#0F172A!important;
 }
-body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog .mb5257-codex-back{color:#0F172A!important;}
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) > .mb313-picker-head{
+ border-bottom-color:rgba(15,23,42,0.12)!important;
+}
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) button.mb313-close.mb5257-codex-back,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) > .mb313-picker-head h2{
+ color:#0F172A!important;--hf015-icon-color:#0F172A!important;background:transparent!important;border:0!important;
+}
 body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-head,
 body.rd-v30.rd-theme-light #rd-v30-lab .mb337-inspect-box,
 body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-form,
 body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-hist-box,
-body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog::backdrop{background:#F8FAFC!important;}
-body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog > .mb313-picker-head h2{color:#0F172A!important;}
-body.rd-v30.rd-theme-light dialog.mb401-codex-dialog .mb401-tool-chip,
-body.rd-v30.rd-theme-light dialog.mb401-codex-dialog .mb401-recent-chip{background:#F1F5F9!important;border-color:rgba(15,23,42,0.14)!important;color:#0F172A!important;}
-body.rd-v30.rd-theme-light dialog.mb401-codex-dialog .mb401-tag-card,
-body.rd-v30.rd-theme-light dialog.mb401-codex-dialog .mb401-row{
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-tag-card,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-row,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb343-dialog:not(#_x),
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb343-dialog:not(#_x) > .mb313-picker-head,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-actions,
+body.rd-v30.rd-theme-light dialog.mb401-ed-dialog:not(#_x){
  background:#FFFFFF!important;border-color:rgba(15,23,42,0.12)!important;color:#0F172A!important;
 }
-body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-sub{color:#475569!important;}
-body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-zone,
+body.rd-v30.rd-theme-light #rd-gal .rd-gal-empty{
+ background:#FFFFFF!important;border-color:rgba(15,23,42,0.20)!important;color:#334155!important;
+}
+body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-sub,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-stat{color:#475569!important;}
+body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-status{color:#4338CA!important;}
+body.rd-v30.rd-theme-light #rd-v30-lab .mb337-raw-pre,
+body.rd-v30.rd-theme-light #rd-v30-lab .mb337-chip-cloud{
+ background:#F8FAFC!important;border-color:rgba(15,23,42,0.14)!important;color:#0F172A!important;
+}
 body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-zone.secondary,
+body.rd-v30.rd-theme-light #rd-v30-lab .mb337-chip,
+body.rd-v30.rd-theme-light #rd-v30-lab .mb337-mini-btn,
 body.rd-v30.rd-theme-light #rd-gal .mb315-gal-bar .rd-lib-modes button,
 body.rd-v30.rd-theme-light #rd-gal .mb315-gal-bar .mb315-gal-cols button,
-body.rd-v30.rd-theme-light dialog.mb401-codex-dialog .mb401-cat-chip,
-body.rd-v30.rd-theme-light dialog.mb401-codex-dialog .mb401-seg button,
-body.rd-v30.rd-theme-light #rd-v30-lab .mb337-mini-btn{
- background:#F1F5F9!important;border-color:rgba(15,23,42,0.14)!important;color:#0F172A!important;
+body.rd-v30.rd-theme-light #rd-gal #rd-gal-col-cycle,
+body.rd-v30.rd-theme-light #rd-gal #mb343-filter.mb5205-gal-icon,
+body.rd-v30.rd-theme-light #rd-gal .mb518-folder-chip,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb343-dialog:not(#_x) .mb313-close,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-actions button:first-child,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-clr-btn,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) button.mb401-cat-chip,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-seg button,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-tool-chip,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-recent-chip,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-rel-chip,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-mini-btn,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-btn,
+body.rd-v30.rd-theme-light dialog.mb401-ed-dialog:not(#_x) .mb401-mini-btn,
+body.rd-v30.rd-theme-light dialog.mb401-ed-dialog:not(#_x) .mb401-btn{
+ background:#F1F5F9!important;background-image:none!important;
+ border-color:rgba(15,23,42,0.14)!important;color:#0F172A!important;--hf015-icon-color:#334155!important;box-shadow:none!important;
+}
+body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-zone:not(.secondary),
+body.rd-v30.rd-theme-light #rd-v30-lab .mb337-chip.on,
+body.rd-v30.rd-theme-light #rd-gal .mb315-gal-bar .rd-lib-modes button[aria-pressed="true"],
+body.rd-v30.rd-theme-light #rd-gal .mb315-gal-bar .mb315-gal-cols button[aria-pressed="true"],
+body.rd-v30.rd-theme-light #rd-gal .mb518-folder-chip.active,
+body.rd-v30.rd-theme-light #rd-gal .rd-gal-empty button,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-actions button:last-child,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) button.mb401-cat-chip[aria-pressed="true"],
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-seg button[aria-pressed="true"],
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x):not(#_y) .mb401-tool-chip[aria-pressed="true"],
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) :is(.mb401-mini-btn,.mb401-btn).mb401-primary,
+body.rd-v30.rd-theme-light dialog.mb401-ed-dialog:not(#_x) :is(.mb401-mini-btn,.mb401-btn).mb401-primary{
+ background:#505DC9!important;background-image:none!important;
+ border-color:#4338CA!important;color:#FFFFFF!important;--hf015-icon-color:#FFFFFF!important;box-shadow:none!important;
 }
 body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-input,
 body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-ta,
 body.rd-v30.rd-theme-light #rd-gal #rd-gal-search,
-body.rd-v30.rd-theme-light dialog.mb401-codex-dialog .mb401-input{
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-fields select,
+body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-input,
+body.rd-v30.rd-theme-light dialog.mb401-ed-dialog:not(#_x) .mb401-input,
+body.rd-v30.rd-theme-light dialog.mb401-ed-dialog:not(#_x) textarea{
  background:#FFFFFF!important;border-color:rgba(15,23,42,0.18)!important;color:#0F172A!important;
+}
+/* Cascade-layer parity (beats editorial-v314.html @layer mb-v41-override !important on .mb401-cat-chip) */
+@layer mb-v41-override {
+ body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) :is(button.mb401-cat-chip, .mb401-seg button){
+  min-height:36px!important;height:auto!important;padding:6px 14px!important;
+  border-radius:999px!important;
+  background:#181F33!important;background-image:none!important;
+  border:1px solid rgba(148,163,184,0.22)!important;
+  color:#E2E8F0!important;font-size:13px!important;font-weight:700!important;
+  box-shadow:none!important;
+ }
+ body.rd-v30 dialog.mb313-picker.mb401-codex-dialog:not(#_x) :is(button.mb401-cat-chip, .mb401-seg button):is(.active, [aria-pressed="true"], [aria-selected="true"]){
+  background:#505DC9!important;background-image:none!important;
+  border:1px solid #717CD3!important;color:#FFFFFF!important;
+  font-weight:700!important;box-shadow:none!important;
+ }
+ body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) :is(button.mb401-cat-chip, .mb401-seg button){
+  background:#F1F5F9!important;border-color:rgba(15,23,42,0.14)!important;color:#0F172A!important;
+ }
+ body.rd-v30.rd-theme-light dialog.mb313-picker.mb401-codex-dialog:not(#_x) :is(button.mb401-cat-chip, .mb401-seg button):is(.active, [aria-pressed="true"], [aria-selected="true"]){
+  background:#505DC9!important;border-color:#4338CA!important;color:#FFFFFF!important;
+ }
 }
 
 </style>
