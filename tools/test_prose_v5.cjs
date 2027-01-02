@@ -315,9 +315,17 @@ test('15. v5.24.8 Cut-Manga AI 2-arg call, icon send button, mirror edge tab, an
   assert(galSrc.includes('window.rdNaiRefreshHist=()=>paintHist()'), 'nai-gallery must expose rdNaiRefreshHist');
 });
 
+test('16. v5.24.9 Cast pill tap-name-to-customize and corner sparkle badge', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  assert(cutSrc.includes("mb524-cast-pill-badge"), 'cast pill must support top-right sparkle badge');
+  assert(!cutSrc.includes("mb524-cast-pill-ai"), 'split AI icon button must be removed from cast pills');
+  assert(wsSrc.includes("hasCustom:Boolean("), 'workspace-v30 must pass hasCustom to activeChar');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 15 v5.24.8 regression tests PASSED.`);
+console.log(`All 16 v5.24.9 regression tests PASSED.`);
