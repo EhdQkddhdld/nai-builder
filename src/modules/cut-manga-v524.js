@@ -1112,11 +1112,11 @@
   'The user describes a character appearance, gender, hair, eyes, build, or outfit in Korean (or English).',
   'STRICT CHARACTER-ONLY SCOPE: Describe ONLY permanent/default character appearance, gender, hair, eyes, build, outfit, and worn accessories. NEVER include background, scenery, weather, time of day, lighting, camera framing/angle, or transient scene actions.',
   'Follow [Mode / Current State] in the user message:',
-  '- mode=slot_custom: Preserve identity and DO NOT include count/gender header tags like "1boy", "1girl", "2girls", or "solo".',
-  '- mode=catalog_sheet: Preserve catalog character identity while applying requested customizations (never emit "1girl"/"1boy"/"solo").',
+  '- mode=slot_custom: DELTA ONLY! The catalog character default appearance/hair/eyes/build/outfit (catalog_base) is ALREADY active in the slot. Return ONLY the newly requested override/addition tags (merged with current_tags) — NEVER copy or repeat catalog_base appearance or outfit tags (e.g. for "후타", return ["futanari"] only). DO NOT include count/gender header tags like "1boy", "1girl", "2girls", or "solo".',
+  '- mode=catalog_sheet: DELTA ONLY! Do NOT copy catalog_base appearance/outfit tags; emit only requested changes/additions (never emit "1girl"/"1boy"/"solo").',
   '- mode=original_sheet: Infer gender and traits naturally from the description using "girl" or "boy" only (NEVER emit count/quality/meta tags like "1girl", "1boy", "2girls", "solo", "masterpiece", "best quality", "score_9").',
-  'Return ONLY valid JSON: {"name":"short 2-8 char Korean character name/nickname matching the description (e.g. 거물 아저씨, 안경 남캐, 단발 코트녀; empty string for slot_custom)","reply":"1 concise Korean sentence explaining what changed","tags":["base_tag1",...],"uc":["negative_tag1",...]}.',
-  'Rules: tags = 6 to 16 lowercase English Danbooru/NAI visual tags (no quality/meta/count tags); uc = 2 to 4 concise lowercase negative tags to prevent unwanted drift (never include "uncensored" or active positive tags). Merge/update current_tags and current_uc cleanly.'
+  'Return ONLY valid JSON: {"name":"short 2-8 char Korean character name/nickname matching the description (e.g. 거물 아저씨, 안경 남캐, 단발 코트녀; empty string for slot_custom)","reply":"1 concise Korean sentence explaining what changed","tags":["tag1",...],"uc":["negative_tag1",...]}.',
+  'Rules: tags = for slot_custom/catalog_sheet, 1 to 8 concise delta tags (never repeating catalog_base); for original_sheet, 6 to 16 lowercase English Danbooru/NAI visual tags (no quality/meta/count tags). uc = 0 to 4 concise lowercase negative tags only when needed (never include "uncensored" or active positive tags). Merge/update current_tags and current_uc cleanly.'
  ].join('\n');
 
  async function requestAiCastCustomize({charName,baseTags,currentTags,currentUc,userText,history,isSlotCustom,signal}){
@@ -1206,11 +1206,16 @@
    const codexLoaded=typeof window.rdMb401Codex?.isCodexLoaded==='function'?window.rdMb401Codex.isCodexLoaded():false;
    const CAST_META_RE=/^(?:masterpiece|best quality|amazing quality|very aesthetic|absurdres|highres|newest|recent|score_\d+|2girls|2boys|[3-9]\+?(?:girls|boys)|multiple (?:girls|boys)|solo)$/i;
    const normKey=s=>String(s||'').toLowerCase().replace(/_/g,' ').trim();
+   const currentKeySet=new Set((Array.isArray(currentTags)?currentTags:[]).map(normKey).filter(Boolean));
+   const baseKeySet=(isSlotCustom||Boolean(charName))
+    ?new Set(parseTagList(String(baseTags||'')).map(normKey).filter(Boolean))
+    :new Set();
    const rawTags=parseTagList(parsed.tags.join(', '));
    const cleanTags=[];
    const seenTag=new Set();
    for(const rawT of rawTags){
     let t=rawT.trim();
+    if(/^futari$/i.test(t))t='futanari';
     if(isSlotCustom&&/^(?:1girl|1boy|2girls|2boys|solo)$/i.test(t))continue;
     if(!isSlotCustom){
      if(/^1girl$/i.test(t))t='girl';
@@ -1222,6 +1227,7 @@
     const val=r?.valid?r.tag:t.toLowerCase();
     const nk=normKey(val);
     if(!nk||CAST_META_RE.test(nk)||seenTag.has(nk))continue;
+    if(baseKeySet.size&&baseKeySet.has(nk)&&!currentKeySet.has(nk))continue;
     if(codexLoaded&&r&&!r.known&&nk.split(/\s+/).filter(Boolean).length>=3)continue;
     seenTag.add(nk);
     cleanTags.push(val);
