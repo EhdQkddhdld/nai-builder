@@ -857,14 +857,22 @@
   const st=loadStore();
   const editing=editRoomId?st.rooms.find(r=>r.id===editRoomId):null;
 
+  const prevFocus=document.activeElement;
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-room-modal';
   ov.setAttribute('data-rd-ephemeral','');
+  ov.setAttribute('role','dialog');
+  ov.setAttribute('aria-modal','true');
+  ov.setAttribute('aria-labelledby','mb524-room-modal-ttl');
+  const closeRoomModal=()=>{ov.remove();try{prevFocus?.focus?.({preventScroll:true});}catch(_){}};
   const box=el('div','mb524-modal-box');
 
   const head=el('div','mb524-modal-head');
-  head.append(el('strong','mb524-modal-title',editing?'작업실 이름 변경':'새 컷만화 작업실 만들기'));
-  head.append(btn('×','mb524-modal-x',()=>ov.remove()));
+  const ttlEl=el('strong','mb524-modal-title',editing?'작업실 이름 변경':'새 컷만화 작업실 만들기');
+  ttlEl.id='mb524-room-modal-ttl';
+  const xBtn=btn('×','mb524-modal-x',closeRoomModal);
+  xBtn.setAttribute('aria-label','닫기');
+  head.append(ttlEl,xBtn);
   box.append(head);
 
   const defaultName='작업실 '+(st.rooms.length+1);
@@ -890,7 +898,7 @@
   }
 
   const acts=el('div','mb524-form-acts');
-  acts.append(btn('취소','mb524-btn-sec',()=>ov.remove()));
+  acts.append(btn('취소','mb524-btn-sec',closeRoomModal));
   acts.append(btn(editing?'이름 저장':'작업실 생성 · 입장','mb524-btn-pri',()=>{
    const ttl=nameInp.value.trim()||(editing?editing.title:defaultName);
    if(editing){
@@ -1145,14 +1153,21 @@
   const catalog=getCatalogEntries();
   const aiCfg=getAiConnection();
 
+  const prevFocus=document.activeElement;
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-cast-modal';
   ov.setAttribute('data-rd-ephemeral','');
+  ov.setAttribute('role','dialog');
+  ov.setAttribute('aria-modal','true');
+  ov.setAttribute('aria-labelledby','mb524-cast-modal-ttl');
   const box=el('div','mb524-modal-box mb524-cast-box');
 
   const head=el('div','mb524-modal-head');
-  head.append(el('strong','mb524-modal-title',editing?('✨ AI 커마 · '+editing.name):'✨ AI 커마 · 인물 시트'));
-  head.append(btn('×','mb524-modal-x',()=>ov.remove()));
+  const ttlEl=el('strong','mb524-modal-title',editing?('✨ AI 커마 · '+editing.name):'✨ AI 커마 · 인물 시트');
+  ttlEl.id='mb524-cast-modal-ttl';
+  const xBtn=btn('×','mb524-modal-x',()=>{ov.remove();try{prevFocus?.focus?.({preventScroll:true});}catch(_){}});
+  xBtn.setAttribute('aria-label','닫기');
+  head.append(ttlEl,xBtn);
   box.append(head);
 
   // Compact 1-row saved cast strip (only when saved sheets exist)
@@ -1194,6 +1209,7 @@
    try{aiAbortCtrl?.abort();}catch(_){}
    aiAbortCtrl=null;
    ov.remove();
+   try{prevFocus?.focus?.({preventScroll:true});}catch(_){}
   };
 
   const form=el('div','mb524-cast-form mb524-cast-compact');
@@ -1439,20 +1455,28 @@
   let aiReqSeq=0;
   let aiAbortCtrl=null;
 
+  const prevFocus=document.activeElement;
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-slot-ai-modal';
   ov.setAttribute('data-rd-ephemeral','');
+  ov.setAttribute('role','dialog');
+  ov.setAttribute('aria-modal','true');
+  ov.setAttribute('aria-labelledby','mb524-slot-ai-modal-ttl');
   const closeSlotModal=()=>{
    aiReqSeq++;
    try{aiAbortCtrl?.abort();}catch(_){}
    aiAbortCtrl=null;
    ov.remove();
+   try{prevFocus?.focus?.({preventScroll:true});}catch(_){}
   };
   const box=el('div','mb524-modal-box mb524-cast-box');
 
   const head=el('div','mb524-modal-head');
-  head.append(el('strong','mb524-modal-title','✨ AI 커마 · '+displayName));
-  head.append(btn('×','mb524-modal-x',closeSlotModal));
+  const ttlEl=el('strong','mb524-modal-title','✨ AI 커마 · '+displayName);
+  ttlEl.id='mb524-slot-ai-modal-ttl';
+  const xBtn=btn('×','mb524-modal-x',closeSlotModal);
+  xBtn.setAttribute('aria-label','닫기');
+  head.append(ttlEl,xBtn);
   box.append(head);
 
   const form=el('div','mb524-cast-form mb524-cast-compact');
@@ -1778,14 +1802,22 @@
    return;
   }
   if(composeModalEl&&composeModalEl.isConnected)composeModalEl.remove();
+  const prevFocus=document.activeElement;
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-compose-modal';
   ov.setAttribute('data-rd-ephemeral','');
+  ov.setAttribute('role','dialog');
+  ov.setAttribute('aria-modal','true');
+  ov.setAttribute('aria-labelledby','mb524-compose-modal-ttl');
+  const closeCompModal=()=>{ov.remove();try{prevFocus?.focus?.({preventScroll:true});}catch(_){}};
   const box=el('div','mb524-modal-box');
 
   const head=el('div','mb524-modal-head');
-  head.append(el('strong','mb524-modal-title',room.title+' 합본 미리보기 ('+ready.length+'컷)'));
-  head.append(btn('×','mb524-modal-x',()=>ov.remove()));
+  const ttlEl=el('strong','mb524-modal-title',room.title+' 합본 미리보기 ('+ready.length+'컷)');
+  ttlEl.id='mb524-compose-modal-ttl';
+  const xBtn=btn('×','mb524-modal-x',closeCompModal);
+  xBtn.setAttribute('aria-label','닫기');
+  head.append(ttlEl,xBtn);
   box.append(head);
 
   let layout='vertical';
@@ -1950,6 +1982,9 @@
   if(!drawerEl||!drawerEl.isConnected){
    drawerEl=el('aside','mb524-cut-drawer');
    drawerEl.id='mb524-cut-drawer';
+   drawerEl.setAttribute('role','dialog');
+   drawerEl.setAttribute('aria-modal','true');
+   drawerEl.setAttribute('aria-label','컷만화 컷 목록');
    drawerEl.setAttribute('data-rd-ephemeral','');
    drawerEl.hidden=true;
    modal.append(drawerEl);
@@ -2158,8 +2193,20 @@
    thumb.append(el('span','mb524-cut-num',(idx+1)+'컷'));
    thumb.append(el('span','mb524-cut-st '+(cut.confirmed?'is-ok':(isWip?'is-wip':'is-empty')),cut.confirmed?'✓ 확정':(isWip?'작업 중':'미생성')));
    if(room.cuts.length>1){
+    let armTimer=0;
     const del=btn('×','mb524-cut-del',e=>{
      e.stopPropagation();
+     if(!del.classList.contains('is-arm')){
+      del.classList.add('is-arm');
+      del.textContent='삭제?';
+      window.rdToast?.('한 번 더 누르면 '+(idx+1)+'컷이 삭제돼요','warn');
+      armTimer=setTimeout(()=>{
+       del.classList.remove('is-arm');
+       del.textContent='×';
+      },3000);
+      return;
+     }
+     if(armTimer)clearTimeout(armTimer);
      deleteCutImgIdb(cut.id);
      room.cuts.splice(idx,1);
      if(room.activeCutId===cut.id)room.activeCutId=room.cuts[0].id;
@@ -2436,13 +2483,15 @@
   window.addEventListener('resize',syncOverlayTop,{passive:true});
   try{window.visualViewport?.addEventListener('resize',syncOverlayTop,{passive:true});}catch(_){}
   let scheduled=false;
+  if(document.getElementById('mb524-home-cut-hero'))return;
   const obs=new MutationObserver(()=>{
    if(scheduled)return;
-   if(document.getElementById('mb524-home-cut-hero'))return;
+   if(document.getElementById('mb524-home-cut-hero')){obs.disconnect();return;}
    scheduled=true;
    requestAnimationFrame(()=>{
     scheduled=false;
     mountHomeCutCard();
+    if(document.getElementById('mb524-home-cut-hero'))obs.disconnect();
    });
   });
   obs.observe(document.body,{childList:true,subtree:true});
