@@ -3025,10 +3025,12 @@
   };
   const closeBtn=[...ui.d.querySelectorAll('button')].find(b=>b.textContent.trim()==='닫기');
   if(closeBtn){
-   closeBtn.textContent='✕';
-   closeBtn.classList.add('mb5205-codex-close');
-   closeBtn.setAttribute('aria-label','닫기');
-   closeBtn.title='닫기';
+   closeBtn.textContent='‹';
+   closeBtn.classList.add('mb5205-codex-close','mb5257-codex-back');
+   closeBtn.setAttribute('aria-label','뒤로 가기');
+   closeBtn.title='뒤로 가기';
+   const headBar=closeBtn.parentElement;
+   if(headBar&&headBar.firstChild!==closeBtn)headBar.prepend(closeBtn);
   }
 
   let tab='browse';

@@ -4001,7 +4001,7 @@
       const g=panel("rd-gal","갤러리");
       g.append(
         el("div",{class:"rd-gal-head"},
-          el("div",{class:"rd-gal-title"},el("b",{id:"rd-gal-heading"},"보관함"),el("span",{id:"rd-gal-info",class:"rd-gal-info"})),
+          el("div",{class:"rd-gal-title"},el("b",{id:"rd-gal-heading"},"히스토리 보관함"),el("span",{id:"rd-gal-info",class:"rd-gal-info"})),
           el("div",{class:"rd-gal-tools"},
             action("rd-gal-selmode",""," ghost mb5205-gal-icon",{"aria-label":"선택",title:"선택"}),
             action("rd-gal-clear",""," ghost danger mb5205-gal-icon",{"aria-label":"기록 비우기",title:"기록 비우기"}),
@@ -4329,7 +4329,7 @@
     const ht=$("rd-hist-tab");if(ht)ht.dataset.count=all.length?String(all.length):"";
     const t=$("rd-gal-tab");if(t)t.dataset.count=pinned.length?String(pinned.length):"";
     const info=$("rd-gal-info");if(info)info.textContent=shown.length?shown.length+"장 · "+fmtBytes(bytes):"비어 있음";
-    const head=$("rd-gal-heading");if(head)head.textContent="보관함";
+    const head=$("rd-gal-heading");if(head)head.textContent="히스토리 보관함";
     const clr=$("rd-gal-clear");if(clr){const clbl=limitedGallery()?(libMode==="gal"?"결과 핀 해제":"결과 비우기"):libMode==="gal"?"핀 모두 해제":libMode==="hist"?"기록 비우기":"이 분류 비우기";clr.setAttribute("aria-label",clbl);clr.title=clbl;}
     for(const b of document.querySelectorAll("[data-lib-mode]"))b.setAttribute("aria-pressed",String(b.dataset.libMode===libMode));
     window.rdV30RefreshHome?.();return all;

@@ -792,6 +792,18 @@ test('45. v5.25.6 Board cast sync (active Codex char + unified pill/manage/delet
   assert(cssSrc.includes(".mb524-cast-pill-grp.is-active-char{\n border-color:rgba(129,140,248,0.44);background:rgba(30,38,66,0.9);"), 'Active character chip color must match 남자 chip color');
 });
 
+test('46. v5.25.7 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) rename & unified Obsidian Indigo UI', () => {
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  const v27Src = fs.readFileSync('src/modules/v27-ui.js', 'utf8');
+  const galSrc = fs.readFileSync('src/modules/nai-gallery.js', 'utf8');
+  const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(wsSrc.includes("['gallery','히스토리 보관함','보관 작품 · 전체 기록','▧']"), 'Home menu card must be renamed to 히스토리 보관함');
+  assert(v27Src.includes('gallery:"히스토리 보관함"'), 'AppBar title must be 히스토리 보관함');
+  assert(galSrc.includes('el("b",{id:"rd-gal-heading"},"히스토리 보관함")'), 'Gallery heading must be 히스토리 보관함');
+  assert(codexSrc.includes("mb5257-codex-back"), 'Codex dialog must use unified left ‹ back button');
+  assert(cssSrc.includes('v5.25.7: 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) Unified Obsidian Indigo UI'), 'Unified 3-menu CSS block must exist');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
@@ -808,5 +820,5 @@ test('45. v5.25.6 Board cast sync (active Codex char + unified pill/manage/delet
     console.error('Regression tests FAILED.');
     process.exit(1);
   }
-  console.log(`All ${passed} v5.25.6 regression tests PASSED.`);
+  console.log(`All ${passed} v5.25.7 regression tests PASSED.`);
 })();
