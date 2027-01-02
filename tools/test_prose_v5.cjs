@@ -792,7 +792,7 @@ test('45. v5.25.6 Board cast sync (active Codex char + unified pill/manage/delet
   assert(cssSrc.includes(".mb524-cast-pill-grp.is-active-char{\n border-color:rgba(129,140,248,0.44);background:rgba(30,38,66,0.9);"), 'Active character chip color must match 남자 chip color');
 });
 
-test('46. v5.25.7 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) rename & unified Obsidian Indigo UI', () => {
+test('46. v5.25.7-9 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) rename & unified Obsidian Indigo UI', () => {
   const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
   const v27Src = fs.readFileSync('src/modules/v27-ui.js', 'utf8');
   const galSrc = fs.readFileSync('src/modules/nai-gallery.js', 'utf8');
@@ -801,8 +801,19 @@ test('46. v5.25.7 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 �
   assert(v27Src.includes('gallery:"히스토리 보관함"'), 'AppBar title must be 히스토리 보관함');
   assert(galSrc.includes('el("b",{id:"rd-gal-heading"},"히스토리 보관함")'), 'Gallery heading must be 히스토리 보관함');
   assert(codexSrc.includes("ui.d.querySelector('.mb313-close')") && codexSrc.includes("mb5257-codex-back"), 'Codex dialog must select .mb313-close and convert to left ‹ back button');
-  assert(cssSrc.includes('dialog.mb401-codex-dialog .mb401-tag-card'), 'Codex tag cards must use unified Obsidian surface');
-  assert(cssSrc.includes('v5.25.7: 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) Unified Obsidian Indigo UI'), 'Unified 3-menu CSS block must exist');
+  assert(cssSrc.includes('dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-tag-card'), 'Codex tag cards must use unified Obsidian surface with ID-level specificity');
+  assert(cssSrc.includes('v5.25.9: 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) Studio & Cut-Manga Unified Flat Obsidian UI'), 'Unified 3-menu v5.25.9 CSS block must exist');
+});
+
+test('47. v5.25.9 Studio & Cut-Manga visual unification across all 3 menus & sub-dialogs', () => {
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(wsSrc.includes("['📂','history']"), 'NAI Inspector history button emoji must map to monoline SVG icon');
+  assert(wsSrc.includes("mb313Dialog('히스토리 보관함 필터',trigger)"), 'Gallery filter modal title must match 히스토리 보관함');
+  assert(cssSrc.includes('button.mb313-close.mb5257-codex-back') && cssSrc.includes('background:transparent!important;background-image:none!important;box-shadow:none!important;'), 'Codex back chevron must be borderless & transparent');
+  assert(cssSrc.includes('dialog.mb313-picker.mb343-dialog:not(#_x) .mb343-actions button:last-child'), 'Gallery filter primary CTA must use flat #505DC9 without gradient/glow');
+  assert(cssSrc.includes('dialog.mb313-picker.mb401-codex-dialog:not(#_x) .mb401-rel-chip'), 'Codex related chips must use unified pill style');
+  assert(cssSrc.includes('body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-head'), 'Light theme cards for NAI Inspector must be explicitly styled');
 });
 
 (async () => {
@@ -821,5 +832,5 @@ test('46. v5.25.7 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 �
     console.error('Regression tests FAILED.');
     process.exit(1);
   }
-  console.log(`All ${passed} v5.25.8 regression tests PASSED.`);
+  console.log(`All ${passed} v5.25.9 regression tests PASSED.`);
 })();
