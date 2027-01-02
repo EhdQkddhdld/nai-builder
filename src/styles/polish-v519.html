@@ -8305,8 +8305,8 @@ body.rd-v30 #rd-v30-home #mb524-home-cut-hero{
  margin:0 0 clamp(18px,3dvh,24px)!important;
  padding:20px 104px 20px 20px!important;
  min-height:clamp(128px,17dvh,148px)!important;border-radius:20px!important;
- background:linear-gradient(135deg,#1A2140 0%,#262C5A 58%,#312E6B 100%)!important;
- border:1px solid rgba(129,140,248,0.38)!important;
+ background:linear-gradient(135deg,#5B43D6 0%,#6F4EE8 55%,#8360F7 100%)!important;
+ border:1px solid rgba(255,255,255,0.24)!important;
  display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:6px!important;
  flex:0 0 auto!important;width:100%!important;text-align:left!important;cursor:pointer!important;
 }
@@ -8315,7 +8315,7 @@ body.rd-v30 #rd-v30-home #mb524-home-cut-hero::after{
  transform:translateY(-50%)!important;height:34px!important;
  display:inline-flex!important;align-items:center!important;padding:0 15px!important;box-sizing:border-box!important;
  border-radius:999px!important;font-size:13px!important;font-weight:750!important;color:#FFFFFF!important;
- background:rgba(255,255,255,0.16)!important;border:1px solid rgba(255,255,255,0.26)!important;
+ background:rgba(255,255,255,0.18)!important;border:1px solid rgba(255,255,255,0.30)!important;
 }
 body.rd-v30 #rd-v30-home #mb524-home-cut-hero .mb524-cut-eyebrow{
  font-size:12.5px!important;font-weight:700!important;color:rgba(235,239,255,0.88)!important;letter-spacing:-0.01em!important;
@@ -8379,7 +8379,7 @@ body.rd-v30.rd-theme-light .mb524-inline-cast-add{color:#4338CA!important;border
 /* Cut-Manga Overlays (Workrooms List & Room Workflow Board — cleanly aligned below Studio header) */
 body.rd-v30 #mb524-rooms-view:not([hidden]),
 body.rd-v30 #mb524-board-ov:not([hidden]){
- position:fixed!important;top:var(--rd-top,56px);left:0!important;right:0!important;bottom:0!important;z-index:180!important;
+ position:fixed!important;top:var(--rd-top,56px);left:0!important;right:0!important;bottom:0!important;z-index:115!important;
  background:#0B0E17!important;color:#E5E7EB!important;
  display:flex!important;flex-direction:column!important;overflow:hidden!important;
 }
@@ -8387,6 +8387,14 @@ body.rd-v30 #mb524-rooms-view[hidden],
 body.rd-v30 #mb524-board-ov[hidden]{display:none!important;}
 body.rd-v30.rd-theme-light #mb524-rooms-view:not([hidden]),
 body.rd-v30.rd-theme-light #mb524-board-ov:not([hidden]){background:#F8FAFC!important;color:#0F172A!important;}
+/* v5.24.10: Hide underlying Studio canvas & floating pills while Workrooms/Board overlay is open */
+body.rd-v30.mb524-cut-board-open #rd-nai-modal .mb313-media,
+body.rd-v30.mb524-cut-board-open #rd-nai-modal #mb5237-canvas-seed-bar,
+body.rd-v30.mb524-cut-board-open #rd-nai-modal #mb332-canvas-dock,
+body.rd-v30.mb524-cut-board-open #rd-nai-modal #mb332-dock-wrap,
+body.rd-v30.mb524-cut-board-open #rd-nai-modal #mb5234-hist-tab{
+ visibility:hidden!important;pointer-events:none!important;
+}
 
 .mb524-board-top{
  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
