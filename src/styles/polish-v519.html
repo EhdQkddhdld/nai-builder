@@ -6054,8 +6054,7 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb52
  display:inline-flex!important;align-items:center!important;gap:0!important;
  margin:0!important;padding:0!important;
 }
-/* Hide coord & previous-cut compare from the 3-toolbar strip */
-body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip,
+/* Hide previous-cut compare from the 3-toolbar strip (v5.25.17: restore #mb52028-main-coord-chip beside seed lock) */
 body.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip #mb3372-hold-cmp{
  display:none!important;
 }
@@ -6776,7 +6775,6 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb52
  display:contents!important;
 }
 body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb315-hist-bar #mb315-hist-pos,
-body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip,
 body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb3372-hold-cmp,
 body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #rd-nai-hist .mb313-all-history{
  display:none!important;
@@ -6932,9 +6930,11 @@ body.rd-v30[data-rd-workspace=studio]:has(#rd-fs-viewer:not([hidden])) #mb5234-h
 body.rd-v30[data-rd-workspace=studio]:has(#mb518-pure-fs:not([hidden])) #mb5234-hist-tab,
 body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5232-hist-strip #mb52144-ai-toolbar,
 body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5232-hist-strip #mb5156-main-seed-chip,
+body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5232-hist-strip #mb52028-main-coord-chip,
 body.rd-v30[data-rd-workspace=studio].rd-fs-open #mb5232-hist-strip #mb315-hist-del,
 body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5232-hist-strip #mb52144-ai-toolbar,
 body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5232-hist-strip #mb5156-main-seed-chip,
+body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5232-hist-strip #mb52028-main-coord-chip,
 body.rd-v30[data-rd-workspace=studio]:has(#mb332-quick-sheet:not([hidden])) #mb5232-hist-strip #mb315-hist-del{
  opacity:0!important;pointer-events:none!important;
 }
@@ -7652,6 +7652,63 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb52
  right:10px!important;
  bottom:10px!important;
  pointer-events:auto!important;
+}
+/* v5.25.17: Manual 2D coord pad button right beside seed lock */
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip{
+ display:inline-grid!important;place-items:center!important;
+ position:absolute!important;
+ right:58px!important;bottom:10px!important;
+ z-index:12!important;pointer-events:auto!important;
+ width:40px!important;min-width:40px!important;max-width:40px!important;
+ height:40px!important;min-height:40px!important;
+ border-radius:12px!important;padding:0!important;margin:0!important;
+ background:rgba(15,17,24,0.82)!important;
+ -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
+ border:1px solid rgba(148,163,184,0.30)!important;
+ color:#E2E8F0!important;
+ box-shadow:0 4px 14px rgba(0,0,0,0.40)!important;
+ transition:opacity .22s cubic-bezier(.22,1,.36,1) .06s,transform .26s cubic-bezier(.22,1,.36,1) .06s!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip .mb52025-coord-lbl{
+ display:none!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip.has-custom{
+ background:rgba(99,102,241,0.38)!important;
+ border-color:rgba(129,140,248,0.72)!important;
+ color:#EEF2FF!important;
+}
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip{
+ background:rgba(255,255,255,0.88)!important;
+ color:#0F172A!important;
+ border-color:rgba(15,23,42,0.16)!important;
+ box-shadow:0 4px 12px rgba(15,23,42,0.14)!important;
+}
+body.rd-v30.rd-theme-light[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip.has-custom{
+ background:rgba(79,70,229,0.16)!important;
+ border-color:rgba(79,70,229,0.52)!important;
+ color:#312E81!important;
+}
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded #rd-nai-modal .mb313-media:has(#rd-nai-img) #mb52028-main-coord-chip,
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb513-dock-folded #rd-nai-modal #mb52028-main-coord-chip{
+ opacity:0!important;transform:translate3d(0,8px,0) scale(.92)!important;pointer-events:none!important;
+ transition:opacity .18s cubic-bezier(.22,1,.36,1) 0s,transform .20s cubic-bezier(.22,1,.36,1) 0s!important;
+}
+@media (max-width:390px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip{
+  width:38px!important;min-width:38px!important;max-width:38px!important;
+  height:38px!important;min-height:38px!important;
+  right:56px!important;
+ }
+}
+@media (max-width:839px) and (max-height:700px){
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5232-hist-strip #mb52028-main-coord-chip{
+  width:34px!important;min-width:34px!important;max-width:34px!important;
+  height:34px!important;min-height:34px!important;
+  right:52px!important;
+ }
+}
+@media (prefers-reduced-motion:reduce){
+ body.rd-v30 #mb52028-main-coord-chip{transition:none!important;}
 }
 /* 3) Canvas min-height & balanced right-side vertical spacing (캐릭 / 히스토리 / 시드잠금) */
 body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{

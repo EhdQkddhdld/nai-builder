@@ -1090,6 +1090,51 @@ test('63. v5.25.16 AI Customizer slot_custom/catalog_sheet outputs DELTA-only ta
   assert(cmSrc.includes("if(/^futari$/i.test(t))t='futanari';"), 'Common typo futari must normalize to futanari');
 });
 
+test('64. v5.25.17 Manual 2D coord button restored beside seed lock & AI syncs/respects manual coordinates', () => {
+  const pCss = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(pCss.includes('/* v5.25.17: Manual 2D coord pad button right beside seed lock */') && pCss.includes('right:58px!important;bottom:10px!important;'), 'Manual coord chip must be positioned right beside seed lock');
+  assert(!pCss.includes('#mb5232-hist-strip #mb52028-main-coord-chip,\nbody.rd-v30[data-rd-workspace=studio] #rd-nai-modal #mb5232-hist-strip #mb3372-hold-cmp{\n display:none!important;'), 'Manual coord chip must no longer be display:none in studio strip');
+
+  const ngSrc = fs.readFileSync('src/modules/nai-gallery.js', 'utf8');
+  assert(ngSrc.includes('out.push({slot:idx+1,idx,cell:c.code,x:pt.x,y:pt.y,manual:Boolean(pt.manual)});'), 'getCoordCells must expose manual flag');
+  assert(ngSrc.includes('customCoords.set(occIdx,{x:nx,y:ny,manual:true});'), 'Manual 5x5 grid drag must mark manual:true');
+
+  const studioManual = {
+    mainTags: [],
+    chars: [
+      {slot:1,role:'female',label:'카프카',baseTags:['1girl'],targetTags:[],ucTags:[]},
+      {slot:2,role:'female',label:'엽빛나',baseTags:['1girl'],targetTags:[],ucTags:[]}
+    ],
+    coords: [
+      {slot:1,cell:'B2',x:0.3,y:0.3,manual:true},
+      {slot:2,cell:'D4',x:0.7,y:0.7,manual:true}
+    ]
+  };
+  const slim = h.buildSlimStudioContext(studioManual);
+  assert.strictEqual(slim.manualCoordsLocked, true, 'buildSlimStudioContext must flag manualCoordsLocked');
+  assert.strictEqual(slim.coords[0].manual, true, 'slim coords must preserve manual:true');
+  assert.strictEqual(slim.coords[0].x, 0.3, 'slim coords must include exact x');
+
+  const planKeep = h.normalizeUnifiedPlan({
+    intent:'edit',
+    addMainTags:['night'],
+    chars:[
+      {slot:1,cell:'A1',x:0.1,y:0.1,addTags:[{tag:'smile'}]},
+      {slot:2,cell:'E5',x:0.9,y:0.9,addTags:[{tag:'blush'}]}
+    ]
+  }, studioManual, {userText:'밤 배경으로 바꾸고 웃게 해줘'});
+  assert.strictEqual(planKeep.coords.length, 0, 'AI must NOT overwrite manually placed coords when user did not ask to move characters');
+
+  const planMove = h.normalizeUnifiedPlan({
+    intent:'edit',
+    chars:[
+      {slot:1,cell:'D3',x:0.7,y:0.5},
+      {slot:2,cell:'B3',x:0.3,y:0.5}
+    ]
+  }, studioManual, {userText:'둘이 좌우 자리 바꿔줘'});
+  assert.strictEqual(planMove.coords.length, 2, 'AI MUST be allowed to update coords when user explicitly asks to swap/move');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {

@@ -715,9 +715,9 @@
     const cx=snapIdx5(pt?.x??0.5),cy=snapIdx5(pt?.y??0.5);
     return {cx,cy,code:COORD_COLS[cx]+(cy+1),x:COORD_GRID[cx],y:COORD_GRID[cy]};
   }
-  function setCustomCoord(idx,x,y){
+  function setCustomCoord(idx,x,y,manual=true){
     const i=Math.max(0,Math.floor(Number(idx)||0));
-    customCoords.set(i,{x:clampCoord(x),y:clampCoord(y)});
+    customCoords.set(i,{x:clampCoord(x),y:clampCoord(y),manual:manual!==false});
     paintCoordPad();
     window.rdSyncCoordBadges?.();
   }
@@ -885,11 +885,11 @@
                 const nx=COORD_GRID[hoverCol],ny=COORD_GRID[hoverRow];
                 const targetOcc=occMap.has(hoverCode)?occMap.get(hoverCode):-1;
                 if(targetOcc>=0&&targetOcc!==occIdx){
-                  customCoords.set(targetOcc,{x:COORD_GRID[c],y:COORD_GRID[r]});
-                  customCoords.set(occIdx,{x:nx,y:ny});
+                  customCoords.set(targetOcc,{x:COORD_GRID[c],y:COORD_GRID[r],manual:true});
+                  customCoords.set(occIdx,{x:nx,y:ny,manual:true});
                   toast(chars[occIdx].label+" ↔ "+chars[targetOcc].label+" 자리를 교환했어요","ok");
                 }else{
-                  customCoords.set(occIdx,{x:nx,y:ny});
+                  customCoords.set(occIdx,{x:nx,y:ny,manual:true});
                 }
                 paintCoordPad();
                 window.rdSyncCoordBadges?.();
@@ -935,7 +935,7 @@
             if(!rect.width||!rect.height)return;
             const nx=clampCoord((e.clientX-rect.left)/rect.width);
             const ny=clampCoord((e.clientY-rect.top)/rect.height);
-            customCoords.set(ch.idx,{x:nx,y:ny});
+            customCoords.set(ch.idx,{x:nx,y:ny,manual:true});
             pin.classList.add("custom");
             pin.style.left=(nx*100).toFixed(1)+"%";
             pin.style.top=(ny*100).toFixed(1)+"%";
@@ -2764,7 +2764,7 @@
       if(cp.useCoords&&Array.isArray(cp.customCoords)&&cp.customCoords.length){
         for(const entry of cp.customCoords){
           if(Array.isArray(entry)&&Number.isInteger(entry[0])&&entry[0]>=0&&entry[1]&&Number.isFinite(Number(entry[1].x))&&Number.isFinite(Number(entry[1].y))){
-            customCoords.set(entry[0],{x:clampCoord(Number(entry[1].x)),y:clampCoord(Number(entry[1].y))});
+            customCoords.set(entry[0],{x:clampCoord(Number(entry[1].x)),y:clampCoord(Number(entry[1].y)),manual:entry[1].manual!==false});
             restored=true;
           }
         }
@@ -5917,7 +5917,7 @@
       return {applied,skipped,opts:next};
     },
     equipNamedRef,unequipNamedRef,hasNamedRef,encodePreciseRefBlob:encodeRefImageTo1MP,
-    setCoordCells:(entries)=>{
+    setCoordCells:(entries,opts)=>{
       if(!Array.isArray(entries))return 0;
       const chars=getActiveCharLabels();
       const maxN=chars.length>0?chars.length:6;
@@ -5935,7 +5935,7 @@
         if(x===null&&Number.isFinite(Number(e.x))&&Number.isFinite(Number(e.y))){
           x=clampCoord(Number(e.x));y=clampCoord(Number(e.y));
         }
-        if(x!==null&&y!==null){customCoords.set(idx,{x,y});applied++;}
+        if(x!==null&&y!==null){customCoords.set(idx,{x,y,manual:Boolean(e.manual??opts?.manual??false)});applied++;}
       }
       if(applied){paintCoordPad();window.rdSyncCoordBadges?.();}
       return applied;
@@ -5946,7 +5946,7 @@
       for(const [idx,pt] of customCoords.entries()){
         if(idx<0||(chars.length&&idx>=chars.length))continue;
         const c=cellOfPt(pt);
-        out.push({slot:idx+1,idx,cell:c.code,x:pt.x,y:pt.y});
+        out.push({slot:idx+1,idx,cell:c.code,x:pt.x,y:pt.y,manual:Boolean(pt.manual)});
       }
       return out.sort((a,b)=>a.slot-b.slot);
     },

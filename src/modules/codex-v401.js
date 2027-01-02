@@ -10817,7 +10817,7 @@ const customGroups=readTabCustomGroups(tabId);
     };
    });
    const rawCoords=window.rdNai?.getCoordCells?.()||[];
-   const coords=Array.isArray(rawCoords)?rawCoords.slice():[];
+   const coords=Array.isArray(rawCoords)?rawCoords.map(c=>({...c,manual:Boolean(c?.manual)})):[];
    if(castSlots.length>=2&&coords.length<castSlots.length&&typeof window.rdSceneEngine?.computeAutoCoords==='function'){
     const model=window.rdNai?.getOpts?.()?.model||'nai-diffusion-5-full';
     const autoPts=window.rdSceneEngine.computeAutoCoords(castSlots.length,model)||[];
@@ -10832,7 +10832,7 @@ const customGroups=readTabCustomGroups(tabId);
      const slotNo=si+1;
      if(haveSlots.has(slotNo))continue;
      const pt=autoPts[si];
-     if(pt)coords.push({slot:slotNo,idx:si,cell:toCell(pt.x,pt.y),x:pt.x,y:pt.y});
+     if(pt)coords.push({slot:slotNo,idx:si,cell:toCell(pt.x,pt.y),x:pt.x,y:pt.y,manual:false});
     }
     coords.sort((a,b)=>(a.slot||0)-(b.slot||0));
    }
