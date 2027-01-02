@@ -51,13 +51,15 @@
  }
  function upsertCastSheet(item){
   const list=loadSharedCast();
+  const tagsStr=String(item.tags||'').trim();
+  const inferredMale=item.role==='male'||(!item.charId&&/(?:^|[,\s])(1boy|boy|male|man|handsome man|masculine)(?:$|[,\s])/i.test(tagsStr));
   const clean={
    id:item.id||nextId('cast'),
-   name:String(item.name||'').trim()||(item.role==='male'?'남캐':'여캐'),
-   role:item.role==='male'?'male':'female',
-   charId:item.role==='male'?'':String(item.charId||'').trim(),
-   tags:String(item.tags||'').trim(),
-   uc:String(item.uc||'').trim()||(item.role==='male'?DEFAULT_UC_M:DEFAULT_UC_F),
+   name:String(item.name||'').trim()||'커마 인물',
+   role:inferredMale?'male':'female',
+   charId:String(item.charId||'').trim(),
+   tags:tagsStr,
+   uc:String(item.uc||'').trim(),
    updatedAt:Date.now()
   };
   const ix=list.findIndex(x=>x.id===clean.id);
@@ -561,28 +563,26 @@
   return out;
  }
 
- async function requestAiCastCustomize({role,charName,baseTags,currentTags,userText,history}){
+ async function requestAiCastCustomize({charName,baseTags,currentTags,currentUc,userText,history}){
   const cfg=getAiConnection();
   if(!cfg||!cfg.endpoint||!cfg.model){
    throw new Error('AI 연결이 설정되지 않았어요. 설정에서 AI 모델·키를 먼저 연결해 주세요.');
   }
-  const isMale=role==='male';
   const sys=[
-   'You are an expert NovelAI Diffusion V5 character appearance & outfit tag customizer.',
-   'The user describes a character customization or appearance in Korean (or English).',
-   isMale
-    ?'Target gender: MALE (남캐). Focus on male hair, eyes, facial traits, build, and clothing. Do NOT include female anatomy or feminine clothing unless explicitly requested.'
-    :(charName
-      ?('Target character: FEMALE ('+charName+'). Preserve the character identity while applying the requested hair, outfit, accessory, or expression customizations.')
-      :'Target gender: FEMALE (여캐). Focus on hair, eyes, build, outfit, and accessories.'),
-   'Return ONLY valid JSON: {"reply":"1 concise Korean sentence explaining what changed","tags":["tag1","tag2",...]}.',
-   'Rules for tags: lowercase English Danbooru/NAI tags only (6 to 16 concise visual tags), no quality/meta tags (masterpiece, best quality, 1girl, 1boy), no prose sentences inside tags. Merge with or update current_tags according to the user request.'
+   'You are an expert NovelAI Diffusion V5 character appearance & outfit customizer.',
+   'The user describes a character appearance, gender, hair, eyes, build, or outfit in Korean (or English).',
+   charName
+    ?('Base catalog character: '+charName+'. Preserve character identity while applying requested customizations.')
+    :'Infer gender and traits naturally from the description (include "1boy" or "1girl" if creating an original character).',
+   'Return ONLY valid JSON: {"reply":"1 concise Korean sentence explaining what changed","tags":["base_tag1",...],"uc":["negative_tag1",...]}.',
+   'Rules: tags = 6 to 16 lowercase English Danbooru/NAI visual tags (no quality/meta tags); uc = 3 to 8 concise lowercase negative tags to prevent unwanted drift (e.g. wrong gender traits or unwanted accessories). Merge/update current_tags and current_uc cleanly.'
   ].join('\n');
 
-  const ctxLine='[Current State] role='+(isMale?'male':'female')
-   +(charName?(', catalog_char='+charName):'')
+  const ctxLine='[Current State]'
+   +(charName?(' catalog_char='+charName):'')
    +(baseTags?(', catalog_base='+baseTags.slice(0,180)):'')
-   +', current_tags='+JSON.stringify(currentTags||[]);
+   +', current_tags='+JSON.stringify(currentTags||[])
+   +', current_uc='+JSON.stringify(currentUc||[]);
 
   const messages=[{role:'system',content:sys},{role:'user',content:ctxLine}];
   for(const h of (history||[]).slice(-6)){
@@ -601,7 +601,7 @@
     model:cfg.model,
     messages,
     temperature:0.35,
-    max_tokens:450
+    max_tokens:500
    })
   });
   if(!res.ok){
@@ -621,27 +621,57 @@
   }
   if(parsed&&Array.isArray(parsed.tags)){
    return {
-    reply:String(parsed.reply||'요청하신 외형·의상 태그를 반영했어요.').trim(),
-    tags:parseTagList(parsed.tags.join(', '))
+    reply:String(parsed.reply||'요청하신 베이스·네거티브 태그를 반영했어요.').trim(),
+    tags:parseTagList(parsed.tags.join(', ')),
+    uc:Array.isArray(parsed.uc)?parseTagList(parsed.uc.join(', ')):(currentUc||[])
    };
   }
-  const fallbackTags=parseTagList(cleaned.replace(/["[\]{}]/g,' '));
   return {
-   reply:'요청하신 묘사를 태그로 정리했어요.',
-   tags:fallbackTags
+   reply:'요청하신 묘사를 베이스 태그로 정리했어요.',
+   tags:parseTagList(cleaned.replace(/["[\]{}]/g,' ')),
+   uc:currentUc||[]
   };
  }
 
  function getCatalogEntries(){
   try{
+   const folderMap=new Map();
+   const folderOrder=[];
+   if(typeof window.CHAR_FOLDERS!=='undefined'&&Array.isArray(window.CHAR_FOLDERS)){
+    for(const f of window.CHAR_FOLDERS){
+     folderMap.set(f.key,f.label);
+     folderOrder.push(f.key);
+    }
+   }
+   const domFolderById=new Map();
+   document.querySelectorAll('#group-char .char-folder').forEach(sec=>{
+    const fk=sec.dataset.folder||'';
+    const lbl=sec.querySelector('.char-folder-title')?.dataset.baseLabel||folderMap.get(fk)||fk||'기타';
+    if(fk&&!folderMap.has(fk)){folderMap.set(fk,lbl);folderOrder.push(fk);}
+    sec.querySelectorAll('.chip[data-val]').forEach(ch=>{
+     domFolderById.set(ch.dataset.val,{key:fk||lbl,label:lbl});
+    });
+   });
    if(typeof window.getEffectiveCharacters==='function'){
     const obj=window.getEffectiveCharacters()||{};
-    return Object.entries(obj).map(([id,ch])=>({
-     id,
-     name:String(ch?.name||id),
-     series:String(ch?.series||ch?.work||''),
-     baseTags:String(ch?.baseTags||ch?.tag||'')
-    }));
+    const entries=Object.entries(obj).map(([id,ch])=>{
+     const domInfo=domFolderById.get(id);
+     const fk=domInfo?.key||String(ch?.folder||ch?.series||ch?.work||'etc');
+     const label=domInfo?.label||folderMap.get(fk)||String(ch?.series||ch?.work||'기타');
+     return {
+      id,
+      name:String(ch?.name||id),
+      folderKey:fk,
+      series:label,
+      baseTags:String(ch?.baseTags||ch?.tag||'')
+     };
+    });
+    entries.sort((a,b)=>{
+     const ia=folderOrder.indexOf(a.folderKey),ib=folderOrder.indexOf(b.folderKey);
+     const oa=ia>=0?ia:999,ob=ib>=0?ib:999;
+     return oa-ob;
+    });
+    return entries;
    }
   }catch(_){}
   return [];
@@ -659,126 +689,54 @@
   const box=el('div','mb524-modal-box mb524-cast-box');
 
   const head=el('div','mb524-modal-head');
-  head.append(el('strong','mb524-modal-title',editing?'인물 시트 편집':'인물 시트 · AI 커스터마이징'));
+  head.append(el('strong','mb524-modal-title',editing?('✨ AI 커마 · '+editing.name):'✨ AI 커마 · 인물 시트'));
   head.append(btn('×','mb524-modal-x',()=>ov.remove()));
   box.append(head);
 
-  // Saved cast list (compact)
-  const listWrap=el('div','mb524-cast-saved-list');
-  const renderSavedList=()=>{
-   listWrap.replaceChildren();
+  // Compact 1-row saved cast strip (only when saved sheets exist)
+  const savedStrip=el('div','mb524-saved-strip');
+  const renderSavedStrip=()=>{
+   savedStrip.replaceChildren();
    const curList=loadSharedCast();
+   savedStrip.hidden=!curList.length;
    if(!curList.length)return;
    for(const sh of curList){
-    const row=el('div','mb524-cast-saved-row '+(sh.role==='male'?'is-m':'is-f'));
-    const info=el('div','mb524-cast-saved-info');
-    info.append(el('span','mb524-cast-role-tag '+(sh.role==='male'?'is-m':'is-f'),sh.role==='male'?'남캐':'여캐'));
-    info.append(el('strong','mb524-cast-saved-name',sh.name));
-    const tagSummary=sh.tags||(sh.charId?'도감 기본 외형':'태그 미입력');
-    info.append(el('div','mb524-cast-saved-tags',tagSummary));
-    const acts=el('div','mb524-cast-saved-acts');
-    acts.append(btn('적용','mb524-mini-act is-apply',()=>{
-     applyCastSheetsToStudio([sh]);
-     opts?.onChanged?.();
-     ov.remove();
-    }));
-    acts.append(btn('편집','mb524-mini-act',()=>openCastModal(sh.id,opts)));
-    acts.append(btn('삭제','mb524-mini-act is-del',()=>{
+    const pill=el('div','mb524-saved-pill'+(editing&&editing.id===sh.id?' is-ed':''));
+    const mainB=btn(sh.name,'mb524-saved-pill-main',()=>openCastModal(sh.id,opts));
+    const delB=btn('×','mb524-saved-pill-x',e=>{
+     e.stopPropagation();
      deleteCastSheet(sh.id);
-     renderSavedList();
+     renderSavedStrip();
      if(boardEl&&!boardEl.hidden)renderBoard();
      if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
      opts?.onChanged?.();
-    }));
-    row.append(info,acts);
-    listWrap.append(row);
+    });
+    pill.append(mainB,delB);
+    savedStrip.append(pill);
    }
   };
-  renderSavedList();
-  box.append(listWrap);
+  renderSavedStrip();
+  box.append(savedStrip);
 
-  // Editor State
-  let roleVal=editing?editing.role:'female';
-  let selectedCharId=editing?(editing.charId||''):'';
+  // Unified Editor State (no gender tabs)
+  let selectedCharId=editing?(editing.charId||''):(opts?.presetCharId||'');
   let currentTags=parseTagList(editing?editing.tags:'');
+  let currentUc=parseTagList(editing?editing.uc:'');
+  let baseManualOpen=false;
+  let ucManualOpen=false;
   const chatHistory=[];
 
-  const form=el('div','mb524-cast-form');
-  form.append(el('div','mb524-form-sec-ttl',editing?('선택 인물 수정: '+editing.name):'새 인물 시트 만들기 (여캐 · 남캐)'));
+  const form=el('div','mb524-cast-form mb524-cast-compact');
 
-  const roleRow=el('div','mb524-role-seg');
-  const fBtn=btn('여캐 (도감 · 커마)','mb524-role-btn'+(roleVal==='female'?' is-on':''),()=>{
-   roleVal='female';
-   fBtn.classList.add('is-on');mBtn.classList.remove('is-on');
-   if(!ucInp.value.trim()||ucInp.value.trim()===DEFAULT_UC_M)ucInp.value=DEFAULT_UC_F;
-   syncRoleUi();
-  });
-  const mBtn=btn('남캐 (AI 커마)','mb524-role-btn'+(roleVal==='male'?' is-on':''),()=>{
-   roleVal='male';selectedCharId='';
-   mBtn.classList.add('is-on');fBtn.classList.remove('is-on');
-   if(!ucInp.value.trim()||ucInp.value.trim()===DEFAULT_UC_F)ucInp.value=DEFAULT_UC_M;
-   syncRoleUi();
-  });
-  roleRow.append(fBtn,mBtn);
-  form.append(roleRow);
-
-  // Female Catalog Picker (hidden when Male is selected)
-  const catSec=el('div','mb524-cat-sec');
-  const catHead=el('div','mb524-field-row');
-  catHead.append(el('span','mb524-field-lbl','1. 캐릭터 도감 선택 (변경 없으면 바로 확정 가능)'));
-  catSec.append(catHead);
-
-  const selBadge=el('div','mb524-cat-picked');
-  selBadge.hidden=true;
-  const catSearch=el('input','mb524-inp');
-  catSearch.type='text';
-  catSearch.placeholder='도감 검색 (예: 엽빛나, 카프카, 미야비, 반디…)';
-  const catChips=el('div','mb524-cat-chips');
-
-  const renderCatPicker=()=>{
-   const selObj=selectedCharId?catalog.find(c=>c.id===selectedCharId):null;
-   if(selObj){
-    selBadge.hidden=false;
-    selBadge.replaceChildren(
-     el('span','mb524-cat-picked-txt','✓ 도감 연결: '+selObj.name+' (기본 외형 자동 적용)'),
-     btn('해제','mb524-cat-clear',()=>{
-      selectedCharId='';
-      renderCatPicker();
-     })
-    );
-   }else{
-    selBadge.hidden=true;
-   }
-   catChips.replaceChildren();
-   const q=catSearch.value.trim().toLowerCase();
-   const matched=q
-    ?catalog.filter(c=>c.name.toLowerCase().includes(q)||c.series.toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).slice(0,12)
-    :catalog.slice(0,12);
-   if(!matched.length){
-    catChips.append(el('span','mb524-drawer-empty','일치하는 도감 캐릭터가 없어요 (아래에 직접 입력 가능)'));
-    return;
-   }
-   for(const ch of matched){
-    const b=btn(ch.name,'mb524-cat-chip'+(selectedCharId===ch.id?' is-on':''),()=>{
-     selectedCharId=ch.id;
-     nameInp.value=ch.name;
-     renderCatPicker();
-    });
-    catChips.append(b);
-   }
-  };
-  catSearch.addEventListener('input',renderCatPicker);
-  catSec.append(selBadge,catSearch,catChips);
-  form.append(catSec);
-
-  // Name Field
+  // 1. 인물 이름 / 호칭 (full-width clean input, no catalog picker)
   const nameLbl=el('span','mb524-field-lbl','인물 이름 / 호칭');
-  const nameInp=el('input','mb524-inp');
+  const nameInp=el('input','mb524-inp mb524-inp-sm');
   nameInp.type='text';
-  nameInp.value=editing?editing.name:'';
+  nameInp.placeholder='예: 엽빛나, 민준';
+  nameInp.value=editing?editing.name:(opts?.presetName?String(opts.presetName).replace(/\s*\([^)]*\)/,'').trim():'');
   form.append(nameLbl,nameInp);
 
-  // Unified AI Customization Chat Box (Female & Male)
+  // 2. AI 커스터마이징 탭 (챗)
   const aiSec=el('div','mb524-ai-sec');
   const aiHead=el('div','mb524-field-row');
   aiHead.append(el('span','mb524-field-lbl','✨ AI 커스터마이징 챗'));
@@ -789,10 +747,7 @@
   const renderAiLog=()=>{
    aiLog.replaceChildren();
    if(!chatHistory.length){
-    const hint=roleVal==='male'
-     ?'남캐의 헤어·눈매·체격·의상을 한국어로 적고 커마 요청을 눌러보세요.'
-     :'도감 캐릭터를 그대로 쓰려면 바로 확정, 의상·헤어 변경이 필요하면 한국어로 요청해 보세요.';
-    aiLog.append(el('div','mb524-ai-msg is-hint',hint));
+    aiLog.append(el('div','mb524-ai-msg is-hint','원하는 외형·의상·분위기를 한국어로 요청하면 베이스·네거티브 태그를 자동 생성해요.'));
     return;
    }
    for(const m of chatHistory){
@@ -800,10 +755,12 @@
    }
    aiLog.scrollTop=aiLog.scrollHeight;
   };
+  renderAiLog();
 
   const aiInpRow=el('div','mb524-ai-inp-row');
-  const aiInp=el('input','mb524-inp mb524-ai-inp');
+  const aiInp=el('input','mb524-inp mb524-inp-sm mb524-ai-inp');
   aiInp.type='text';
+  aiInp.placeholder='예: 흑발 뿔테안경 흰 셔츠 남캐 / 검은 코트 단발로 변경';
   const aiSendBtn=btn('커마 요청','mb524-ai-send',async()=>{
    const txt=aiInp.value.trim();
    if(!txt){aiInp.focus();return;}
@@ -815,17 +772,19 @@
    renderAiLog();
    try{
     const res=await requestAiCastCustomize({
-     role:roleVal,
      charName:selObj?selObj.name:'',
      baseTags:selObj?selObj.baseTags:'',
      currentTags,
+     currentUc,
      userText:txt,
      history:chatHistory.slice(0,-1)
     });
     currentTags=res.tags;
-    chatHistory.push({role:'assistant',content:JSON.stringify(res),display:'✨ '+res.reply+' ('+res.tags.length+'개 태그 반영)'});
+    currentUc=res.uc;
+    chatHistory.push({role:'assistant',content:JSON.stringify(res),display:'✨ '+res.reply});
     renderAiLog();
-    renderTagChips();
+    renderBaseChips();
+    renderUcChips();
    }catch(err){
     chatHistory.push({role:'assistant',content:'',display:'⚠ '+(err?.message||'AI 변환에 실패했어요')});
     renderAiLog();
@@ -841,90 +800,110 @@
   aiSec.append(aiLog,aiInpRow);
   form.append(aiSec);
 
-  // Tag Review & Chip Confirmation Area
-  const tagSec=el('div','mb524-tag-sec');
-  const tagHead=el('div','mb524-field-row');
-  const tagCntLbl=el('span','mb524-field-lbl','확정 전 태그 확인 (0개)');
-  const tagClearBtn=btn('비우기','mb524-cat-clear',()=>{
-   currentTags=[];
-   renderTagChips();
-  });
-  tagHead.append(tagCntLbl,tagClearBtn);
-  const tagWrap=el('div','mb524-tag-chips');
-  const addTagRow=el('div','mb524-tag-add-row');
-  const manualInp=el('input','mb524-inp mb524-tag-manual');
-  manualInp.type='text';
-  manualInp.placeholder='필요 시 영문 태그 직접 추가 (Enter)';
-  const manualAddBtn=btn('+ 추가','mb524-mini-act',()=>{
-   const added=parseTagList(manualInp.value);
+  // 3. 베이스 태그 확인
+  const baseSec=el('div','mb524-tag-sec');
+  const baseHead=el('div','mb524-field-row');
+  const baseCntLbl=el('span','mb524-field-lbl','베이스 태그 (0)');
+  const baseActs=el('div','mb524-tag-head-acts');
+  const baseAddRow=el('div','mb524-tag-add-row');
+  baseAddRow.hidden=true;
+  const baseManualInp=el('input','mb524-inp mb524-tag-manual');
+  baseManualInp.type='text';
+  baseManualInp.placeholder='베이스 태그 추가 (Enter)';
+  const baseManualBtn=btn('+ 추가','mb524-mini-act',()=>{
+   const added=parseTagList(baseManualInp.value);
    if(!added.length)return;
    currentTags=parseTagList(currentTags.concat(added).join(', '));
-   manualInp.value='';
-   renderTagChips();
+   baseManualInp.value='';
+   renderBaseChips();
   });
-  manualInp.addEventListener('keydown',e=>{
-   if(e.key==='Enter'){e.preventDefault();manualAddBtn.click();}
-  });
-  addTagRow.append(manualInp,manualAddBtn);
+  baseManualInp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();baseManualBtn.click();}});
+  baseAddRow.append(baseManualInp,baseManualBtn);
 
-  const renderTagChips=()=>{
-   tagCntLbl.textContent='확정 전 태그 확인 ('+currentTags.length+'개)';
-   tagClearBtn.hidden=!currentTags.length;
-   tagWrap.replaceChildren();
+  const baseToggleBtn=btn('+ 직접','mb524-cat-clear',()=>{
+   baseManualOpen=!baseManualOpen;
+   baseAddRow.hidden=!baseManualOpen;
+   if(baseManualOpen)baseManualInp.focus();
+  });
+  const baseClrBtn=btn('초기화','mb524-cat-clear',()=>{currentTags=[];renderBaseChips();});
+  baseActs.append(baseToggleBtn,baseClrBtn);
+  baseHead.append(baseCntLbl,baseActs);
+  const baseWrap=el('div','mb524-tag-chips');
+  const renderBaseChips=()=>{
+   baseCntLbl.textContent='베이스 태그 ('+currentTags.length+')';
+   baseClrBtn.hidden=!currentTags.length;
+   baseWrap.replaceChildren();
    if(!currentTags.length){
-    const msg=(roleVal==='female'&&selectedCharId)
-     ?'추가 커마 태그 없음 — 도감 기본 외형으로 바로 확정할 수 있어요'
-     :'위 AI 커마 챗에서 묘사를 요청하면 태그가 여기에 표시돼요';
-    tagWrap.append(el('span','mb524-drawer-empty',msg));
+    baseWrap.append(el('span','mb524-drawer-empty',selectedCharId?'도감 기본 외형 연결됨 (추가 커마 없음)':'AI 커마 요청 시 베이스 태그가 표시돼요'));
     return;
    }
    currentTags.forEach((t,ix)=>{
-    const chip=btn(t+' ×','mb524-tag-pill',()=>{
-     currentTags.splice(ix,1);
-     renderTagChips();
-    });
-    tagWrap.append(chip);
+    baseWrap.append(btn(t+' ×','mb524-tag-pill',()=>{currentTags.splice(ix,1);renderBaseChips();}));
    });
   };
-  tagSec.append(tagHead,tagWrap,addTagRow);
-  form.append(tagSec);
+  renderBaseChips();
+  baseSec.append(baseHead,baseWrap,baseAddRow);
+  form.append(baseSec);
 
-  // Collapsed Advanced UC section
-  const ucDet=el('details','mb524-uc-details');
-  ucDet.append(el('summary','mb524-uc-sum','고급: 성별 고정 UC (자동 적용됨)'));
-  const ucInp=el('input','mb524-inp');
-  ucInp.type='text';
-  ucInp.value=editing?editing.uc:(roleVal==='male'?DEFAULT_UC_M:DEFAULT_UC_F);
-  ucDet.append(ucInp);
-  form.append(ucDet);
+  // 4. 네거티브 태그 확인
+  const ucSec=el('div','mb524-tag-sec');
+  const ucHead=el('div','mb524-field-row');
+  const ucCntLbl=el('span','mb524-field-lbl','네거티브 태그 (0)');
+  const ucActs=el('div','mb524-tag-head-acts');
+  const ucAddRow=el('div','mb524-tag-add-row');
+  ucAddRow.hidden=true;
+  const ucManualInp=el('input','mb524-inp mb524-tag-manual');
+  ucManualInp.type='text';
+  ucManualInp.placeholder='네거티브 태그 추가 (Enter)';
+  const ucManualBtn=btn('+ 추가','mb524-mini-act',()=>{
+   const added=parseTagList(ucManualInp.value);
+   if(!added.length)return;
+   currentUc=parseTagList(currentUc.concat(added).join(', '));
+   ucManualInp.value='';
+   renderUcChips();
+  });
+  ucManualInp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ucManualBtn.click();}});
+  ucAddRow.append(ucManualInp,ucManualBtn);
 
-  const syncRoleUi=()=>{
-   catSec.hidden=(roleVal==='male');
-   nameInp.placeholder=roleVal==='male'?'남캐 호칭 (예: 민준, 선배)':'인물 이름 (도감 선택 시 자동 입력)';
-   aiInp.placeholder=roleVal==='male'
-    ?'예: 키 크고 흑발 뿔테안경, 흰 셔츠 소매 걷은 훈남'
-    :'예: 검은 코트 입고 단발로 바꿔줘, 안경 추가';
-   renderCatPicker();
-   renderAiLog();
-   renderTagChips();
+  const ucToggleBtn=btn('+ 직접','mb524-cat-clear',()=>{
+   ucManualOpen=!ucManualOpen;
+   ucAddRow.hidden=!ucManualOpen;
+   if(ucManualOpen)ucManualInp.focus();
+  });
+  const ucClrBtn=btn('초기화','mb524-cat-clear',()=>{currentUc=[];renderUcChips();});
+  ucActs.append(ucToggleBtn,ucClrBtn);
+  ucHead.append(ucCntLbl,ucActs);
+  const ucWrap=el('div','mb524-tag-chips');
+  const renderUcChips=()=>{
+   ucCntLbl.textContent='네거티브 태그 ('+currentUc.length+')';
+   ucClrBtn.hidden=!currentUc.length;
+   ucWrap.replaceChildren();
+   if(!currentUc.length){
+    ucWrap.append(el('span','mb524-drawer-empty','AI 커마 요청 시 네거티브 태그가 자동 반영돼요'));
+    return;
+   }
+   currentUc.forEach((t,ix)=>{
+    ucWrap.append(btn(t+' ×','mb524-tag-pill is-uc',()=>{currentUc.splice(ix,1);renderUcChips();}));
+   });
   };
-  syncRoleUi();
+  renderUcChips();
+  ucSec.append(ucHead,ucWrap,ucAddRow);
+  form.append(ucSec);
 
   const commitSheet=(applyNow)=>{
    const nm=nameInp.value.trim();
    if(!nm){window.rdToast?.('인물 이름을 입력하거나 도감에서 선택해 주세요','warn');nameInp.focus();return;}
-   if(roleVal==='male'&&!currentTags.length){
-    window.rdToast?.('남캐는 AI 커마 요청이나 태그를 1개 이상 입력해 주세요','warn');
+   if(!selectedCharId&&!currentTags.length){
+    window.rdToast?.('도감을 선택하거나 AI 커마 요청으로 태그를 생성해 주세요','warn');
     aiInp.focus();
     return;
    }
    const saved=upsertCastSheet({
     id:editing?editing.id:undefined,
     name:nm,
-    role:roleVal,
-    charId:roleVal==='female'?selectedCharId:'',
+    charId:selectedCharId,
     tags:currentTags.join(', '),
-    uc:ucInp.value.trim()
+    uc:currentUc.join(', ')
    });
    const st=loadStore();
    const room=getActiveRoom(st);
@@ -934,7 +913,7 @@
     saveStore(st);
    }
    if(applyNow)applyCastSheetsToStudio([saved]);
-   else window.rdToast?.(saved.name+' 인물 시트를 확정했어요','ok');
+   else window.rdToast?.(saved.name+' 시트를 확정했어요','ok');
    if(boardEl&&!boardEl.hidden)renderBoard();
    if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
    opts?.onChanged?.();
@@ -942,8 +921,8 @@
   };
 
   const formActs=el('div','mb524-form-acts');
-  formActs.append(btn(editing?'수정 확정':'인물 시트 확정','mb524-btn-pri',()=>commitSheet(false)));
-  formActs.append(btn('확정 · 즉시 적용','mb524-btn-sec',()=>commitSheet(true)));
+  formActs.append(btn(editing?'수정 확정':'인물 시트 확정','mb524-btn-pri mb524-btn-sm',()=>commitSheet(false)));
+  formActs.append(btn('취소','mb524-btn-sec mb524-btn-sm',()=>ov.remove()));
   form.append(formActs);
   box.append(form);
 
@@ -953,6 +932,221 @@
   castModalEl=ov;
  }
 
+ /* Dedicated AI Customizer for the currently selected character slot ('✨ AI 커마' chip) */
+ function openSlotAiCustomModal(slotIdx,opts){
+  const existing=document.getElementById('mb524-slot-ai-modal');
+  if(existing)existing.remove();
+  const api=window.rdMb401Codex;
+  const slots=api?.getCastSlots?.()||[];
+  const idx=Math.max(0,Math.min(Math.max(0,slots.length-1),Number(slotIdx)||0));
+  const sl=slots[idx]||null;
+  const catalog=getCatalogEntries();
+  const charId=String(opts?.charId||sl?.charId||'').trim();
+  const catObj=charId?catalog.find(c=>c.id===charId):null;
+  const displayName=String(opts?.charName||catObj?.name||'현재 캐릭터').replace(/\s*\([^)]*\)/,'').trim()||'현재 캐릭터';
+  const aiCfg=getAiConnection();
+
+  let currentTags=parseTagList(Array.isArray(sl?.tags)?sl.tags.join(', '):'');
+  let currentUc=parseTagList(
+   typeof api?.getTargetUcTags==='function'
+    ?(api.getTargetUcTags(idx)||[]).join(', ')
+    :(Array.isArray(sl?.ucTags)?sl.ucTags.join(', '):'')
+  );
+  let baseManualOpen=false;
+  let ucManualOpen=false;
+  const chatHistory=[];
+
+  const ov=el('div','mb524-modal-ov');
+  ov.id='mb524-slot-ai-modal';
+  const box=el('div','mb524-modal-box mb524-cast-box');
+
+  const head=el('div','mb524-modal-head');
+  head.append(el('strong','mb524-modal-title','✨ AI 커마 · '+displayName));
+  head.append(btn('×','mb524-modal-x',()=>ov.remove()));
+  box.append(head);
+
+  const form=el('div','mb524-cast-form mb524-cast-compact');
+
+  // 1. AI Customization Chat (scoped directly to this character's outfit/hair/details)
+  const aiSec=el('div','mb524-ai-sec');
+  const aiHead=el('div','mb524-field-row');
+  aiHead.append(el('span','mb524-field-lbl','✨ AI 커스터마이징 챗'));
+  aiHead.append(el('span','mb524-ai-st'+(aiCfg?' is-ok':''),aiCfg?'AI 연동됨':'AI 미설정'));
+  aiSec.append(aiHead);
+
+  const aiLog=el('div','mb524-ai-log');
+  const renderAiLog=()=>{
+   aiLog.replaceChildren();
+   if(!chatHistory.length){
+    aiLog.append(el('div','mb524-ai-msg is-hint',displayName+'의 의상·헤어·소품·분위기 변경을 한국어로 요청하면 현재 슬롯에 바로 반영돼요.'));
+    return;
+   }
+   for(const m of chatHistory){
+    aiLog.append(el('div','mb524-ai-msg '+(m.role==='user'?'is-u':'is-a'),m.display||m.content));
+   }
+   aiLog.scrollTop=aiLog.scrollHeight;
+  };
+  renderAiLog();
+
+  const aiInpRow=el('div','mb524-ai-inp-row');
+  const aiInp=el('input','mb524-inp mb524-inp-sm mb524-ai-inp');
+  aiInp.type='text';
+  aiInp.placeholder='예: 검은 트렌치코트에 단발로 바꿔줘, 안경 추가';
+  const aiSendBtn=btn('커마 요청','mb524-ai-send',async()=>{
+   const txt=aiInp.value.trim();
+   if(!txt){aiInp.focus();return;}
+   aiSendBtn.disabled=true;
+   aiSendBtn.textContent='생성 중…';
+   chatHistory.push({role:'user',content:txt,display:txt});
+   aiInp.value='';
+   renderAiLog();
+   try{
+    const res=await requestAiCastCustomize({
+     charName:catObj?catObj.name:displayName,
+     baseTags:catObj?catObj.baseTags:'',
+     currentTags,
+     currentUc,
+     userText:txt,
+     history:chatHistory.slice(0,-1)
+    });
+    currentTags=res.tags;
+    currentUc=res.uc;
+    chatHistory.push({role:'assistant',content:JSON.stringify(res),display:'✨ '+res.reply});
+    renderAiLog();
+    renderBaseChips();
+    renderUcChips();
+   }catch(err){
+    chatHistory.push({role:'assistant',content:'',display:'⚠ '+(err?.message||'AI 변환에 실패했어요')});
+    renderAiLog();
+   }finally{
+    aiSendBtn.disabled=false;
+    aiSendBtn.textContent='커마 요청';
+   }
+  });
+  aiInp.addEventListener('keydown',e=>{
+   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSendBtn.click();}
+  });
+  aiInpRow.append(aiInp,aiSendBtn);
+  aiSec.append(aiLog,aiInpRow);
+  form.append(aiSec);
+
+  // 2. Slot Base Tags
+  const baseSec=el('div','mb524-tag-sec');
+  const baseHead=el('div','mb524-field-row');
+  const baseCntLbl=el('span','mb524-field-lbl','베이스 태그 (0)');
+  const baseActs=el('div','mb524-tag-head-acts');
+  const baseAddRow=el('div','mb524-tag-add-row');
+  baseAddRow.hidden=true;
+  const baseManualInp=el('input','mb524-inp mb524-tag-manual');
+  baseManualInp.type='text';
+  baseManualInp.placeholder='베이스 태그 추가 (Enter)';
+  const baseManualBtn=btn('+ 추가','mb524-mini-act',()=>{
+   const added=parseTagList(baseManualInp.value);
+   if(!added.length)return;
+   currentTags=parseTagList(currentTags.concat(added).join(', '));
+   baseManualInp.value='';
+   renderBaseChips();
+  });
+  baseManualInp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();baseManualBtn.click();}});
+  baseAddRow.append(baseManualInp,baseManualBtn);
+  const baseToggleBtn=btn('+ 직접','mb524-cat-clear',()=>{
+   baseManualOpen=!baseManualOpen;
+   baseAddRow.hidden=!baseManualOpen;
+   if(baseManualOpen)baseManualInp.focus();
+  });
+  const baseClrBtn=btn('초기화','mb524-cat-clear',()=>{currentTags=[];renderBaseChips();});
+  baseActs.append(baseToggleBtn,baseClrBtn);
+  baseHead.append(baseCntLbl,baseActs);
+  const baseWrap=el('div','mb524-tag-chips');
+  const renderBaseChips=()=>{
+   baseCntLbl.textContent='베이스 태그 ('+currentTags.length+')';
+   baseClrBtn.hidden=!currentTags.length;
+   baseWrap.replaceChildren();
+   if(!currentTags.length){
+    baseWrap.append(el('span','mb524-drawer-empty','기본 외형 유지 중 — 위 챗에서 커마를 요청해 보세요'));
+    return;
+   }
+   currentTags.forEach((t,ix)=>{
+    baseWrap.append(btn(t+' ×','mb524-tag-pill',()=>{currentTags.splice(ix,1);renderBaseChips();}));
+   });
+  };
+  renderBaseChips();
+  baseSec.append(baseHead,baseWrap,baseAddRow);
+  form.append(baseSec);
+
+  // 3. Slot Negative Tags
+  const ucSec=el('div','mb524-tag-sec');
+  const ucHead=el('div','mb524-field-row');
+  const ucCntLbl=el('span','mb524-field-lbl','네거티브 태그 (0)');
+  const ucActs=el('div','mb524-tag-head-acts');
+  const ucAddRow=el('div','mb524-tag-add-row');
+  ucAddRow.hidden=true;
+  const ucManualInp=el('input','mb524-inp mb524-tag-manual');
+  ucManualInp.type='text';
+  ucManualInp.placeholder='네거티브 태그 추가 (Enter)';
+  const ucManualBtn=btn('+ 추가','mb524-mini-act',()=>{
+   const added=parseTagList(ucManualInp.value);
+   if(!added.length)return;
+   currentUc=parseTagList(currentUc.concat(added).join(', '));
+   ucManualInp.value='';
+   renderUcChips();
+  });
+  ucManualInp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ucManualBtn.click();}});
+  ucAddRow.append(ucManualInp,ucManualBtn);
+  const ucToggleBtn=btn('+ 직접','mb524-cat-clear',()=>{
+   ucManualOpen=!ucManualOpen;
+   ucAddRow.hidden=!ucManualOpen;
+   if(ucManualOpen)ucManualInp.focus();
+  });
+  const ucClrBtn=btn('초기화','mb524-cat-clear',()=>{currentUc=[];renderUcChips();});
+  ucActs.append(ucToggleBtn,ucClrBtn);
+  ucHead.append(ucCntLbl,ucActs);
+  const ucWrap=el('div','mb524-tag-chips');
+  const renderUcChips=()=>{
+   ucCntLbl.textContent='네거티브 태그 ('+currentUc.length+')';
+   ucClrBtn.hidden=!currentUc.length;
+   ucWrap.replaceChildren();
+   if(!currentUc.length){
+    ucWrap.append(el('span','mb524-drawer-empty','네거티브 태그 없음'));
+    return;
+   }
+   currentUc.forEach((t,ix)=>{
+    ucWrap.append(btn(t+' ×','mb524-tag-pill is-uc',()=>{currentUc.splice(ix,1);renderUcChips();}));
+   });
+  };
+  renderUcChips();
+  ucSec.append(ucHead,ucWrap,ucAddRow);
+  form.append(ucSec);
+
+  const acts=el('div','mb524-form-acts');
+  const applySlotBtn=btn('현재 슬롯에 적용','mb524-btn-pri mb524-btn-sm',()=>{
+   if(api&&sl){
+    const run=()=>{
+     sl.tags=[];
+     for(const t of currentTags)api.toggleCastSlotTag?.(idx,t);
+     if(typeof api.clearTargetUcTags==='function')api.clearTargetUcTags(idx);
+     for(const u of currentUc)api.toggleTargetUcTag?.(idx,u);
+    };
+    if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(run);
+    else run();
+    window.generate?.();
+    window.rdSyncCoordBadges?.();
+    window.rdSyncCanvasDock?.();
+    window.rdFlowSyncStudioBadges?.();
+   }
+   window.rdToast?.(displayName+' 슬롯에 AI 커마를 적용했어요','ok');
+   opts?.onApplied?.();
+   ov.remove();
+  });
+  acts.append(applySlotBtn,btn('취소','mb524-btn-sec mb524-btn-sm',()=>ov.remove()));
+  form.append(acts);
+  box.append(form);
+
+  ov.append(box);
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+  document.body.append(ov);
+ }
+
  /* Inline Cast Sheets strip inside Studio '캐릭터 선택' quick-sheet */
  function renderInlineCastSheets(container,onApplied){
   if(!container)return;
@@ -960,19 +1154,19 @@
   const wrap=el('div','mb524-inline-cast-bar');
 
   const head=el('div','mb524-inline-cast-head');
-  head.append(el('span','mb524-inline-cast-ttl','인물 시트 (여캐·남캐)'));
+  head.append(el('span','mb524-inline-cast-ttl','인물 시트'));
   head.append(btn('관리','mb524-inline-cast-mgr',()=>openCastModal(null,{onChanged:onApplied})));
   wrap.append(head);
 
   const row=el('div','mb524-inline-cast-row');
   for(const sh of list){
-   const b=btn((sh.role==='male'?'남 · ':'여 · ')+sh.name,'mb524-inline-cast-chip '+(sh.role==='male'?'is-m':'is-f'),()=>{
+   const b=btn(sh.name,'mb524-inline-cast-chip',()=>{
     applyCastSheetsToStudio([sh]);
     onApplied?.();
    });
    row.append(b);
   }
-  row.append(btn('+ 인물 추가','mb524-inline-cast-add',()=>openCastModal(null,{onChanged:onApplied})));
+  row.append(btn('+ AI 커마 추가','mb524-inline-cast-add',()=>openCastModal(null,{onChanged:onApplied})));
   wrap.append(row);
   container.append(wrap);
  }
@@ -1264,7 +1458,7 @@
   for(const sh of castList){
    const on=(room.castIds||[]).includes(sh.id);
    const chip=el('div','mb524-cast-chip '+(sh.role==='male'?'is-m':'is-f')+(on?' is-on':''));
-   const selBtn=btn((on?'✓ ':'')+(sh.role==='male'?'남·':'여·')+sh.name,'mb524-cast-chip-main',()=>{
+   const selBtn=btn((on?'✓ ':'')+sh.name,'mb524-cast-chip-main',()=>{
     if(!Array.isArray(room.castIds))room.castIds=[];
     const ix=room.castIds.indexOf(sh.id);
     if(ix>=0)room.castIds.splice(ix,1);
@@ -1278,7 +1472,7 @@
    chip.append(selBtn,edBtn);
    castRow.append(chip);
   }
-  castRow.append(btn('+ 여캐/남캐 추가','mb524-cast-add-btn',()=>openCastModal(null)));
+  castRow.append(btn('+ AI 커마 추가','mb524-cast-add-btn',()=>openCastModal(null)));
   bible.append(castRow);
   scroll.append(bible);
 
@@ -1536,6 +1730,7 @@
   closeDrawer:closeCutDrawer,
   toggleConfirm:toggleConfirmActiveCut,
   openCastModal,
+  openSlotAiCustomModal,
   openComposeModal,
   openRoomModal,
   renderInlineCastSheets,

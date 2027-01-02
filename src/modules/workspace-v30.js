@@ -7420,13 +7420,15 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         activeBar.classList.toggle('has-char',!!cName);
         activeBar.append(badge);
         const acts=node('div',null,'mb513-char-active-acts');
-        const detN=api401?.getCastDetailCount?.(activeIdx)||0;
-        const detJump=button(detN?'외형·태그 '+detN:'외형·태그',()=>{
-         const d=body.querySelector('.mb563-slot-detail');
-         if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'nearest'});}
+        const aiCustomBtn=button('✨ AI 커마',()=>{
+         window.MB_CUT_MANGA?.openSlotAiCustomModal?.(activeIdx,{
+          charId:cid||'',
+          charName:cName||'',
+          onApplied:()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});}
+         });
         });
-        detJump.className='mb513-char-mini-btn';
-        acts.append(detJump);
+        aiCustomBtn.className='mb513-char-mini-btn mb524-ai-cma-btn';
+        acts.append(aiCustomBtn);
         if(cName){
          const clr=button('해제',()=>{
           if(batch()||busy())return;
