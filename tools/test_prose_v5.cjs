@@ -1077,6 +1077,12 @@ test('61. v5.25.14 Legacy top cast bar hidden in aiQuickOnly & catalog pills mul
   assert(wsSrc.includes('window.MB_CUT_MANGA?.clearSharedCast?.();') && pgSrc.includes('window.MB_CUT_MANGA?.clearSharedCast?.();'), 'Both scene reset and 새 작업 reset must clear custom cast sheets');
 });
 
+test('62. v5.25.15 AI keyboard open keeps image box (.mb313-media / #rd-nai-stage) normal height', () => {
+  const pCss = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(!pCss.includes('height:110px!important;min-height:96px!important;max-height:130px!important;'), 'Must NOT crush #rd-nai-stage down to 110px when AI keyboard opens');
+  assert(pCss.includes('body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{'), 'Normal .mb313-media min-height must stay active during .mb52141-ai-kbd');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
