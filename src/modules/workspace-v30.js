@@ -7417,12 +7417,14 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       }
       const kindHost=node('div',null,'mb563-kind-host');
       body.append(kindHost);
-      if(activeSlot.role==='partner'){
+      if(activeSlot.role==='partner'&&!aiQuickOnly){
        if(typeof window.MB_CUT_MANGA?.renderInlineCastSheets==='function'){
         window.MB_CUT_MANGA.renderInlineCastSheets(body,()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});},{singleBar:true});
        }
        if(title?.lastChild)title.lastChild.textContent=' '+(api401?.getCastSlotLabel?.(activeSlot,activeIdx)||(activeIdx===0?'캐릭':'캐릭'+(activeIdx+1)))+' · 태그';
       }else{
+       const codexIdx=(aiQuickOnly&&activeSlot.role==='partner')?Math.max(0,slots.findIndex(s=>s&&s.role!=='partner')):activeIdx;
+       const codexSlot=slots[codexIdx]||activeSlot;
        mb563ManagingChars=false;
        body.classList.remove('mb563-managing');
        document.body.classList.remove('mb563-managing');
@@ -7431,7 +7433,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        const unifiedCard=node('div',null,'mb524-char-unified-card mb524-single-cast-card');
        const syncActiveBar=()=>{
         unifiedCard.replaceChildren();
-        const cid=activeSlot.charId||'';
+        const cid=codexSlot.charId||'';
         const ch=cid?catalog[cid]:null;
         const rawName=ch?.name||(cid?allChars.find(c=>c.dataset.val===cid)?.textContent?.trim()?.split('\n')[0]:'');
         const cName=String(rawName||'').replace(/\s*\([^)]*\)/,'').trim();
@@ -7445,11 +7447,11 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
             charId:cid,
             name:cName,
             hasCustom:Boolean(
-             (typeof api401?.getCastSlotTagStrings==='function'&&api401.getCastSlotTagStrings(activeIdx)?.length)||
-             (typeof api401?.getCastSlotUcStrings==='function'&&api401.getCastSlotUcStrings(activeIdx)?.length)
+             (typeof api401?.getCastSlotTagStrings==='function'&&api401.getCastSlotTagStrings(codexIdx)?.length)||
+             (typeof api401?.getCastSlotUcStrings==='function'&&api401.getCastSlotUcStrings(codexIdx)?.length)
             ),
             onAiCustom:()=>{
-             window.MB_CUT_MANGA?.openSlotAiCustomModal?.(activeIdx,{
+             window.MB_CUT_MANGA?.openSlotAiCustomModal?.(codexIdx,{
               charId:cid||'',
               charName:cName||'',
               onApplied:()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});}
@@ -7457,7 +7459,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
             },
             onClear:()=>{
              if(batch()||busy())return;
-             api401?.setCastSlotChar?.(activeIdx,'');
+             api401?.setCastSlotChar?.(codexIdx,'');
              queueMicrotask(()=>{mb332AfterSelect();refreshSlotLabels();syncActiveBar();syncSkinBar();paintCharGrid();});
             }
            }:null
@@ -7553,13 +7555,13 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         const ko=src.querySelector('.ko')?.textContent?.trim();
         const lbl=(ko||src.textContent||'').trim().split('\n')[0].trim();
         const cid=src.dataset.val||'';
-        const isOn=activeSlot.charId===cid;
+        const isOn=codexSlot.charId===cid;
         const editInfo=()=>api401?.buildCharSpec?.(cid,lbl);
         const p=button('',()=>{
          if(batch()||busy())return;
          if(mb563ManagingChars){openChipPromptModal(editInfo(),p);return;}
-         const wasOn=activeSlot.charId===cid;
-         api401?.setCastSlotChar?.(activeIdx,cid);
+         const wasOn=codexSlot.charId===cid;
+         api401?.setCastSlotChar?.(codexIdx,cid);
          if(!wasOn)mb332PushRecentChar(cid||lbl);
          queueMicrotask(()=>{
           mb332AfterSelect();
@@ -7668,22 +7670,24 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        charWatcher.observe($('group-char'),{childList:true});
        paintCharGrid();
       }
-      const detail=node('details',null,'mb563-slot-detail');
-      const summary=node('summary',null,'mb563-slot-summary');
-      const detailBody=node('div',null,'mb563-slot-content');
-      detail.dataset.slot=activeSlot.id;
-      detail.open=activeSlot.role==='partner'||(prevSlotDetail?.dataset.slot===activeSlot.id&&prevSlotDetail.open);
-      const refreshDetail=()=>{
-       const n=api401?.getCastDetailCount?.(activeIdx)||0;
-       summary.textContent=n?'세부 태그 · '+n+'개':'세부 태그 · 외형 추가';
-      };
-      detail.append(summary,detailBody);body.append(detail);refreshDetail();
-      api401?.renderCastSlotTagEditor?.(detailBody,activeIdx,{
-       kindHost,
-       topHost:activeSlot.role==='partner'?body:null,
-       onSearchStart:()=>{detail.open=true;},
-       onChange:()=>{mb332AfterSelect();refreshSlotLabels();refreshDetail();}
-      });
+      if(!aiQuickOnly){
+       const detail=node('details',null,'mb563-slot-detail');
+       const summary=node('summary',null,'mb563-slot-summary');
+       const detailBody=node('div',null,'mb563-slot-content');
+       detail.dataset.slot=activeSlot.id;
+       detail.open=activeSlot.role==='partner'||(prevSlotDetail?.dataset.slot===activeSlot.id&&prevSlotDetail.open);
+       const refreshDetail=()=>{
+        const n=api401?.getCastDetailCount?.(activeIdx)||0;
+        summary.textContent=n?'세부 태그 · '+n+'개':'세부 태그 · 외형 추가';
+       };
+       detail.append(summary,detailBody);body.append(detail);refreshDetail();
+       api401?.renderCastSlotTagEditor?.(detailBody,activeIdx,{
+        kindHost,
+        topHost:activeSlot.role==='partner'?body:null,
+        onSearchStart:()=>{detail.open=true;},
+        onChange:()=>{mb332AfterSelect();refreshSlotLabels();refreshDetail();}
+       });
+      }
      }else if(mb332ActiveTool==='pose'){
       if(document.querySelectorAll('#group-pose-preset .chip:not(.hidden):not(.wave-hidden)').length){
        body.append(node('h3',null,'mb510-sec-title','내 체위'));

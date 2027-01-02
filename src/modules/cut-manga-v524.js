@@ -734,6 +734,7 @@
   if(roomsEl)roomsEl.hidden=true;
   if(boardEl)boardEl.hidden=true;
   if(edgeTabEl)edgeTabEl.hidden=true;
+  syncCutBubbleSeedBtn();
   window.rdNaiRefreshHist?.();
   if(opts?.goHome&&typeof window.rdV30Route==='function')window.rdV30Route('home');
  }
@@ -2639,6 +2640,28 @@
  /* Room Workflow Board (Tightened spacing, no '단일 모드 공용', no '새 컷만화' chip) */
 
 
+ let boardCastManaging=false;
+ function getStudioCodexActiveChars(){
+  const api401=window.rdMb401Codex;
+  const slots=api401?.getCastSlots?.()||[];
+  const out=[];
+  const seen=new Set();
+  slots.forEach((sl,idx)=>{
+   if(!sl||!sl.charId)return;
+   const disp=api401?.getCastSlotDisplay?.(sl,idx);
+   const raw=disp?.short||disp?.full||sl.customName||sl.charId;
+   const name=String(raw||'').replace(/\s*\([^)]*\)/,'').trim();
+   if(!name||seen.has(name))return;
+   seen.add(name);
+   const hasCustom=Boolean(
+    (typeof api401?.getCastSlotTagStrings==='function'&&api401.getCastSlotTagStrings(idx)?.length)||
+    (typeof api401?.getCastSlotUcStrings==='function'&&api401.getCastSlotUcStrings(idx)?.length)
+   );
+   out.push({idx,charId:sl.charId,name,hasCustom});
+  });
+  return out;
+ }
+
  function renderBoard(){
   ensureCutChrome();
   if(!boardEl)return;
@@ -2646,6 +2669,9 @@
   const room=getActiveRoom(st);
   if(!room){openWorkroomsList();return;}
   const castList=loadSharedCast();
+  const codexChars=getStudioCodexActiveChars();
+  const hasAnyCast=Boolean(codexChars.length||castList.length);
+  if(!hasAnyCast)boardCastManaging=false;
   const sum=window.rdGetStudioQuickSummary?.();
   const styleLbl=(sum?.filled?.style&&sum?.labels?.style)?('화풍: '+sum.labels.style):'화풍 선택';
   const doneCnt=room.cuts.filter(c=>c.confirmed).length;
@@ -2663,13 +2689,25 @@
 
   const scroll=el('div','mb524-board-scroll');
 
-  // Bible Card (compact spacing, no '단일 모드 공용' badge)
-  const bible=el('div','mb524-bible-card');
+  // Bible Card (synchronized with inline 인물 시트 pill design, edit & delete flow)
+  const bible=el('div','mb524-bible-card'+(boardCastManaging?' is-managing':''));
   const bHead=el('div','mb524-bible-head');
-  bHead.append(el('span','mb524-bible-ttl','화풍 / 등장인물'));
+  const bHeadL=el('div','mb524-inline-cast-head-l');
+  bHeadL.append(el('span','mb524-bible-ttl','화풍 / 등장인물'));
+  if(boardCastManaging){
+   bHeadL.append(el('span','mb524-inline-cast-sub is-mgr','칩 탭으로 수정 · ×로 삭제/해제'));
+  }
+  bHead.append(bHeadL);
+  if(hasAnyCast){
+   const mgrBtn=btn(boardCastManaging?'완료':'관리','mb524-inline-cast-mgr is-compact'+(boardCastManaging?' is-on':''),()=>{
+    boardCastManaging=!boardCastManaging;
+    renderBoard();
+   });
+   bHead.append(mgrBtn);
+  }
   bible.append(bHead);
 
-  const castRow=el('div','mb524-bible-cast-row');
+  const castRow=el('div','mb524-bible-cast-row mb524-inline-cast-chips is-single');
   const stylePill=btn(styleLbl,'mb524-style-pill'+(sum?.filled?.style?' is-filled':''),()=>{
    const stBtn=document.querySelector('#mb5237-canvas-seed-bar .mb5222-seed-pill');
    if(stBtn){
@@ -2682,37 +2720,86 @@
   });
   castRow.append(stylePill);
 
+  for(const ac of codexChars){
+   const pill=el('div','mb524-cast-pill-grp is-active-char'+(boardCastManaging?' is-mgr':''));
+   if(boardCastManaging){
+    const edB=btn(ac.name,'mb524-cast-pill-main',()=>openSlotAiCustomModal(ac.idx,{charId:ac.charId,charName:ac.name,onApplied:()=>renderBoard()}));
+    edB.title='AI 커마 수정';
+    const clrB=btn('×','mb524-cast-pill-x',e=>{
+     e.stopPropagation();
+     window.rdMb401Codex?.setCastSlotChar?.(ac.idx,'');
+     renderBoard();
+    });
+    clrB.title='선택 해제';
+    clrB.setAttribute('aria-label',ac.name+' 해제');
+    pill.append(edB,clrB);
+   }else{
+    const openB=btn(ac.name,'mb524-cast-pill-main',()=>openSlotAiCustomModal(ac.idx,{charId:ac.charId,charName:ac.name,onApplied:()=>renderBoard()}));
+    openB.title=ac.name+' AI 커마 열기';
+    pill.append(openB);
+    if(ac.hasCustom){
+     pill.classList.add('has-custom');
+     const badge=el('span','mb524-cast-pill-badge','✨');
+     badge.setAttribute('aria-hidden','true');
+     pill.append(badge);
+    }
+   }
+   castRow.append(pill);
+  }
+
   for(const sh of castList){
    const on=(room.castIds||[]).includes(sh.id);
-   const chip=el('div','mb524-cast-chip '+(sh.role==='male'?'is-m':'is-f')+(on?' is-on':''));
-   const selBtn=btn((on?'✓ ':'')+sh.name,'mb524-cast-chip-main',()=>{
-    if(!Array.isArray(room.castIds))room.castIds=[];
-    const ix=room.castIds.indexOf(sh.id);
-    if(ix>=0)room.castIds.splice(ix,1);
-    else room.castIds.push(sh.id);
-    room.updatedAt=Date.now();
-    saveStore(st);
-    renderBoard();
-   });
-   const edBtn=btn('⚙','mb524-cast-chip-ed',()=>openCastModal(sh.id));
-   edBtn.setAttribute('aria-label',sh.name+' 편집');
-   chip.append(selBtn,edBtn);
-   castRow.append(chip);
-  }
-  const charSheetPill=btn('캐릭터 선택','mb524-style-pill mb524-char-sheet-pill',()=>{
-   const pills=document.querySelectorAll('#mb5237-canvas-seed-bar .mb5222-seed-pill');
-   const chBtn=pills[1]||Array.from(pills).find(p=>p.textContent&&p.textContent.includes('캐릭터'));
-   if(chBtn){
-    boardEl.hidden=true;
-    document.body.classList.remove('mb524-cut-board-open');
-    renderCutEdgeTab();
-    chBtn.click();
-    window.rdToast?.('캐릭터·인물 시트를 고른 뒤 좌측 컷 메뉴에서 보드로 돌아오세요','ok');
+   const pill=el('div','mb524-cast-pill-grp'+(boardCastManaging?' is-mgr':(!on?' is-room-off':'')));
+   if(boardCastManaging){
+    const edB=btn(sh.name,'mb524-cast-pill-main',()=>openCastModal(sh.id,{onChanged:()=>renderBoard()}));
+    edB.title='시트 수정';
+    const delB=btn('×','mb524-cast-pill-x',e=>{
+     e.stopPropagation();
+     deleteCastSheet(sh.id);
+     renderBoard();
+    });
+    delB.title='시트 삭제';
+    delB.setAttribute('aria-label',sh.name+' 삭제');
+    pill.append(edB,delB);
    }else{
-    openCastModal(null);
+    const selB=btn(sh.name,'mb524-cast-pill-main',()=>{
+     if(!Array.isArray(room.castIds))room.castIds=[];
+     const ix=room.castIds.indexOf(sh.id);
+     if(ix>=0)room.castIds.splice(ix,1);
+     else room.castIds.push(sh.id);
+     room.updatedAt=Date.now();
+     saveStore(st);
+     renderBoard();
+    });
+    selB.title=sh.name+(on?' (출연 중 · 탭하여 제외)':' (제외됨 · 탭하여 출연)');
+    pill.append(selB);
+    if(String(sh.tags||'').trim()||String(sh.uc||'').trim()){
+     pill.classList.add('has-custom');
+     const badge=el('span','mb524-cast-pill-badge','✨');
+     badge.setAttribute('aria-hidden','true');
+     pill.append(badge);
+    }
    }
-  });
-  castRow.append(charSheetPill);
+   castRow.append(pill);
+  }
+
+  if(!boardCastManaging){
+   castRow.append(btn('+ 추가','mb524-inline-cast-add is-single',()=>openCastModal(null,{onChanged:()=>renderBoard()})));
+   const charSheetPill=btn('캐릭터 선택','mb524-style-pill mb524-char-sheet-pill',()=>{
+    const pills=document.querySelectorAll('#mb5237-canvas-seed-bar .mb5222-seed-pill');
+    const chBtn=pills[1]||Array.from(pills).find(p=>p.textContent&&p.textContent.includes('캐릭터'));
+    if(chBtn){
+     boardEl.hidden=true;
+     document.body.classList.remove('mb524-cut-board-open');
+     renderCutEdgeTab();
+     chBtn.click();
+     window.rdToast?.('캐릭터·인물 시트를 고른 뒤 좌측 컷 메뉴에서 보드로 돌아오세요','ok');
+    }else{
+     openCastModal(null);
+    }
+   });
+   castRow.append(charSheetPill);
+  }
   bible.append(castRow);
   scroll.append(bible);
 
@@ -2766,16 +2853,9 @@
    const body=el('div','mb524-cut-body');
    body.append(el('div','mb524-cut-note',cut.note||'탭해서 씬 묘사·생성 시작'));
    const activeCastIds=Array.isArray(cut.castIds)?cut.castIds:(room.castIds||[]);
-   const names=activeCastIds.map(id=>castList.find(x=>x.id===id)?.name).filter(Boolean);
+   const sheetNames=activeCastIds.map(id=>castList.find(x=>x.id===id)?.name).filter(Boolean);
+   const names=[...new Set([...codexChars.map(x=>x.name),...sheetNames])];
    body.append(el('div','mb524-cut-cast-mini',names.length?names.map(n=>'• '+n).join('  '):'출연진 미지정'));
-
-   const bubCnt=Array.isArray(cut.bubbles)?cut.bubbles.length:0;
-   const bubBtn=btn('💬 '+(bubCnt?bubCnt:'대사'),'mb524-cut-bub-btn'+(bubCnt?' has-bub':''),e=>{
-    e.stopPropagation();
-    openBubbleEditorModal(cut.id);
-   });
-   bubBtn.setAttribute('aria-label',(idx+1)+'컷 말풍선 편집');
-   thumb.append(bubBtn);
    card.append(thumb,body);
    card.addEventListener('click',()=>openCutScene(cut.id));
    grid.append(card);
@@ -2800,6 +2880,40 @@
  }
 
  /* Left-Edge Vertical Label Tab (mirrors right-edge #mb5234-hist-tab) */
+ function syncCutBubbleSeedBtn(){
+  const bar=document.getElementById('mb5237-canvas-seed-bar');
+  const existing=document.getElementById('mb524-seed-bub-btn');
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  const inCut=Boolean(document.body.classList.contains('mb524-cut-mode')&&st.active&&room&&st.view==='cut');
+  if(!bar||!inCut){
+   if(existing)existing.remove();
+   return;
+  }
+  const cut=getActiveCut(room);
+  if(!cut){if(existing)existing.remove();return;}
+  const bubCnt=Array.isArray(cut.bubbles)?cut.bubbles.length:0;
+  let b=existing;
+  if(!b){
+   b=btn('','mb5222-seed-pill mb5238-seed-pill mb524-seed-bub-pill',()=>{
+    const curSt=loadStore();
+    const curRm=getActiveRoom(curSt);
+    const curCt=curRm?getActiveCut(curRm):null;
+    if(!curCt)return;
+    openBubbleEditorModal(curCt.id,()=>{
+     syncCutBubbleSeedBtn();
+     if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
+    });
+   });
+   b.id='mb524-seed-bub-btn';
+   b.setAttribute('data-rd-ephemeral','');
+   b.setAttribute('aria-label','현재 컷 말풍선·대사 편집');
+   bar.append(b);
+  }
+  b.classList.toggle('is-filled',bubCnt>0);
+  b.textContent='💬 대사'+(bubCnt?(' '+bubCnt):'');
+ }
+
  function renderCutEdgeTab(){
   ensureCutChrome();
   if(!edgeTabEl)return;
@@ -2807,6 +2921,7 @@
   const room=getActiveRoom(st);
   if(!st.active||!room||st.view==='rooms'){
    edgeTabEl.hidden=true;
+   syncCutBubbleSeedBtn();
    return;
   }
   const cut=getActiveCut(room);
@@ -2817,6 +2932,7 @@
    el('span','mb524-edge-chev','›'),
    el('span','mb524-edge-cnt',cut?.confirmed?((idx+1)+'✓'):((idx+1)+'/'+room.cuts.length))
   );
+  syncCutBubbleSeedBtn();
  }
 
  /* Left Slide-Out Cut Drawer (replaces top horizontal cut bar) */
@@ -2908,6 +3024,14 @@
   // Section: Cut memo / dialogue
   const memoSec=el('div','mb524-drawer-sec');
   memoSec.append(el('div','mb524-drawer-sec-ttl',(cutIdx+1)+'컷 메모 · 대사'));
+  const dBubCnt=Array.isArray(cut.bubbles)?cut.bubbles.length:0;
+  const dBubBtn=btn('💬 '+(cutIdx+1)+'컷 대사·말풍선 편집'+(dBubCnt?(' ('+dBubCnt+')'):''),'mb524-drawer-bub-btn',()=>{
+   openBubbleEditorModal(cut.id,()=>{
+    syncCutBubbleSeedBtn();
+    renderCutDrawer();
+   });
+  });
+  memoSec.append(dBubBtn);
   const noteInp=el('input','mb524-inp');
   noteInp.type='text';
   noteInp.placeholder='예: 창밖 비를 보며 커피를 기다리는 장면';
@@ -3012,6 +3136,7 @@
    roomId:loadStore().activeRoomId||''
   };
   document.querySelectorAll('.mb524-picker-ov, .mb524-modal-ov').forEach(n=>n.remove());
+  document.getElementById('mb524-seed-bub-btn')?.remove();
   closeCutDrawer();
   syncStudioHeaderTitle(false);
   document.body.classList.remove('mb524-cut-mode','mb524-cut-board-open');
@@ -3266,6 +3391,7 @@
   openSlotAiCustomModal,
   openComposeModal,
   openBubbleEditorModal,
+  syncBubbleSeedBtn:syncCutBubbleSeedBtn,
   drawCutBubbles,
   openRoomModal,
   renderInlineCastSheets,
