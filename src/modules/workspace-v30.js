@@ -2249,7 +2249,7 @@ function mb313ImageTools(){
   drawer.setAttribute('aria-hidden','true');
   const dHead=node('div','mb5234-hist-drawer-head','mb5234-hist-drawer-head');
   const dTitle=node('div',null,'mb5234-hd-title');
-  dTitle.append(node('span',null,null,'히스토리'),node('em','mb5234-hd-cnt',null,'0장'));
+  dTitle.append(node('span','mb5234-hd-lbl',null,'히스토리'),node('em','mb5234-hd-cnt',null,'0장'));
   const dActs=node('div',null,'mb5234-hd-acts');
   const dDel=node('button','mb5234-hd-del','mb5234-hd-del');
   dDel.type='button';
@@ -2440,9 +2440,11 @@ function mb313ImageTools(){
    const items=src?[...src.querySelectorAll('.rd-nai-th')]:[];
    const totalAttr=Number(src?.dataset?.totalHist);
    const n=Number.isFinite(totalAttr)&&totalAttr>items.length?totalAttr:items.length;
-   const c1=$('mb5234-hist-cnt'),c2=$('mb5234-hd-cnt');
+   const scopeName=String(src?.dataset?.histScope||'').trim();
+   const c1=$('mb5234-hist-cnt'),c2=$('mb5234-hd-cnt'),lbl=$('mb5234-hd-lbl');
    if(c1)c1.textContent=String(n);
    if(c2)c2.textContent=n+'장';
+   if(lbl)lbl.textContent=scopeName?'작업실 히스토리':'히스토리';
    histTab.dataset.count=String(n);
    const delEl=$('mb5234-hd-del');
    if(delEl)delEl.disabled=n===0;
@@ -2450,7 +2452,7 @@ function mb313ImageTools(){
    dGrid.replaceChildren();
    if(!n){
     if(histSelMode)exitHistSelMode();
-    dGrid.append(node('div',null,'mb5234-hd-empty','아직 생성된 히스토리가 없어요'));
+    dGrid.append(node('div',null,'mb5234-hd-empty',scopeName?'이 작업실에서 생성된 히스토리가 없어요':'아직 생성된 히스토리가 없어요'));
     return;
    }
    items.forEach((orig,idx)=>{
@@ -2505,7 +2507,7 @@ function mb313ImageTools(){
   });
   const histBox=$('rd-nai-hist');
   if(histBox){
-   new MutationObserver(syncHistDrawer).observe(histBox,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-total-hist']});
+   new MutationObserver(syncHistDrawer).observe(histBox,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-total-hist','data-hist-scope']});
   }
   syncHistDrawer();
  }

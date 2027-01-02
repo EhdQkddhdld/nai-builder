@@ -8570,16 +8570,21 @@ body.rd-v30.rd-theme-light .mb524-board-foot{background:#FFFFFF;border-top-color
 }
 body.rd-v30.rd-theme-light .mb524-btn-sec{background:#F1F5F9!important;color:#1E293B!important;border-color:rgba(15,23,42,0.14)!important;}
 
-/* Left-Edge Vertical Cut Label Tab (mirrors right-edge #mb5234-hist-tab) */
+/* Left-Edge Vertical Cut Label Tab (exact 1:1 mirror of right-edge #mb5234-hist-tab) */
 body.rd-v30 #rd-nai-modal #mb524-cut-edge-tab:not([hidden]){
  position:absolute!important;left:0!important;top:50%!important;transform:translateY(-50%)!important;z-index:13!important;
- width:30px!important;min-width:30px!important;min-height:70px!important;padding:8px 5px 8px 3px!important;
+ width:28px!important;min-width:28px!important;height:54px!important;min-height:54px!important;padding:6px 5px 6px 3px!important;
  border-radius:0 12px 12px 0!important;
- border:1px solid rgba(129,140,248,0.44)!important;border-left:0!important;
- background:rgba(18,22,40,0.88)!important;color:#E0E7FF!important;
- display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;
- box-shadow:2px 4px 14px rgba(0,0,0,0.34)!important;cursor:pointer!important;
- -webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important;
+ border:1px solid rgba(148,163,184,0.30)!important;border-left:0!important;
+ background:rgba(16,18,28,0.86)!important;color:#E2E8F0!important;
+ display:inline-flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;
+ box-shadow:4px 4px 16px rgba(0,0,0,0.40)!important;cursor:pointer!important;
+ -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
+}
+@media (max-width:839px) and (max-height:700px){
+ body.rd-v30 #rd-nai-modal #mb524-cut-edge-tab:not([hidden]){
+  top:49%!important;height:42px!important;min-height:42px!important;padding:4px 5px 4px 3px!important;
+ }
 }
 body.rd-v30 #rd-nai-modal #mb524-cut-edge-tab[hidden],
 body.rd-v30:has(#mb332-quick-sheet:not([hidden])) #mb524-cut-edge-tab{display:none!important;}
@@ -8589,9 +8594,10 @@ body.rd-v30 #rd-nai-modal #mb524-cut-edge-tab.is-done{
 body.rd-v30.rd-theme-light #rd-nai-modal #mb524-cut-edge-tab:not([hidden]){
  background:rgba(255,255,255,0.92)!important;color:#312E81!important;border-color:rgba(79,70,229,0.34)!important;
 }
-.mb524-edge-chev{font-size:13px;font-weight:900;line-height:1;}
-.mb524-edge-cnt{font-size:10.5px;font-weight:800;line-height:1.1;white-space:nowrap;}
-.mb524-edge-tot,.mb524-edge-ok{font-size:9.5px;font-weight:800;opacity:0.85;line-height:1;}
+.mb524-edge-chev{font-size:16px!important;font-weight:800!important;line-height:1!important;color:#A5B4FC!important;}
+.mb524-edge-cnt{font-size:10.5px!important;font-weight:700!important;line-height:1!important;white-space:nowrap!important;font-variant-numeric:tabular-nums!important;}
+body.rd-v30 #rd-nai-modal #mb524-cut-edge-tab.is-done .mb524-edge-chev{color:#86EFAC!important;}
+body.rd-v30.rd-theme-light #rd-nai-modal #mb524-cut-edge-tab .mb524-edge-chev{color:#4F46E5!important;}
 
 /* Left Slide-Out Cut Drawer */
 body.rd-v30 #mb524-cut-drawer-bd:not([hidden]){
@@ -8802,7 +8808,7 @@ body.rd-v30.rd-theme-light .mb524-ai-sec{background:#F1F5F9;border-color:rgba(79
 .mb524-ai-log{flex:0 0 auto!important;min-height:76px!important;max-height:140px!important;overflow-y:auto!important;padding:4px 2px!important;gap:6px!important;}
 .mb524-ai-msg{font-size:13px!important;line-height:1.45!important;padding:8px 11px!important;}
 .mb524-ai-inp{height:38px!important;min-height:38px!important;font-size:12.5px!important;}
-.mb524-ai-send{height:38px!important;min-height:38px!important;padding:0 12px!important;}
+.mb524-ai-send{width:40px!important;min-width:40px!important;height:38px!important;min-height:38px!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;}
 .mb524-tag-head-acts{display:flex;gap:4px;align-items:center;}
 .mb524-tag-add-row[hidden]{display:none!important;}
 .mb524-tag-chips{max-height:60px;overflow-y:auto;}

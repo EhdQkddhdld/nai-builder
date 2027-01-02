@@ -4020,7 +4020,6 @@
  };
  if(root){
   root.MB_PROSE_V5=api;
- root.rdCallOpenRouterChat=callOpenRouterChat;
   root.rdCallOpenRouterChat=callOpenRouterChat;
   root.rdOpenV5ProseModal=openModal;
   root.rdOpenAiDirectorModal=openDirectorModal;
