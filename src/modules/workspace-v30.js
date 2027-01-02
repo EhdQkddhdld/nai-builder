@@ -7397,12 +7397,12 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        }
        if(castAddPin.childElementCount>0)castBar.append(castAddPin);
       }
-      if(typeof window.MB_CUT_MANGA?.renderInlineCastSheets==='function'){
-       window.MB_CUT_MANGA.renderInlineCastSheets(body,()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});});
-      }
       const kindHost=node('div',null,'mb563-kind-host');
       body.append(kindHost);
       if(activeSlot.role==='partner'){
+       if(typeof window.MB_CUT_MANGA?.renderInlineCastSheets==='function'){
+        window.MB_CUT_MANGA.renderInlineCastSheets(body,()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});});
+       }
        if(title?.lastChild)title.lastChild.textContent=' '+(api401?.getCastSlotLabel?.(activeSlot,activeIdx)||(activeIdx===0?'캐릭':'캐릭'+(activeIdx+1)))+' · 태그';
       }else{
        mb563ManagingChars=false;
@@ -7410,38 +7410,41 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        document.body.classList.remove('mb563-managing');
        const allChars=mb332CollectChips('group-char');
        const catalog=getEffectiveCharacters();
-       const activeBar=node('div',null,'mb513-char-active-bar');
+       const unifiedCard=node('div',null,'mb524-char-unified-card mb524-single-cast-card');
        const syncActiveBar=()=>{
-        activeBar.replaceChildren();
+        unifiedCard.replaceChildren();
         const cid=activeSlot.charId||'';
         const ch=cid?catalog[cid]:null;
-        const cName=ch?.name||(cid?allChars.find(c=>c.dataset.val===cid)?.textContent?.trim()?.split('\n')[0]:'');
-        const badge=node('span',null,'mb513-char-active-name',cName?('선택: '+cName):'캐릭터를 골라주세요');
-        activeBar.classList.toggle('has-char',!!cName);
-        activeBar.append(badge);
-        const acts=node('div',null,'mb513-char-active-acts');
-        const aiCustomBtn=button('✨ AI 커마',()=>{
-         window.MB_CUT_MANGA?.openSlotAiCustomModal?.(activeIdx,{
-          charId:cid||'',
-          charName:cName||'',
-          onApplied:()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});}
-         });
-        });
-        aiCustomBtn.className='mb513-char-mini-btn mb524-ai-cma-btn';
-        acts.append(aiCustomBtn);
-        if(cName){
-         const clr=button('해제',()=>{
-          if(batch()||busy())return;
-          api401?.setCastSlotChar?.(activeIdx,'');
-          queueMicrotask(()=>{mb332AfterSelect();refreshSlotLabels();syncActiveBar();syncSkinBar();paintCharGrid();});
-         });
-         clr.className='mb513-char-mini-btn is-clear';
-         acts.append(clr);
+        const rawName=ch?.name||(cid?allChars.find(c=>c.dataset.val===cid)?.textContent?.trim()?.split('\n')[0]:'');
+        const cName=String(rawName||'').replace(/\s*\([^)]*\)/,'').trim();
+        if(typeof window.MB_CUT_MANGA?.renderInlineCastSheets==='function'){
+         window.MB_CUT_MANGA.renderInlineCastSheets(
+          unifiedCard,
+          ()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});},
+          {
+           singleBar:true,
+           activeChar:cName?{
+            charId:cid,
+            name:cName,
+            onAiCustom:()=>{
+             window.MB_CUT_MANGA?.openSlotAiCustomModal?.(activeIdx,{
+              charId:cid||'',
+              charName:cName||'',
+              onApplied:()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});}
+             });
+            },
+            onClear:()=>{
+             if(batch()||busy())return;
+             api401?.setCastSlotChar?.(activeIdx,'');
+             queueMicrotask(()=>{mb332AfterSelect();refreshSlotLabels();syncActiveBar();syncSkinBar();paintCharGrid();});
+            }
+           }:null
+          }
+         );
         }
-        activeBar.append(acts);
        };
        syncActiveBar();
-       body.append(activeBar);
+       body.append(unifiedCard);
        const skinBar=ep(node('div',null,'mb5213-char-skin-bar'));
        skinBar.setAttribute('role','group');
        skinBar.setAttribute('aria-label','공식 코스튬 선택');
@@ -7538,11 +7541,6 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
          if(!wasOn)mb332PushRecentChar(cid||lbl);
          queueMicrotask(()=>{
           mb332AfterSelect();
-          if(mb332ReturnToAi&&!wasOn){
-           mb332ActiveTool='';
-           mb332RenderQuickSheet();
-           return;
-          }
           refreshSlotLabels();
           syncActiveBar();
           syncSkinBar();
