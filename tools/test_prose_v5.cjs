@@ -800,7 +800,8 @@ test('46. v5.25.7 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 �
   assert(wsSrc.includes("['gallery','히스토리 보관함','보관 작품 · 전체 기록','▧']"), 'Home menu card must be renamed to 히스토리 보관함');
   assert(v27Src.includes('gallery:"히스토리 보관함"'), 'AppBar title must be 히스토리 보관함');
   assert(galSrc.includes('el("b",{id:"rd-gal-heading"},"히스토리 보관함")'), 'Gallery heading must be 히스토리 보관함');
-  assert(codexSrc.includes("mb5257-codex-back"), 'Codex dialog must use unified left ‹ back button');
+  assert(codexSrc.includes("ui.d.querySelector('.mb313-close')") && codexSrc.includes("mb5257-codex-back"), 'Codex dialog must select .mb313-close and convert to left ‹ back button');
+  assert(cssSrc.includes('dialog.mb401-codex-dialog .mb401-tag-card'), 'Codex tag cards must use unified Obsidian surface');
   assert(cssSrc.includes('v5.25.7: 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 도감) Unified Obsidian Indigo UI'), 'Unified 3-menu CSS block must exist');
 });
 
@@ -820,5 +821,5 @@ test('46. v5.25.7 3-Menu (NAI 인스펙터 · 히스토리 보관함 · 태그 �
     console.error('Regression tests FAILED.');
     process.exit(1);
   }
-  console.log(`All ${passed} v5.25.7 regression tests PASSED.`);
+  console.log(`All ${passed} v5.25.8 regression tests PASSED.`);
 })();
