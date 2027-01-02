@@ -90,7 +90,7 @@ function createProseHarness() {
   };
   const instrumented = proseSrc.replace(
     /const api=\{/,
-    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary, STATIC_UNIFIED_SYSTEM_PROMPT, inferStaticModelProfile, applyUnifiedDeltaPatch, extractPinnedConstraints, buildUnifiedUserMessage, sanitizeV5ProseQuotes, computeHierarchicalPruneTargets, reconcileMultiCharRoles, getAsymmetricPartnerTag, detectAmbiguityLevel, buildOrthogonalAmbiguityChips, loadStore, buildPreviewStudioAfterPlan, isPositiveFeedbackText, hasProseGuardViolation, runUnifiedAssistWithAi };\n const api={'
+    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary, STATIC_UNIFIED_SYSTEM_PROMPT, inferStaticModelProfile, applyUnifiedDeltaPatch, extractPinnedConstraints, buildUnifiedUserMessage, sanitizeV5ProseQuotes, computeHierarchicalPruneTargets, reconcileMultiCharRoles, getAsymmetricPartnerTag, detectAmbiguityLevel, buildOrthogonalAmbiguityChips, loadStore, buildPreviewStudioAfterPlan, isPositiveFeedbackText, hasProseGuardViolation, runUnifiedAssistWithAi, buildCompressedHistory, getStarterSetForCount };\n const api={'
   );
   vm.runInNewContext(instrumented, sandbox, { filename: 'prose-generator-v5.js' });
   return {
@@ -1133,6 +1133,60 @@ test('64. v5.25.17 Manual 2D coord button restored beside seed lock & AI syncs/r
     ]
   }, studioManual, {userText:'둘이 좌우 자리 바꿔줘'});
   assert.strictEqual(planMove.coords.length, 2, 'AI MUST be allowed to update coords when user explicitly asks to swap/move');
+});
+
+test('65. v5.25.18 Pose/composition partial reset button beside full reset, rdConfirm guard, history cutoff & pose-shift auto-prune', () => {
+  const cxSrc = fs.readFileSync('src/modules/codex-v401.js', 'utf8');
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  const pCss = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(cxSrc.includes('function clearPoseAndShotTags(){') && cxSrc.includes('clearPoseAndShotTags,'), 'codex-v401 must expose clearPoseAndShotTags');
+  assert(pgSrc.includes("poseResetBtn.id='mb52518-pose-reset-btn';") && pgSrc.includes('toolbar.append(clearBtn,poseResetBtn);'), 'Left-bottom toolbar must mount poseResetBtn beside clearBtn');
+  assert(pgSrc.includes("title:'새 작업으로 전체 초기화'") && pgSrc.includes("title:'포즈·구도만 초기화'"), 'Both full reset and pose reset must prompt rdConfirm before clearing');
+  assert(pCss.includes('gap:8px!important;') && pCss.includes('.mb52144-tb-btn.is-pose-reset'), 'Left-bottom toolbar must space both buttons with 8px gap');
+
+  const hist = h.buildCompressedHistory([
+    {mode:'edit',u:'누워있는 자세로 해줘',s:'누운 자세 적용'},
+    {mode:'info',poseReset:true,u:'[포즈·구도 초기화]',s:'비움'},
+    {mode:'edit',u:'서서 창밖 바라보게 해줘',s:'서 있는 구도 적용'}
+  ]);
+  assert(!hist.includes('누워있는 자세') && hist.includes('서서 창밖'), 'buildCompressedHistory must cut off turns prior to poseReset marker');
+
+  const studioPose = {
+    mainTags: [
+      {tab:'env',tag:'classroom',weight:1},
+      {tab:'light',tag:'sunset',weight:1},
+      {tab:'pose',tag:'lying',weight:1},
+      {tab:'shot',tag:'from above',weight:1}
+    ],
+    chars: [{
+      slot:1,role:'female',label:'카프카',baseTags:['1girl'],
+      targetTags:[
+        {tab:'cloth',tag:'black coat',weight:1},
+        {tab:'pose',tag:'on back',weight:1},
+        {tab:'action',tag:'lying on bed',weight:1}
+      ],
+      ucTags:[]
+    }]
+  };
+  const planShift = h.normalizeUnifiedPlan({
+    intent:'edit',
+    addMainTags:['from below'],
+    chars:[{slot:1,addTags:[{tag:'standing'}]}]
+  }, studioPose, {userText:'완전히 다른 구도로 바꿔줘', isPoseResetShift:true});
+  assert(planShift.removeMainTags.some(x=>x.tag==='lying') && planShift.removeMainTags.some(x=>x.tag==='from above'), 'isPoseResetShift must auto-prune old main pose/shot tags');
+  assert(!planShift.removeMainTags.some(x=>x.tag==='classroom'||x.tag==='sunset'), 'isPoseResetShift must preserve env/light tags');
+  const cp1 = planShift.charPatches.find(c=>c.slot===1);
+  assert(cp1 && cp1.removeTags.some(x=>x.tag==='on back') && !cp1.removeTags.some(x=>x.tag==='black coat'), 'isPoseResetShift must auto-prune old slot pose/action while keeping cloth');
+});
+
+test('66. v5.25.18 Pose catalog dynamic starter prompts & chat-to-catalog character auto-equip with appearance tags', () => {
+  const cxSrc = fs.readFileSync('src/modules/codex-v401.js', 'utf8');
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  assert(pgSrc.includes('function pickPoseCatalogStarters(cnt,limit=6){') && pgSrc.includes("↻ 다른 추천"), 'Starter prompts must pull from pose catalog with reroll chip');
+  assert(cxSrc.includes('function findCatalogCharByName(rawText){') && cxSrc.includes('function equipCatalogCharFromChat(charId){'), 'codex-v401 must expose catalog character name lookup and chat slot equip');
+  assert(pgSrc.includes('window.rdMb401Codex?.findCatalogCharByName?.(text)') && pgSrc.includes('[CATALOG_CHAR_ADDED]: '), 'runUnifiedAssistWithAi must auto-equip matched catalog characters with appearance tags');
+  const fallbackSet = h.getStarterSetForCount(2);
+  assert(Array.isArray(fallbackSet.chips) && fallbackSet.chips.length >= 4, 'getStarterSetForCount must return valid chips array');
 });
 
 (async () => {

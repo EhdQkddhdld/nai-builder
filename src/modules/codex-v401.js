@@ -3684,6 +3684,34 @@
    if(changed){saveTabTags();window.generate?.();}
    window.rdMb401Codex?.syncGlobalSearch?.();
   }
+  function clearPoseAndShotTags(){
+   const POSE_SHOT_TABS=['pose','shot','action','expr'];
+   let removed=0;
+   for(const tid of POSE_SHOT_TABS){
+    if(Array.isArray(state.tabTags[tid])&&state.tabTags[tid].length){
+     removed+=state.tabTags[tid].length;
+     state.tabTags[tid]=[];
+    }
+   }
+   let slotChanged=false;
+   for(const slot of castSlots){
+    if(!slot||!slot.targets)continue;
+    for(const tid of POSE_SHOT_TABS){
+     if(Array.isArray(slot.targets[tid])&&slot.targets[tid].length){
+      removed+=slot.targets[tid].length;
+      slot.targets[tid]=[];
+      slotChanged=true;
+     }
+    }
+   }
+   if(removed>0){
+    saveTabTags();
+    if(slotChanged)saveCastSlots();
+    window.generate?.();
+    window.rdMb401Codex?.syncGlobalSearch?.();
+   }
+   return removed;
+  }
   function saveTabTagsAsChip(tabId,rawName,countVal){
    if(!TAB_TAG_IDS.includes(tabId))return null;
    const items=getTabTags(tabId);
@@ -8938,6 +8966,74 @@ const customGroups=readTabCustomGroups(tabId);
    });
    window.generate?.();
   }
+  function findCatalogCharByName(rawText){
+   const q=String(rawText||'').trim();
+   if(!q)return [];
+   const qLow=q.toLowerCase();
+   const qCompact=qLow.replace(/[\s·・._-]+/g,'');
+   const cat=typeof getEffectiveCharacters==='function'?getEffectiveCharacters():{};
+   const cands=[];
+   for(const [cid,ch] of Object.entries(cat||{})){
+    if(!ch||typeof ch!=='object')continue;
+    const names=new Set();
+    const pushName=v=>{
+     const t=String(v||'').trim();
+     if(t.length>=2)names.add(t);
+    };
+    pushName(ch.name);pushName(ch.koName);pushName(ch.shortName);pushName(ch.enName);
+    if(Array.isArray(ch.aliases))ch.aliases.forEach(pushName);
+    if(typeof ch.name==='string'){
+     for(const part of ch.name.split(/[·・()/]/))pushName(part);
+    }
+    let bestLen=0;
+    for(const nm of names){
+     const nl=nm.toLowerCase();
+     const nc=nl.replace(/[\s·・._-]+/g,'');
+     if(nl.length>=2&&(qLow.includes(nl)||(nc.length>=2&&qCompact.includes(nc)))){
+      if(nl.length>bestLen)bestLen=nl.length;
+     }
+    }
+    if(bestLen>0){
+     const skObj=ch.skins?.default||null;
+     const appearanceTags=[ch.baseTags||'',skObj?.tags||''].filter(Boolean).join(', ');
+     cands.push({charId:cid,name:String(ch.name||cid),appearanceTags,matchLen:bestLen});
+    }
+   }
+   cands.sort((a,b)=>b.matchLen-a.matchLen);
+   const out=[];
+   const seen=new Set();
+   for(const c of cands){
+    if(seen.has(c.charId))continue;
+    seen.add(c.charId);
+    out.push(c);
+    if(out.length>=4)break;
+   }
+   return out;
+  }
+  function equipCatalogCharFromChat(charId){
+   const cid=String(charId||'').trim();
+   if(!cid)return null;
+   const cat=typeof getEffectiveCharacters==='function'?getEffectiveCharacters():{};
+   const ch=cat?.[cid];
+   if(!ch)return null;
+   const skObj=ch.skins?.default||null;
+   const appearanceTags=[ch.baseTags||'',skObj?.tags||''].filter(Boolean).join(', ');
+   const existIdx=castSlots.findIndex(sl=>sl&&sl.charId===cid);
+   if(existIdx>=0){
+    return {status:'already',slot:existIdx+1,charId:cid,name:String(ch.name||cid),appearanceTags};
+   }
+   let targetIdx=castSlots.findIndex(sl=>sl&&sl.role==='female'&&!sl.charId&&!(Array.isArray(sl.tags)&&sl.tags.length));
+   if(targetIdx<0){
+    if(castSlots.length>=6)return {status:'full',slot:0,charId:cid,name:String(ch.name||cid),appearanceTags};
+    if(!addCastSlot('female'))return null;
+    targetIdx=castSlots.length-1;
+   }
+   setCastSlotChar(targetIdx,cid);
+   window.rdSyncCanvasDock?.();
+   window.rdFlowSyncStudioBadges?.();
+   window.rdSyncCoordBadges?.();
+   return {status:'added',slot:targetIdx+1,charId:cid,name:String(ch.name||cid),appearanceTags};
+  }
   function toggleCastSlotTag(idx,tagStr,weight=1,defer=false){
    const s=castSlots[idx];if(!s)return false;
    const raw=String(tagStr||'').trim();
@@ -10483,6 +10579,7 @@ const customGroups=readTabCustomGroups(tabId);
   saveTabTags,
   setTabTagWeight,
   clearTabTags,
+  clearPoseAndShotTags,
   saveTabTagsAsChip,
   renderUnifiedTabSearch,
   searchCodexSmart,getRelatedTagsFor,mountGlobalSearch,
@@ -10593,7 +10690,7 @@ const customGroups=readTabCustomGroups(tabId);
   getTargetUcArr,
   toggleTargetUcTag,
   clearTargetUcTags,
-  setCastSlotChar,
+  setCastSlotChar,findCatalogCharByName,equipCatalogCharFromChat,
   toggleCastSlotTag,
   resetCastSlots,
   applyCastOverlay,

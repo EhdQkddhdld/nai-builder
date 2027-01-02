@@ -88,6 +88,7 @@
    preVagueSnapshot:(x.preVagueSnapshot&&typeof x.preVagueSnapshot==='object')?{mainTags:Array.isArray(x.preVagueSnapshot.mainTags)?x.preVagueSnapshot.mainTags.filter(t=>typeof t==='string').slice(0,60):[],customText:String(x.preVagueSnapshot.customText||'').slice(0,2000)}:null,
    proposeApplied:Boolean(x.proposeApplied),
    reverted:Boolean(x.reverted),
+   poseReset:Boolean(x.poseReset),
    deltaText:typeof x.deltaText==='string'?x.deltaText.slice(0,180):'',
    hint:typeof x.hint==='string'?x.hint.slice(0,320):'',
    copyText:typeof x.copyText==='string'?x.copyText.slice(0,4000):'',
@@ -1359,7 +1360,20 @@
     const hit=existingMainList.find(x=>normK(x.tag)===nk);
     removeMainTags.push({tag:hit?.tag||nk,ko:hit?.ko||'',tabLabel:hit?.tabLabel||'',on:true});
    }
-   /* Phase 3: Deterministic mutually exclusive slot auto-replacement (prevents Ghost Tags) */
+   /* v5.25.18: Auto-prune stale pose/shot/action/expr tags on major pose/composition shift (keeps env/light/cloth/style/chars) */
+  if(opts.isPoseResetShift&&!clearSceneFirst){
+   const POSE_SHIFT_TABS=new Set(['pose','shot','action','expr']);
+   const newMainKeys=new Set(addMainTags.map(x=>normK(x.tag)));
+   for(const ex of existingMainList){
+    if(!ex||!ex.tag||!POSE_SHIFT_TABS.has(String(ex.tab||'')))continue;
+    const ek=normK(ex.tag);
+    if(ek&&!newMainKeys.has(ek)&&!seenRm.has(ek)){
+     seenRm.add(ek);
+     removeMainTags.push({tag:ex.tag,on:true});
+    }
+   }
+  }
+  /* Phase 3: Deterministic mutually exclusive slot auto-replacement (prevents Ghost Tags) */
    for(const added of addMainTags){
     const ank=normK(added.tag);
     for(const grp of EXCLUSIVE_SLOT_GROUPS){
@@ -1636,6 +1650,19 @@
    }
    if(addTags.length||removeTags.length||addUc.length||removeUc.length){
     const chCur=projectedChars[slot-1]||curChars[slot-1];
+    if(opts.isPoseResetShift&&!clearSceneFirst&&Array.isArray(chCur?.targetTags)){
+     const POSE_SHIFT_TABS=new Set(['pose','shot','action','expr']);
+     const newSlotKeys=new Set(addTags.map(x=>normK(x.tag)));
+     const seenSlotRm=new Set(removeTags.map(x=>normK(x.tag)));
+     for(const et of chCur.targetTags){
+      if(!et||!et.tag||!POSE_SHIFT_TABS.has(String(et.tab||'')))continue;
+      const etk=normK(et.tag);
+      if(etk&&!newSlotKeys.has(etk)&&!seenSlotRm.has(etk)){
+       seenSlotRm.add(etk);
+       removeTags.push({tag:et.tag,on:true});
+      }
+     }
+    }
     if(!clearSceneFirst&&Array.isArray(chCur?.targetTags)&&addTags.length){
      const rmC=new Set(removeTags.map(x=>normK(x.tag)));
      const addC=new Set(addTags.map(x=>normK(x.tag)));
@@ -2121,7 +2148,12 @@
  ].join('\n');
 
  function buildCompressedHistory(logs){
-  const list=(Array.isArray(logs)?logs:[]).filter(h=>h&&h.mode!=='info').slice(-22);
+  const rawLogs=Array.isArray(logs)?logs:[];
+  let cutIdx=0;
+  for(let i=rawLogs.length-1;i>=0;i--){
+   if(rawLogs[i]&&rawLogs[i].poseReset){cutIdx=i+1;break;}
+  }
+  const list=rawLogs.slice(cutIdx).filter(h=>h&&h.mode!=='info').slice(-22);
   if(!list.length)return '';
   const recentStart=Math.max(0,list.length-6);
   const lines=[];
@@ -2186,7 +2218,9 @@
    ctx.proseModeHint||'',
    ctx.intents?`[INTENT_GUARDS]: allowEnvLight=${ctx.intents.allowEnvLight}, allowCandle=${ctx.intents.allowCandle}, allowCloth=${ctx.intents.allowCloth}, wantsTextRender=${ctx.intents.wantsTextRender}${ctx.hasPartnerHint?', singleSlotWarning=true':''}`:'',
    ctx.speechActHint?`[SPEECH_ACT_HINT]: ${ctx.speechActHint}`:'',
-   ctx.manualCoordsHint||''
+   ctx.manualCoordsHint||'',
+   ctx.poseResetShiftHint||'',
+   ctx.catalogCharAddedHint||''
   ].filter(Boolean).join('\n');
   if(modeLines)blocks.push(`<mode_constraints>\n${modeLines}\n</mode_constraints>`);
   if(ctx.slimState)blocks.push(`<studio_state>\n${JSON.stringify(ctx.slimState)}\n</studio_state>`);
@@ -2237,9 +2271,24 @@
   const cfg=getAiCfg();
   const text=String(koText||'').trim();
   const preset=String(opts.preset||'');
+  const addedCatalogChars=[];
+  if(!preset&&text&&/(?:추가|넣어|불러|데려|등장|참여|같이|합류|함께|출연|add\b|include\b)/i.test(text)&&!/(?:빼줘|빼고|제거|삭제|지워|없애|remove\b)/i.test(text)){
+   try{
+    const matches=window.rdMb401Codex?.findCatalogCharByName?.(text)||[];
+    for(const m of matches){
+     const eq=window.rdMb401Codex?.equipCatalogCharFromChat?.(m.charId);
+     if(eq&&eq.status==='added')addedCatalogChars.push(eq);
+    }
+    if(addedCatalogChars.length){
+     const names=addedCatalogChars.map(x=>x.name).join(', ');
+     window.rdToast?.('✨ '+names+' 캐릭터 슬롯 추가됨 (외형 태그 자동 연동)','ok');
+    }
+   }catch(_){}
+  }
   const studio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],ucCommon:[],chars:[],coords:[],activeRefs:[],style:{name:'',dotMode:false},hasImage:false};
   const hasStudioTags=Boolean(studio.mainTags.length||studio.chars.some(c=>c.targetTags.length)||String(store.customText||'').trim());
   const isRebuild=!preset&&/(?:새\s*장면|새로운\s*장면|다\s*지우고|전부\s*지우고|처음부터\s*다시|싹\s*바꿔|완전히\s*새로|초기화하고)/i.test(text);
+  const isPoseResetShift=!preset&&!isRebuild&&/(?:(?:구도|자세|포즈|체위|앵글|시점)(?:를|을|만)?\s*(?:바꿔|변경|새로|다르게|전환|리셋)|다른\s*(?:구도|자세|포즈|체위|앵글)|새\s*(?:구도|자세|포즈|체위))/i.test(text);
   const isDraft=!preset&&!isRebuild&&!hasStudioTags&&!studio.hasImage;
   const isDraftLike=isDraft||isRebuild;
   if(!preset&&!text)throw new Error('지시할 내용을 입력해 주세요.');
@@ -2283,6 +2332,8 @@
    hasPartnerHint,
    speechActHint:preset?'DIRECTIVE':intents.speechActHint,
    manualCoordsHint,
+   poseResetShiftHint:isPoseResetShift?'[POSE_RESET_SHIFT]: true — User requested a fresh pose/composition shift. Preserve art style, character identities, background/setting, lighting, and outfit, while cleanly replacing ALL old pose/action/gaze/framing/angle tags and rewriting "en" fresh for the new pose/composition.':'',
+   catalogCharAddedHint:addedCatalogChars.length?('[CATALOG_CHAR_ADDED]: '+addedCatalogChars.map(c=>'slot '+c.slot+'='+c.name+(c.appearanceTags?(' ('+c.appearanceTags.slice(0,120)+')'):'')).join('; ')+' — Already added to the studio cast slots with official catalog appearance tags. Do NOT duplicate their default appearance tags or call setCast to remove them; integrate them naturally into the scene and reply.'):'',
    visionBlock,
    learnedBlock,
    slimState,
@@ -2394,6 +2445,7 @@
    wantsTextRender:intents.wantsTextRender,
    userText:text,
    preset,
+   isPoseResetShift,
    isDraftLike,
    clearSceneFirst:isRebuild
   });
@@ -2855,12 +2907,50 @@
    {label:'원근감 깊은 그룹 샷',prompt:'전경·중경·배경으로 인물을 분산 배치해 원근감이 살아있는 시네마틱 그룹 샷으로 그려줘'}
   ]
  };
+ const starterPoseBaseSeed=Date.now()%99991;
+ let starterPoseReroll=0;
+ function pickPoseCatalogStarters(cnt,limit=6){
+  const tbl=typeof POSE_BY_COUNT!=='undefined'&&POSE_BY_COUNT?POSE_BY_COUNT:null;
+  if(!tbl)return [];
+  const arch=typeof ARCHIVED_POSE_IDS!=='undefined'&&ARCHIVED_POSE_IDS instanceof Set?ARCHIVED_POSE_IDS:null;
+  let pool=[];
+  if(cnt<=1)pool=Array.isArray(tbl.solo)?tbl.solo:[];
+  else if(cnt===2)pool=Array.isArray(tbl['1:1'])?tbl['1:1']:[];
+  else if(cnt===3)pool=Array.isArray(tbl['1:2'])?tbl['1:2']:[];
+  else if(cnt===4)pool=Array.isArray(tbl['1:3'])?tbl['1:3']:[];
+  else pool=[...(Array.isArray(tbl['1:4'])?tbl['1:4']:[]),...(Array.isArray(tbl['1:5'])?tbl['1:5']:[])];
+  const active=pool.filter(it=>it&&it.label&&(!arch||!arch.has(it.id)));
+  if(!active.length)return [];
+  let seed=(starterPoseBaseSeed+starterPoseReroll*131+cnt*37)>>>0;
+  const nextRand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const copy=active.slice();
+  for(let i=copy.length-1;i>0;i--){
+   const j=Math.floor(nextRand()*(i+1));
+   const tmp=copy[i];copy[i]=copy[j];copy[j]=tmp;
+  }
+  const out=[];
+  const seenLbl=new Set();
+  for(const item of copy){
+   const rawLbl=String(item.label||'').trim();
+   const cleanLbl=rawLbl.replace(/\s*\([^)]*\)\s*$/,'').trim()||rawLbl;
+   if(!cleanLbl||seenLbl.has(cleanLbl))continue;
+   seenLbl.add(cleanLbl);
+   const shortLbl=cleanLbl.length>16?(cleanLbl.slice(0,15)+'…'):cleanLbl;
+   out.push({label:shortLbl,prompt:cleanLbl+' 구도·포즈로 그려줘',poseId:item.id||''});
+   if(out.length>=limit)break;
+  }
+  return out;
+ }
  function getStarterSetForCount(cnt){
   const n=Math.max(0,parseInt(cnt,10)||0);
-  if(n>=3)return {hint:n+'인 씬 준비 완료 · 단체 구도를 정해 보세요',chips:CHAT_STARTER_PROMPTS.group};
-  if(n===2)return {hint:'2인 씬 준비 완료 · 두 사람의 구도를 정해 보세요',chips:CHAT_STARTER_PROMPTS.duo};
-  if(n===1)return {hint:'1인 씬 준비 완료 · 어떤 장면을 그려볼까요?',chips:CHAT_STARTER_PROMPTS.solo};
-  return {hint:CHAT_EMPTY_HINT,chips:CHAT_STARTER_PROMPTS.solo};
+  const catalogChips=pickPoseCatalogStarters(n,6);
+  const fallback=n>=3?CHAT_STARTER_PROMPTS.group:(n===2?CHAT_STARTER_PROMPTS.duo:CHAT_STARTER_PROMPTS.solo);
+  const chips=catalogChips.length?catalogChips:fallback;
+  const fromCatalog=catalogChips.length>0;
+  if(n>=3)return {hint:n+'인 씬 준비 완료 · 체위 도감에서 구도를 골라 보세요',chips,fromCatalog};
+  if(n===2)return {hint:'2인 씬 준비 완료 · 체위 도감에서 구도를 골라 보세요',chips,fromCatalog};
+  if(n===1)return {hint:'1인 씬 준비 완료 · 체위 도감 추천으로 시작해 보세요',chips,fromCatalog};
+  return {hint:CHAT_EMPTY_HINT,chips,fromCatalog};
  }
  let dockEl=null,dockOpen=false,dockBusy=false,dockAbort=null,dockStatusMsg='',dockStatusKind='muted';
  let pendingTurn=null,lastRenderedLogLen=-1;
@@ -2958,6 +3048,10 @@
   }else if(kind==='unlock'){
    add('rect',{x:5,y:11,width:14,height:10,rx:2});
    add('path',{d:'M8 11V7a4 4 0 0 1 7.6-1.7'});
+  }else if(kind==='poseReset'){
+   add('path',{d:'M3 12a9 9 0 1 0 3-6.7L3 8'});
+   add('path',{d:'M3 3v5h5'});
+   add('circle',{cx:12,cy:12,r:2.2});
   }else if(kind==='style'){
    add('path',{d:'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'});
    add('circle',{cx:13.5,cy:6.5,r:1,fill:'currentColor',stroke:'none'});
@@ -3452,7 +3546,7 @@
   toolbar.setAttribute('aria-label','AI 도구');
   toolbar.hidden=false;
 
-  const clearBtn=mkBtn('','mb52144-tb-btn is-ico is-danger',()=>{
+  const clearBtn=mkBtn('','mb52144-tb-btn is-ico is-danger',async()=>{
    const stState=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[]};
    const sumNow=window.rdGetStudioQuickSummary?.();
    const hasStyle=Boolean(sumNow?.filled?.style);
@@ -3464,6 +3558,15 @@
    if(!hasStyle&&!hasChar&&!hasScene&&!hasChat&&!hasImage&&!hasCastSheets&&!undoneBubbleStack.length){
     window.rdToast?.('이미 새 작업 상태예요','warn');
     return;
+   }
+   if(typeof window.rdConfirm==='function'){
+    const ok=await window.rdConfirm({
+     title:'새 작업으로 전체 초기화',
+     body:'화풍·캐릭터·배경·의상·화면·대화를 모두 비우고 처음부터 시작할까요?',
+     confirmText:'전체 초기화',
+     danger:true
+    });
+    if(!ok)return;
    }
    dockAbort?.abort();
    pendingTurn=null;
@@ -3500,7 +3603,56 @@
   clearBtn.setAttribute('aria-label','새 작업 (화풍·캐릭터·챗 초기화)');
   clearBtn.title='새 작업 (화풍·캐릭터·챗 초기화)';
 
-  toolbar.append(clearBtn);
+  const poseResetBtn=mkBtn('','mb52144-tb-btn is-ico is-pose-reset',async()=>{
+   const stState=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[],chars:[]};
+   const POSE_SHOT_SET=new Set(['pose','shot','action','expr']);
+   const hasMainPose=(stState.mainTags||[]).some(t=>t&&POSE_SHOT_SET.has(String(t.tab||'')));
+   const hasSlotPose=(stState.chars||[]).some(c=>(c.targetTags||[]).some(t=>t&&POSE_SHOT_SET.has(String(t.tab||''))));
+   const hasProse=Boolean(String(store.customText||'').trim());
+   const hasCoords=Boolean(Object.keys(window.rdNai?.getCustomCoords?.()||{}).length);
+   if(!hasMainPose&&!hasSlotPose&&!hasProse&&!hasCoords){
+    window.rdToast?.('비울 포즈·구도가 없어요','warn');
+    return;
+   }
+   if(typeof window.rdConfirm==='function'){
+    const ok=await window.rdConfirm({
+     title:'포즈·구도만 초기화',
+     body:'화풍·캐릭터·배경·조명·의상은 그대로 두고, 포즈·행동·구도·시선·좌표·자연어만 비울까요?',
+     confirmText:'포즈·구도 비우기',
+     danger:false
+    });
+    if(!ok)return;
+   }
+   dockAbort?.abort();
+   pendingTurn=null;
+   clearSelectedFollowups();
+   const undoBefore=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot(['mb_tab_tags_v1','mb_cast_slots_v1','rd_v5_prose_studio_v1']):null;
+   const doPoseReset=()=>{
+    window.rdMb401Codex?.clearPoseAndShotTags?.();
+   };
+   if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(doPoseReset);
+   else doPoseReset();
+   if(undoBefore&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(undoBefore);
+   starterPoseReroll+=1;
+   store.customText='';store.koBackText='';store.pendingOptions=[];store.pendingOptionsAge=0;
+   store.chatLog=Array.isArray(store.chatLog)?store.chatLog:[];
+   store.chatLog.push({mode:'info',poseReset:true,u:'[포즈·구도 초기화]',s:'포즈·구도·좌표·자연어만 비웠어요 (화풍·캐릭터·배경·의상 유지)',ts:Date.now()});
+   saveStore();
+   window.rdNai?.clearCoordCells?.();
+   window.generate?.();
+   window.rdSyncCoordBadges?.();
+   window.rdSyncCanvasDock?.();
+   window.rdFlowSyncStudioBadges?.();
+   dockStatusMsg='';dockStatusKind='muted';
+   paintAssistDock();
+   window.rdToast?.('포즈·구도만 비웠어요 (배경·의상·인물 유지)','ok');
+  });
+  poseResetBtn.id='mb52518-pose-reset-btn';
+  poseResetBtn.append(mkToolbarSvg('poseReset',18));
+  poseResetBtn.setAttribute('aria-label','포즈·구도만 초기화 (배경·의상·인물 유지)');
+  poseResetBtn.title='포즈·구도만 초기화 (배경·의상·인물 유지)';
+
+  toolbar.append(clearBtn,poseResetBtn);
   mountToolbarInHistBar(toolbar);
 
   /* AI chat body mounted inside #mb332-canvas-dock right below the shared swipe grabber */
@@ -4006,6 +4158,14 @@
      runAssistRequest(hc.prompt,{chipLabel:hc.label});
     });
     starters.append(sBtn);
+   }
+   if(starterSet.fromCatalog){
+    const rerollBtn=mkBtn('↻ 다른 추천','mb5221-starter-chip is-reroll',()=>{
+     starterPoseReroll+=1;
+     paintAssistDock();
+    });
+    rerollBtn.setAttribute('aria-label','체위 도감에서 다른 추천어 새로 뽑기');
+    starters.append(rerollBtn);
    }
    emptyWrap.append(starters);
    r.stream.append(emptyWrap);
