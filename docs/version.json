@@ -1,15 +1,16 @@
 {
-  "web": "5.25.15",
+  "web": "5.25.16",
   "web_file": "docs/index.html",
   "web_updated": "2027-01-02",
   "apk": "1.5.8",
   "apk_version_code": 15,
   "app_url": "https://ehdqkddhdld.github.io/nai-builder/",
-  "note": "v5.25.15: AI 입력 키보드가 올라올 때 상단 이미지 박스(.mb313-media/#rd-nai-stage)가 110px로 찌그러지며 하단 버튼이 밖으로 삐져나가던 문제 수정 — 기존 높이 그대로 유지",
-  "web_notes": "v5.25.15: AI 입력 키보드가 올라올 때 상단 이미지 박스(.mb313-media/#rd-nai-stage)가 110px로 찌그러지며 하단 버튼이 밖으로 삐져나가던 문제 수정 — 기존 높이 그대로 유지",
-  "web_version": "5.25.15",
-  "version": "5.25.15",
+  "note": "v5.25.16: 도감 캐릭터 AI 커마(slot_custom/catalog_sheet) 시 기본 외형 태그(catalog_base)까지 중복 추가되던 문제 수정 — 요청한 변경(델타) 태그만 추출하고 futari 오타를 futanari로 정규화",
+  "web_notes": "v5.25.16: 도감 캐릭터 AI 커마(slot_custom/catalog_sheet) 시 기본 외형 태그(catalog_base)까지 중복 추가되던 문제 수정 — 요청한 변경(델타) 태그만 추출하고 futari 오타를 futanari로 정규화",
+  "web_version": "5.25.16",
+  "version": "5.25.16",
   "notes": [
+    "v5.25.16: 도감 캐릭터 AI 커마(slot_custom/catalog_sheet) 시 기본 외형 태그(catalog_base)까지 중복 추가되던 문제 수정 — 요청한 변경(델타) 태그만 추출하고 futari 오타를 futanari로 정규화",
     "v5.25.15: AI 입력 키보드가 올라올 때 상단 이미지 박스(.mb313-media/#rd-nai-stage)가 110px로 찌그러지며 하단 버튼이 밖으로 삐져나가던 문제 수정 — 기존 높이 그대로 유지",
     "v5.25.14: 캐릭터 탭 상단 구버전 인물칩 바 숨김(인물 시트 단일화), 도감 캐릭터 칩 다중 토글(탭으로 인물 시트 즉시 추가·해제, 최대 6명), 초기화(새 작업/장면 초기화) 시 생성된 인물 시트 칩도 함께 삭제",
     "v5.25.13: 다인 슬롯 전환 시 인물 시트에서 다른 슬롯의 도감 캐릭터 칩이 사라지던 버그 수정(전체 활성 슬롯 도감 캐릭터를 activeChars 배열로 상시 유지)",
@@ -31,11 +32,11 @@
     "v5.24.4: 인물 시트 AI 커마(시트 저장·재사용, 성별·도감 제거, 무스크롤 한 화면)와 선택 캐릭터 전용 '✨ AI 커마'(현재 슬롯 즉시 적용) 이원화 및 베이스·네거티브 태그 확인"
   ],
   "apk_version": "1.5.8",
-  "appVersion": "5.25.15",
-  "webVersion": "5.25.15",
+  "appVersion": "5.25.16",
+  "webVersion": "5.25.16",
   "updatedAt": "2027-01-02",
-  "webNotes": "v5.25.15: AI 입력 키보드가 올라올 때 상단 이미지 박스(.mb313-media/#rd-nai-stage)가 110px로 찌그러지며 하단 버튼이 밖으로 삐져나가던 문제 수정 — 기존 높이 그대로 유지",
+  "webNotes": "v5.25.16: 도감 캐릭터 AI 커마(slot_custom/catalog_sheet) 시 기본 외형 태그(catalog_base)까지 중복 추가되던 문제 수정 — 요청한 변경(델타) 태그만 추출하고 futari 오타를 futanari로 정규화",
   "buildDate": "2027-01-02",
   "updated": "2027-01-02",
-  "summary": "v5.25.15: AI 입력 키보드가 올라올 때 상단 이미지 박스(.mb313-media/#rd-nai-stage)가 110px로 찌그러지며 하단 버튼이 밖으로 삐져나가던 문제 수정 — 기존 높이 그대로 유지"
+  "summary": "v5.25.16: 도감 캐릭터 AI 커마(slot_custom/catalog_sheet) 시 기본 외형 태그(catalog_base)까지 중복 추가되던 문제 수정 — 요청한 변경(델타) 태그만 추출하고 futari 오타를 futanari로 정규화"
 }

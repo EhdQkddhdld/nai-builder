@@ -1083,6 +1083,13 @@ test('62. v5.25.15 AI keyboard open keeps image box (.mb313-media / #rd-nai-stag
   assert(pCss.includes('body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{'), 'Normal .mb313-media min-height must stay active during .mb52141-ai-kbd');
 });
 
+test('63. v5.25.16 AI Customizer slot_custom/catalog_sheet outputs DELTA-only tags & strips catalog_base duplicates', () => {
+  const cmSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  assert(cmSrc.includes('- mode=slot_custom: DELTA ONLY!'), 'STATIC_CAST_CUSTOM_SYSTEM_PROMPT must instruct DELTA ONLY for slot_custom');
+  assert(cmSrc.includes('if(baseKeySet.size&&baseKeySet.has(nk)&&!currentKeySet.has(nk))continue;'), 'requestAiCastCustomize must filter out copied catalog_base tags');
+  assert(cmSrc.includes("if(/^futari$/i.test(t))t='futanari';"), 'Common typo futari must normalize to futanari');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
