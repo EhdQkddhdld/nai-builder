@@ -3320,6 +3320,7 @@
 
   dockRefs={toolbar,clearBtn,chatBox,topMetaRow,seedBar,seedStyleBtn,seedCharBtn,creditBar,stream,statusRow,statusEl,cancelBtn,keyBtn};
   syncAiToolbarSeed();
+  try{window.MB_CUT_MANGA?.syncBubbleSeedBtn?.();}catch(_){}
   return dockEl;
  }
 

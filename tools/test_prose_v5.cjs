@@ -350,7 +350,7 @@ test('18. v5.25.0 Cut-Manga speech-bubble & narration drag editor + composite re
   const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
   assert(cutSrc.includes('function drawCutBubbles('), 'drawCutBubbles renderer must exist');
   assert(cutSrc.includes('function openBubbleEditorModal('), 'openBubbleEditorModal must exist');
-  assert(cutSrc.includes('mb524-cut-bub-btn'), 'Cut board cards must include speech-bubble editor trigger');
+  assert(cutSrc.includes('mb524-seed-bub-btn') && cutSrc.includes('mb524-drawer-bub-btn'), 'In-cut seed bar and drawer must include speech-bubble editor trigger');
   assert(cssSrc.includes('.mb524-bub-canvas'), 'Speech-bubble canvas CSS must exist');
 });
 
@@ -778,6 +778,20 @@ test('44. v5.25.5 3+ char passive verb normalization & requestAiCastCustomize dr
   assert(cutSrc.includes("const r=typeof resolver==='function'?resolver(u,'uc'):null;\n    if(r&&!r.valid)continue;"), 'requestAiCastCustomize must drop invalid resolved UC tags');
 });
 
+test('45. v5.25.6 Board cast sync (active Codex char + unified pill/manage/delete), bubble chip inside cut, legacy partner editor hidden in AI quick sheet, uniform chip color', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(cutSrc.includes('function getStudioCodexActiveChars()'), 'cut-manga must read active Codex characters from Studio slots');
+  assert(cutSrc.includes('let boardCastManaging=false;'), 'Board must support unified 관리/완료 toggle');
+  assert(!cutSrc.includes('mb524-cut-bub-btn'), 'Room board cut cards must NOT render floating 대사 chip anymore');
+  assert(cutSrc.includes("b.id='mb524-seed-bub-btn';"), '대사 chip must be mounted inside cut seed bar');
+  assert(cutSrc.includes('mb524-drawer-bub-btn'), 'Cut drawer must include 대사·말풍선 편집 button');
+  assert(wsSrc.includes("if(activeSlot.role==='partner'&&!aiQuickOnly){"), 'AI quick sheet must bypass legacy partner-only view');
+  assert(wsSrc.includes("if(!aiQuickOnly){\n       const detail=node('details',null,'mb563-slot-detail');"), 'AI quick sheet must hide legacy 세부 태그 / 남·여·이종 editor');
+  assert(cssSrc.includes(".mb524-cast-pill-grp.is-active-char{\n border-color:rgba(129,140,248,0.44);background:rgba(30,38,66,0.9);"), 'Active character chip color must match 남자 chip color');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
@@ -794,5 +808,5 @@ test('44. v5.25.5 3+ char passive verb normalization & requestAiCastCustomize dr
     console.error('Regression tests FAILED.');
     process.exit(1);
   }
-  console.log(`All ${passed} v5.25.5 regression tests PASSED.`);
+  console.log(`All ${passed} v5.25.6 regression tests PASSED.`);
 })();
