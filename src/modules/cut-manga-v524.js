@@ -17,6 +17,97 @@
   seqCounter+=1;
   return prefix+'_'+Date.now().toString(36)+'_'+seqCounter.toString(36);
  }
+ const CUT_IMG_DB_NAME='mb_cut_manga_imgs_v1';
+ const CUT_IMG_STORE='imgs';
+ const SNAP_DOM_GROUPS=['group-style','group-char','group-skin','group-pose-preset','group-shot'];
+ let cutImgDbPromise=null;
+ let lastQuotaToastTs=0;
+ const cutImgMem=new Map();
+ const cutImgPersisted=new Set();
+
+ function openCutImgDb(){
+  if(cutImgDbPromise)return cutImgDbPromise;
+  if(typeof indexedDB==='undefined')return Promise.resolve(null);
+  cutImgDbPromise=new Promise(resolve=>{
+   try{
+    const req=indexedDB.open(CUT_IMG_DB_NAME,1);
+    req.onupgradeneeded=()=>{
+     const db=req.result;
+     if(!db.objectStoreNames.contains(CUT_IMG_STORE))db.createObjectStore(CUT_IMG_STORE);
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>{cutImgDbPromise=null;resolve(null);};
+   }catch(_){cutImgDbPromise=null;resolve(null);}
+  });
+  return cutImgDbPromise;
+ }
+ function saveCutImgIdb(cutId,dataUrl){
+  if(!cutId||!dataUrl)return Promise.resolve(false);
+  cutImgMem.set(cutId,dataUrl);
+  return openCutImgDb().then(db=>{
+   if(!db)return false;
+   return new Promise(res=>{
+    try{
+     const tx=db.transaction(CUT_IMG_STORE,'readwrite');
+     tx.objectStore(CUT_IMG_STORE).put(dataUrl,cutId);
+     tx.oncomplete=()=>{cutImgPersisted.add(cutId);res(true);};
+     tx.onerror=()=>res(false);
+    }catch(_){res(false);}
+   });
+  });
+ }
+ function loadCutImgIdb(cutId){
+  if(!cutId)return Promise.resolve('');
+  if(cutImgMem.has(cutId))return Promise.resolve(cutImgMem.get(cutId)||'');
+  return openCutImgDb().then(db=>{
+   if(!db)return '';
+   return new Promise(res=>{
+    try{
+     const tx=db.transaction(CUT_IMG_STORE,'readonly');
+     const req=tx.objectStore(CUT_IMG_STORE).get(cutId);
+     req.onsuccess=()=>{
+      const v=typeof req.result==='string'?req.result:'';
+      if(v){cutImgMem.set(cutId,v);cutImgPersisted.add(cutId);}
+      res(v);
+     };
+     req.onerror=()=>res('');
+    }catch(_){res('');}
+   });
+  });
+ }
+ function deleteCutImgIdb(cutId){
+  if(!cutId)return;
+  cutImgMem.delete(cutId);
+  cutImgPersisted.delete(cutId);
+  openCutImgDb().then(db=>{
+   if(!db)return;
+   try{
+    const tx=db.transaction(CUT_IMG_STORE,'readwrite');
+    tx.objectStore(CUT_IMG_STORE).delete(cutId);
+   }catch(_){}
+  });
+ }
+ function getCutImgSync(cut){
+  if(!cut)return '';
+  if(cut.id&&cutImgMem.has(cut.id))return cutImgMem.get(cut.id)||'';
+  if(typeof cut.confirmedImg==='string'&&cut.confirmedImg.startsWith('data:')){
+   if(cut.id)cutImgMem.set(cut.id,cut.confirmedImg);
+   return cut.confirmedImg;
+  }
+  return '';
+ }
+ function hydrateCutImgEl(cut,imgEl,fallbackOnMissing){
+  if(!cut||!imgEl)return;
+  const cached=getCutImgSync(cut);
+  if(cached){imgEl.src=cached;return;}
+  if(!cut.hasImg&&!cut.confirmedImg)return;
+  loadCutImgIdb(cut.id).then(url=>{
+   if(!imgEl.isConnected)return;
+   if(url)imgEl.src=url;
+   else if(typeof fallbackOnMissing==='function')fallbackOnMissing();
+  });
+ }
+
  function readJson(key,fallback){
   try{
    const raw=localStorage.getItem(key);
@@ -26,7 +117,17 @@
   }catch(_){return fallback;}
  }
  function writeJson(key,val){
-  try{localStorage.setItem(key,JSON.stringify(val));}catch(_){}
+  try{
+   localStorage.setItem(key,JSON.stringify(val));
+   return true;
+  }catch(err){
+   const now=Date.now();
+   if(now-lastQuotaToastTs>4000){
+    lastQuotaToastTs=now;
+    window.rdToast?.('저장 공간이 부족해요. 오래된 작업실이나 컷을 정리해 주세요','warn');
+   }
+   return false;
+  }
  }
  function el(tag,cls,txt){
   const n=document.createElement(tag);
@@ -103,12 +204,17 @@
     }
     const sl=(api.getCastSlots?.()||[])[idx];
     if(sl){
+     if(idx===0&&sl.role==='female'&&sl.charId&&typeof api.setCastSlotChar==='function'){
+      api.setCastSlotChar(0,'');
+     }
      sl.role=isMale?'partner':'female';
      if(isMale){
       sl.partnerKind='male';
       sl.kindAuto=false;
      }
      sl.tags=[];
+     sl.ucTags=[];
+     sl.presetIds=[];
      sl.charId='';
      if(sl.targets)sl.targets={};
      if(!isMale&&sh.charId&&typeof api.setCastSlotChar==='function'){
@@ -118,13 +224,14 @@
      const rawTags=String(sh.tags||'').split(/[,，\n]+/).map(s=>s.trim()).filter(Boolean);
      if(isMale&&!rawTags.some(t=>/^(?:1boy|boy|male)$/i.test(t)))rawTags.unshift('boy');
      if(!isMale&&!sh.charId&&!rawTags.some(t=>/^(?:1girl|girl|female)$/i.test(t)))rawTags.unshift('girl');
-     for(const t of rawTags){
-      api.toggleCastSlotTag?.(idx,t);
+     if(typeof api.setCastSlotTagStrings==='function'){
+      api.setCastSlotTagStrings(idx,rawTags,{defer:true});
+     }else{
+      for(const t of rawTags)api.toggleCastSlotTag?.(idx,t);
      }
      const rawUc=String(sh.uc||'').split(/[,，\n]+/).map(s=>s.trim()).filter(Boolean);
-     if(typeof api.clearTargetUcTags==='function')api.clearTargetUcTags(idx);
-     for(const u of rawUc){
-      api.toggleTargetUcTag?.(idx,u);
+     if(typeof api.setCastSlotUcStrings==='function'){
+      api.setCastSlotUcStrings(idx,rawUc,{defer:true});
      }
     }
    });
@@ -150,6 +257,7 @@
    castIds:null,
    confirmed:false,
    confirmedImg:'',
+   hasImg:false,
    confirmedHistId:null,
    snapshot:null,
    label:num+'컷'
@@ -171,9 +279,43 @@
   };
  }
 
+ function migrateInlineCutImgs(st){
+  if(!st||!Array.isArray(st.rooms))return;
+  const toMigrate=[];
+  for(const rm of st.rooms){
+   if(!rm||!Array.isArray(rm.cuts))continue;
+   for(const c of rm.cuts){
+    if(c&&c.id&&typeof c.confirmedImg==='string'&&c.confirmedImg.startsWith('data:')){
+     cutImgMem.set(c.id,c.confirmedImg);
+     c.hasImg=true;
+     toMigrate.push({id:c.id,url:c.confirmedImg});
+    }
+   }
+  }
+  if(!toMigrate.length)return;
+  Promise.all(toMigrate.map(x=>saveCutImgIdb(x.id,x.url))).then(oks=>{
+   if(!oks.some(Boolean))return;
+   const latest=readJson(STORE_KEY,null);
+   if(!latest||!Array.isArray(latest.rooms))return;
+   const savedIds=new Set(toMigrate.filter((_,i)=>oks[i]).map(x=>x.id));
+   let dirty=false;
+   for(const rm of latest.rooms){
+    for(const c of (rm?.cuts||[])){
+     if(c&&savedIds.has(c.id)&&c.confirmedImg){
+      c.confirmedImg='';
+      c.hasImg=true;
+      dirty=true;
+     }
+    }
+   }
+   if(dirty)writeJson(STORE_KEY,latest);
+  });
+ }
+
  function loadStore(){
   const st=readJson(STORE_KEY,null);
   if(st&&Array.isArray(st.rooms)){
+   migrateInlineCutImgs(st);
    return st;
   }
   const rooms=[];
@@ -197,11 +339,22 @@
    rooms
   };
   writeJson(STORE_KEY,init);
+  migrateInlineCutImgs(init);
   return init;
  }
  function saveStore(st){
-  writeJson(STORE_KEY,st);
+  if(st&&Array.isArray(st.rooms)&&typeof indexedDB!=='undefined'){
+   for(const rm of st.rooms){
+    for(const c of (rm?.cuts||[])){
+     if(c&&c.hasImg&&c.confirmedImg&&cutImgPersisted.has(c.id)){
+      c.confirmedImg='';
+     }
+    }
+   }
+  }
+  const ok=writeJson(STORE_KEY,st);
   syncHomeCardBadge();
+  return ok;
  }
  function getActiveRoom(st){
   if(!st||!Array.isArray(st.rooms)||!st.rooms.length)return null;
@@ -212,10 +365,49 @@
   return room.cuts.find(c=>c.id===room.activeCutId)||room.cuts[0];
  }
 
+ function compactProseSnapshotRaw(rawStr){
+  if(!rawStr)return rawStr;
+  try{
+   const obj=JSON.parse(rawStr);
+   if(obj&&Array.isArray(obj.chatLog)){
+    obj.chatLog=obj.chatLog.slice(-12).map((t,idx,arr)=>{
+     const keepFull=idx>=arr.length-4;
+     return {
+      u:String(t?.u||'').slice(0,220),
+      s:String(t?.s||'').slice(0,260),
+      summary:String(t?.summary||'').slice(0,120),
+      reply:String(t?.reply||'').slice(0,keepFull?400:180),
+      mode:t?.mode||'edit',
+      deltaText:String(t?.deltaText||'').slice(0,160),
+      diff:Array.isArray(t?.diff)?t.diff.slice(0,keepFull?16:6):[],
+      chips:keepFull&&Array.isArray(t?.chips)?t.chips.slice(0,10):[],
+      en:keepFull?String(t?.en||'').slice(0,1200):'',
+      ko:keepFull?String(t?.ko||'').slice(0,480):''
+     };
+    });
+    if(Array.isArray(obj.chatHistory))obj.chatHistory=obj.chatHistory.slice(-12);
+    return JSON.stringify(obj);
+   }
+  }catch(_){}
+  return rawStr;
+ }
+
  function captureStudioSnapshot(){
-  const snap={};
+  const snap={domChips:{}};
   for(const k of STUDIO_KEYS){
-   try{snap[k]=localStorage.getItem(k);}catch(_){snap[k]=null;}
+   try{
+    const raw=localStorage.getItem(k);
+    snap[k]=k==='rd_v5_prose_studio_v1'?compactProseSnapshotRaw(raw):raw;
+   }catch(_){snap[k]=null;}
+  }
+  for(const gid of SNAP_DOM_GROUPS){
+   const g=document.getElementById(gid);
+   if(!g)continue;
+   const vals=[];
+   g.querySelectorAll('.chip.active[data-val]').forEach(ch=>{
+    if(ch.dataset.val)vals.push(ch.dataset.val);
+   });
+   snap.domChips[gid]=vals;
   }
   return snap;
  }
@@ -227,11 +419,37 @@
     else localStorage.setItem(k,snap[k]);
    }catch(_){}
   }
+  const applyDomAndMemory=()=>{
+   if(snap.domChips&&typeof snap.domChips==='object'){
+    for(const gid of SNAP_DOM_GROUPS){
+     if(!Object.hasOwn(snap.domChips,gid))continue;
+     const g=document.getElementById(gid);
+     if(!g)continue;
+     const want=new Set(Array.isArray(snap.domChips[gid])?snap.domChips[gid]:[]);
+     g.querySelectorAll('.chip[data-val]').forEach(ch=>{
+      const on=want.has(ch.dataset.val);
+      ch.classList.toggle('active',on);
+      if(ch.hasAttribute('aria-pressed'))ch.setAttribute('aria-pressed',String(on));
+     });
+     if(gid==='group-char')window.renderSkinOptions?.();
+    }
+    window.updateAllDynamicFilters?.();
+   }
+   if(typeof window.rdMb401Codex?.reloadFromStorage==='function'){
+    window.rdMb401Codex.reloadFromStorage();
+   }
+   if(typeof window.MB_PROSE_V5?.reloadFromStorage==='function'){
+    window.MB_PROSE_V5.reloadFromStorage({resetVolatile:true});
+   }
+  };
+  if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(applyDomAndMemory);
+  else applyDomAndMemory();
   window.generate?.();
   window.rdSyncCoordBadges?.();
   window.rdSyncCanvasDock?.();
   window.rdFlowSyncStudioBadges?.();
   window.rdSyncAiChatBar?.();
+  window.rdSyncAiToolbar?.();
  }
 
  function captureCanvasThumbDataUrl(maxSide){
@@ -261,8 +479,20 @@
  let composeModalEl=null;
  let roomModalEl=null;
  let pendingDeleteRoomId='';
+ let noteSaveTimer=0;
+ let pendingNoteSave=null;
+
+ function flushPendingNoteSave(){
+  if(noteSaveTimer){clearTimeout(noteSaveTimer);noteSaveTimer=0;}
+  if(pendingNoteSave){
+   const fn=pendingNoteSave;
+   pendingNoteSave=null;
+   fn();
+  }
+ }
 
  function saveActiveCutSnapshot(st){
+  flushPendingNoteSave();
   const room=getActiveRoom(st);
   const cut=getActiveCut(room);
   if(!room||!cut)return;
@@ -272,6 +502,16 @@
  }
 
  function syncStudioHeaderTitle(cutMode){
+  const bar=document.getElementById('rd-v27-summary');
+  if(bar){
+   if(cutMode){
+    if(!bar.dataset.mb524OrigTitle)bar.dataset.mb524OrigTitle=bar.textContent||'스튜디오';
+    bar.textContent='컷만화';
+   }else if(bar.dataset.mb524OrigTitle){
+    bar.textContent=bar.dataset.mb524OrigTitle;
+    delete bar.dataset.mb524OrigTitle;
+   }
+  }
   const h=document.querySelector('#rd-nai-modal .rd-st-head h2, #rd-nai-modal .rd-st-head .rd-st-title, #rd-nai-modal .rd-st-head strong');
   if(!h)return;
   if(cutMode){
@@ -279,16 +519,21 @@
    h.textContent='컷만화';
   }else if(h.dataset.mb524OrigTitle){
    h.textContent=h.dataset.mb524OrigTitle;
+   delete h.dataset.mb524OrigTitle;
   }
  }
 
  function syncOverlayTop(){
+  const appbar=document.getElementById('rd-v27-appbar');
   const modal=document.getElementById('rd-nai-modal');
   const head=modal?.querySelector('.rd-st-head');
-  let topPx=50;
-  if(head){
+  let topPx=56;
+  if(appbar&&!appbar.hidden){
+   const ar=appbar.getBoundingClientRect();
+   if(ar.bottom>24&&ar.bottom<160)topPx=Math.round(ar.bottom);
+  }else if(head){
    const r=head.getBoundingClientRect();
-   if(r.bottom>24&&r.bottom<120)topPx=Math.round(r.bottom);
+   if(r.bottom>24&&r.bottom<160)topPx=Math.round(r.bottom);
   }
   if(roomsEl)roomsEl.style.top=topPx+'px';
   if(boardEl)boardEl.style.top=topPx+'px';
@@ -305,6 +550,7 @@
  }
 
  function closeCutDrawer(){
+  flushPendingNoteSave();
   if(drawerEl)drawerEl.hidden=true;
   if(drawerBdEl)drawerBdEl.hidden=true;
   if(edgeTabEl)edgeTabEl.classList.remove('is-open');
@@ -374,6 +620,7 @@
  }
 
  function exitCutMangaToSingle(opts){
+  flushPendingNoteSave();
   const st=loadStore();
   if(st.active){
    if(st.view==='cut')saveActiveCutSnapshot(st);
@@ -434,6 +681,7 @@
  }
 
  function toggleConfirmActiveCut(){
+  flushPendingNoteSave();
   const st=loadStore();
   const room=getActiveRoom(st);
   const cut=getActiveCut(room);
@@ -451,7 +699,25 @@
   const thumb=captureCanvasThumbDataUrl(960);
   const curRec=window.rdNai?.getCurRec?.();
   cut.confirmed=true;
-  if(thumb)cut.confirmedImg=thumb;
+  const cutId=cut.id;
+  if(thumb){
+   cutImgMem.set(cutId,thumb);
+   cut.hasImg=true;
+   if(typeof indexedDB!=='undefined'){
+    cut.confirmedImg='';
+    saveCutImgIdb(cutId,thumb).then(ok=>{
+     if(ok)return;
+     const latest=readJson(STORE_KEY,null);
+     if(!latest||!Array.isArray(latest.rooms))return;
+     for(const rm of latest.rooms){
+      const hit=(rm?.cuts||[]).find(c=>c&&c.id===cutId);
+      if(hit){hit.confirmedImg=thumb;writeJson(STORE_KEY,latest);break;}
+     }
+    });
+   }else{
+    cut.confirmedImg=thumb;
+   }
+  }
   if(curRec&&curRec.id!=null)cut.confirmedHistId=curRec.id;
   cut.snapshot=captureStudioSnapshot();
   room.updatedAt=Date.now();
@@ -474,6 +740,7 @@
 
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-room-modal';
+  ov.setAttribute('data-rd-ephemeral','');
   const box=el('div','mb524-modal-box');
 
   const head=el('div','mb524-modal-head');
@@ -686,6 +953,7 @@
 
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-cast-modal';
+  ov.setAttribute('data-rd-ephemeral','');
   const box=el('div','mb524-modal-box mb524-cast-box');
 
   const head=el('div','mb524-modal-head');
@@ -946,11 +1214,12 @@
   const displayName=String(opts?.charName||catObj?.name||'현재 캐릭터').replace(/\s*\([^)]*\)/,'').trim()||'현재 캐릭터';
   const aiCfg=getAiConnection();
 
-  let currentTags=parseTagList(Array.isArray(sl?.tags)?sl.tags.join(', '):'');
+  const readTagObjs=arr=>Array.isArray(arr)?arr.filter(x=>x&&!x.disabled).map(x=>typeof x==='string'?x:String(x?.tag||'')).filter(Boolean):[];
+  let currentTags=parseTagList(
+   (typeof api?.getCastSlotTagStrings==='function'?api.getCastSlotTagStrings(idx):readTagObjs(sl?.tags)).join(', ')
+  );
   let currentUc=parseTagList(
-   typeof api?.getTargetUcTags==='function'
-    ?(api.getTargetUcTags(idx)||[]).join(', ')
-    :(Array.isArray(sl?.ucTags)?sl.ucTags.join(', '):'')
+   (typeof api?.getCastSlotUcStrings==='function'?api.getCastSlotUcStrings(idx):readTagObjs(sl?.ucTags)).join(', ')
   );
   let baseManualOpen=false;
   let ucManualOpen=false;
@@ -958,6 +1227,7 @@
 
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-slot-ai-modal';
+  ov.setAttribute('data-rd-ephemeral','');
   const box=el('div','mb524-modal-box mb524-cast-box');
 
   const head=el('div','mb524-modal-head');
@@ -1122,10 +1392,15 @@
   const applySlotBtn=btn('현재 슬롯에 적용','mb524-btn-pri mb524-btn-sm',()=>{
    if(api&&sl){
     const run=()=>{
-     sl.tags=[];
-     for(const t of currentTags)api.toggleCastSlotTag?.(idx,t);
-     if(typeof api.clearTargetUcTags==='function')api.clearTargetUcTags(idx);
-     for(const u of currentUc)api.toggleTargetUcTag?.(idx,u);
+     if(typeof api.setCastSlotTagStrings==='function'){
+      api.setCastSlotTagStrings(idx,currentTags,{defer:true});
+     }else{
+      sl.tags=[];
+      for(const t of currentTags)api.toggleCastSlotTag?.(idx,t);
+     }
+     if(typeof api.setCastSlotUcStrings==='function'){
+      api.setCastSlotUcStrings(idx,currentUc,{defer:true});
+     }
     };
     if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(run);
     else run();
@@ -1265,7 +1540,7 @@
   const st=loadStore();
   const room=getActiveRoom(st);
   if(!room)return;
-  const ready=room.cuts.filter(c=>c.confirmed&&c.confirmedImg);
+  const ready=room.cuts.filter(c=>c.confirmed&&(c.hasImg||c.confirmedImg||cutImgMem.has(c.id)));
   if(!ready.length){
    window.rdToast?.('먼저 1개 이상의 컷을 확정해 주세요','warn');
    return;
@@ -1273,6 +1548,7 @@
   if(composeModalEl&&composeModalEl.isConnected)composeModalEl.remove();
   const ov=el('div','mb524-modal-ov');
   ov.id='mb524-compose-modal';
+  ov.setAttribute('data-rd-ephemeral','');
   const box=el('div','mb524-modal-box');
 
   const head=el('div','mb524-modal-head');
@@ -1288,11 +1564,13 @@
   const drawComposite=async()=>{
    const loaded=[];
    for(const c of ready){
+    const src=getCutImgSync(c)||await loadCutImgIdb(c.id);
+    if(!src)continue;
     const im=await new Promise(res=>{
      const i=new Image();
      i.onload=()=>res(i);
      i.onerror=()=>res(null);
-     i.src=c.confirmedImg;
+     i.src=src;
     });
     if(im)loaded.push({im,note:c.note||''});
    }
@@ -1367,12 +1645,14 @@
   if(!roomsEl||!roomsEl.isConnected){
    roomsEl=el('section','mb524-board-ov mb524-rooms-view');
    roomsEl.id='mb524-rooms-view';
+   roomsEl.setAttribute('data-rd-ephemeral','');
    roomsEl.hidden=true;
    modal.append(roomsEl);
   }
   if(!boardEl||!boardEl.isConnected){
    boardEl=el('section','mb524-board-ov');
    boardEl.id='mb524-board-ov';
+   boardEl.setAttribute('data-rd-ephemeral','');
    boardEl.hidden=true;
    modal.append(boardEl);
   }
@@ -1382,6 +1662,7 @@
     else openCutDrawer();
    });
    edgeTabEl.id='mb524-cut-edge-tab';
+   edgeTabEl.setAttribute('data-rd-ephemeral','');
    edgeTabEl.hidden=true;
    edgeTabEl.setAttribute('aria-label','컷 메뉴 열기');
    if(media)media.append(edgeTabEl);
@@ -1390,6 +1671,7 @@
   if(!drawerBdEl||!drawerBdEl.isConnected){
    drawerBdEl=el('div','mb524-cut-drawer-bd');
    drawerBdEl.id='mb524-cut-drawer-bd';
+   drawerBdEl.setAttribute('data-rd-ephemeral','');
    drawerBdEl.hidden=true;
    drawerBdEl.addEventListener('click',closeCutDrawer);
    modal.append(drawerBdEl);
@@ -1397,6 +1679,7 @@
   if(!drawerEl||!drawerEl.isConnected){
    drawerEl=el('aside','mb524-cut-drawer');
    drawerEl.id='mb524-cut-drawer';
+   drawerEl.setAttribute('data-rd-ephemeral','');
    drawerEl.hidden=true;
    modal.append(drawerEl);
   }
@@ -1439,11 +1722,11 @@
     for(let i=0;i<previewCuts.length;i++){
      const c=previewCuts[i];
      const cell=el('div','mb524-room-thumb-cell'+(c.confirmed?' is-ok':''));
-     if(c.confirmedImg){
+     if(c.hasImg||c.confirmedImg||cutImgMem.has(c.id)){
       const im=document.createElement('img');
-      im.src=c.confirmedImg;
       im.alt=(i+1)+'컷';
       cell.append(im);
+      hydrateCutImgEl(c,im,()=>{im.remove();cell.append(el('span','',String(i+1)));});
      }else{
       cell.append(el('span','',String(i+1)));
      }
@@ -1473,6 +1756,7 @@
       return;
      }
      pendingDeleteRoomId='';
+     for(const c of (rm.cuts||[]))deleteCutImgIdb(c.id);
      st.rooms=st.rooms.filter(x=>x.id!==rm.id);
      if(st.activeRoomId===rm.id)st.activeRoomId=st.rooms[0]?st.rooms[0].id:'';
      saveStore(st);
@@ -1591,12 +1875,12 @@
    const isWip=!cut.confirmed&&cut.id===room.activeCutId&&Boolean(cut.snapshot);
    const card=el('div','mb524-cut-card'+(cut.confirmed?' is-done':(isWip?' is-wip':'')));
    const thumb=el('div','mb524-cut-thumb');
-   if(cut.confirmedImg){
+   if(cut.hasImg||cut.confirmedImg||cutImgMem.has(cut.id)){
     const im=document.createElement('img');
     im.className='mb524-cut-thumb-img';
-    im.src=cut.confirmedImg;
     im.alt=(idx+1)+'컷 썸네일';
     thumb.append(im);
+    hydrateCutImgEl(cut,im,()=>{im.remove();thumb.prepend(el('span','mb524-cut-thumb-ph',cut.confirmed?'✓':'＋'));});
    }else{
     thumb.append(el('span','mb524-cut-thumb-ph',cut.confirmed?'✓':'＋'));
    }
@@ -1605,6 +1889,7 @@
    if(room.cuts.length>1){
     const del=btn('×','mb524-cut-del',e=>{
      e.stopPropagation();
+     deleteCutImgIdb(cut.id);
      room.cuts.splice(idx,1);
      if(room.activeCutId===cut.id)room.activeCutId=room.cuts[0].id;
      room.updatedAt=Date.now();
@@ -1666,6 +1951,7 @@
 
  /* Left Slide-Out Cut Drawer (replaces top horizontal cut bar) */
  function renderCutDrawer(){
+  flushPendingNoteSave();
   ensureCutChrome();
   if(!drawerEl)return;
   const st=loadStore();
@@ -1756,11 +2042,25 @@
   noteInp.type='text';
   noteInp.placeholder='예: 창밖 비를 보며 커피를 기다리는 장면';
   noteInp.value=cut.note||'';
+  const roomId=room.id,cutId=cut.id;
+  const commitNote=()=>{
+   const latest=loadStore();
+   const rm=latest.rooms.find(r=>r&&r.id===roomId);
+   const ct=rm?.cuts?.find(c=>c&&c.id===cutId);
+   if(!rm||!ct)return;
+   ct.note=noteInp.value;
+   rm.updatedAt=Date.now();
+   saveStore(latest);
+  };
   noteInp.addEventListener('input',()=>{
    cut.note=noteInp.value;
    room.updatedAt=Date.now();
-   saveStore(st);
+   pendingNoteSave=commitNote;
+   if(noteSaveTimer)clearTimeout(noteSaveTimer);
+   noteSaveTimer=setTimeout(()=>{noteSaveTimer=0;flushPendingNoteSave();},300);
   });
+  noteInp.addEventListener('blur',flushPendingNoteSave);
+  noteInp.addEventListener('change',flushPendingNoteSave);
   memoSec.append(noteInp);
   drawerEl.append(memoSec);
  }
@@ -1793,6 +2093,7 @@
   }
   const card=btn('', 'mb524-home-cut-hero', enterCutMangaFromHome);
   card.id='mb524-home-cut-hero';
+  card.setAttribute('data-rd-ephemeral','');
   const sumSpan=el('span','mb524-home-cut-sum','작업실 0개');
   sumSpan.id='mb524-home-cut-sum';
   card.append(
@@ -1805,8 +2106,64 @@
   syncHomeCardBadge();
  }
 
+ function handleModalBack(){
+  const overlays=Array.from(document.querySelectorAll('.mb524-picker-ov, .mb524-modal-ov'));
+  if(overlays.length){
+   overlays[overlays.length-1].remove();
+   return true;
+  }
+  return false;
+ }
+
+ function handleViewBack(){
+  if(drawerEl&&!drawerEl.hidden){
+   closeCutDrawer();
+   return true;
+  }
+  if(!document.body.classList.contains('mb524-cut-mode'))return false;
+  if(boardEl&&!boardEl.hidden){
+   openWorkroomsList();
+   return true;
+  }
+  if(roomsEl&&!roomsEl.hidden){
+   exitCutMangaToSingle({goHome:true});
+   return true;
+  }
+  returnToBoard();
+  return true;
+ }
+
+ function prepareForSave(){
+  flushPendingNoteSave();
+  const stateSnap={
+   cutMode:document.body.classList.contains('mb524-cut-mode'),
+   boardOpen:document.body.classList.contains('mb524-cut-board-open'),
+   view:roomsEl&&!roomsEl.hidden?'rooms':(boardEl&&!boardEl.hidden?'board':'cut'),
+   roomId:loadStore().activeRoomId||''
+  };
+  document.querySelectorAll('.mb524-picker-ov, .mb524-modal-ov').forEach(n=>n.remove());
+  closeCutDrawer();
+  syncStudioHeaderTitle(false);
+  document.body.classList.remove('mb524-cut-mode','mb524-cut-board-open');
+  return stateSnap;
+ }
+
+ function restoreAfterSave(stateSnap){
+  if(!stateSnap||!stateSnap.cutMode)return;
+  document.body.classList.add('mb524-cut-mode');
+  if(stateSnap.boardOpen)document.body.classList.add('mb524-cut-board-open');
+  syncStudioHeaderTitle(true);
+  ensureCutChrome();
+  if(stateSnap.view==='rooms')renderRooms();
+  else if(stateSnap.view==='board')renderBoard();
+  else renderCutEdgeTab();
+  requestAnimationFrame(syncOverlayTop);
+ }
+
  function boot(){
   mountHomeCutCard();
+  window.addEventListener('resize',syncOverlayTop,{passive:true});
+  try{window.visualViewport?.addEventListener('resize',syncOverlayTop,{passive:true});}catch(_){}
   let scheduled=false;
   const obs=new MutationObserver(()=>{
    if(scheduled)return;
@@ -1842,6 +2199,11 @@
   upsertCastSheet,
   applyCastSheetsToStudio,
   loadStore,
-  loadProject:()=>getActiveRoom(loadStore())
+  loadProject:()=>getActiveRoom(loadStore()),
+  handleModalBack,
+  handleViewBack,
+  prepareForSave,
+  restoreAfterSave,
+  syncOverlayTop
  };
 })();

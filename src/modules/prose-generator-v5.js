@@ -158,9 +158,18 @@
   try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(_){}
  }
  if(isFreshStartBoot())saveStore();
- function reloadFromStorage(){
+ function reloadFromStorage(opts){
   store=loadStore();
+  if(opts&&opts.resetVolatile){
+   try{dockAbort?.abort();}catch(_){}
+   try{pendingTurn=null;undoneBubbleStack=[];clearSelectedFollowups();visionRefDataUrl='';visionRefName='';dockStatusMsg='';dockStatusKind='muted';}catch(_){}
+  }
   syncBadge();
+  try{syncDirectorBadge?.();}catch(_){}
+  try{syncVisionToolbar?.();}catch(_){}
+  try{syncChatBar?.();}catch(_){}
+  try{syncAiToolbarSeed?.();}catch(_){}
+  try{paintAssistDock?.();}catch(_){}
   try{root.dispatchEvent?.(new CustomEvent('mb-prose-history-synced'));}catch(_){}
   return true;
  }
@@ -1848,13 +1857,14 @@
   return String(ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
  }
 
- function buildPlanPreviewDiff(plan){
+ function buildPlanPreviewDiff(plan,studioState){
+  const st=studioState||window.rdMb401Codex?.getStudioDirectorState?.()||{chars:[]};
   const diff=[];
   if(plan.clearSceneFirst)diff.push({kind:'rem',text:'기존 장면 정리'});
   for(const x of (plan.addMainTags||[]))diff.push({kind:'add',text:'+'+(x.ko||x.tag)});
   for(const x of (plan.removeMainTags||[]))diff.push({kind:'rem',text:'-'+(x.ko||x.tag)});
   for(const w of (plan.adjustWeights||[])){
-   const pref=w.slot?((w.slotLabel||studio?.chars?.[w.slot-1]?.label||('캐릭'+w.slot))+' '):'';
+   const pref=w.slot?((w.slotLabel||st?.chars?.[w.slot-1]?.label||('캐릭'+w.slot))+' '):'';
    const lbl=w.op==='set'?('='+Number(w.value).toFixed(2)):((Number(w.value)>=0?'+':'')+Number(w.value).toFixed(2));
    diff.push({kind:'wt',text:pref+(w.ko||w.tag)+' '+lbl});
   }
@@ -2024,7 +2034,7 @@
   for(const x of (Array.isArray(res.appliedMainRems)?res.appliedMainRems:(plan.removeMainTags||[])))diff.push({kind:'rem',text:'-'+shortChipLabel(x.ko,x.tag)});
   for(const w of (Array.isArray(res.appliedWeights)?res.appliedWeights:[])){
    if(Math.abs(Number(w.prevW)-Number(w.nextW))<0.005)continue;
-   const pref=w.slot?((w.slotLabel||studio?.chars?.[w.slot-1]?.label||('캐릭'+w.slot))+' '):'';
+   const pref=w.slot?((w.slotLabel||freshStudio?.chars?.[w.slot-1]?.label||('캐릭'+w.slot))+' '):'';
    diff.push({kind:'wt',text:pref+shortChipLabel(w.ko,w.tag)+' '+Number(w.prevW).toFixed(2)+'→'+Number(w.nextW).toFixed(2)});
   }
   for(const x of (Array.isArray(res.appliedUcAdds)?res.appliedUcAdds:(plan.ucAdd||[])))diff.push({kind:'uc',text:'+UC '+shortChipLabel(x.ko,x.tag)});
@@ -2032,7 +2042,7 @@
   for(const c of (plan.coords||[]))diff.push({kind:'coord',text:c.label+' → '+(c.cell||((c.x??0.5)+','+(c.y??0.5)))});
   if(Array.isArray(res.appliedCharOps)){
    for(const op of res.appliedCharOps){
-    const lbl=op.slotLabel||studio?.chars?.[(op.slot||1)-1]?.label||('캐릭'+(op.slot||1));
+    const lbl=op.slotLabel||freshStudio?.chars?.[(op.slot||1)-1]?.label||('캐릭'+(op.slot||1));
     if(op.kind==='add')diff.push({kind:'add',text:lbl+' +'+(op.role?op.role+'#':'')+shortChipLabel(op.ko,op.tag)});
     else if(op.kind==='rem')diff.push({kind:'rem',text:lbl+' -'+shortChipLabel(op.ko,op.tag)});
     else if(op.kind==='uc')diff.push({kind:'uc',text:lbl+' +UC '+shortChipLabel(op.ko,op.tag)});
@@ -2721,17 +2731,19 @@
    if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(doReset);
    else doReset();
    if(undoBefore&&typeof window.pushUndoSnapshot==='function')window.pushUndoSnapshot(undoBefore);
-   store.chatLog=[];store.chatHistory=[];store.pendingOptions=[];store.pendingOptionsAge=0;activeStarterChips=[];
-   store.dirInput='';store.customText='';store.koBackText='';store.sourceKind='';store.enabled=false;
+   store.chatLog=[];store.chatHistory=[];store.pendingOptions=[];store.pendingOptionsAge=0;
+   store.dirInput='';store.customText='';store.koBackText='';store.sourceKind='';store.enabled=true;
    store.sessionId=makeSessionUuid();
+   visionRefDataUrl='';visionRefName='';
    saveStore();
+   syncVisionToolbar();
    window.rdNai?.resetRefineSession?.();
    window.rdNai?.newWorkGroup?.();
    window.generate?.();
    window.rdSyncCoordBadges?.();
    window.rdSyncCanvasDock?.();
    window.rdFlowSyncStudioBadges?.();
-    dockStatusMsg='';dockStatusKind='muted';
+   dockStatusMsg='';dockStatusKind='muted';
    paintAssistDock();
    window.rdToast?.('새 작업을 시작했어요 (화풍·캐릭터·화면·챗 초기화)','ok');
   });

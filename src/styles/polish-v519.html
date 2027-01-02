@@ -8379,7 +8379,7 @@ body.rd-v30.rd-theme-light .mb524-inline-cast-add{color:#4338CA!important;border
 /* Cut-Manga Overlays (Workrooms List & Room Workflow Board — cleanly aligned below Studio header) */
 body.rd-v30 #mb524-rooms-view:not([hidden]),
 body.rd-v30 #mb524-board-ov:not([hidden]){
- position:fixed!important;top:50px;left:0!important;right:0!important;bottom:0!important;z-index:180!important;
+ position:fixed!important;top:var(--rd-top,56px);left:0!important;right:0!important;bottom:0!important;z-index:180!important;
  background:#0B0E17!important;color:#E5E7EB!important;
  display:flex!important;flex-direction:column!important;overflow:hidden!important;
 }
@@ -8592,11 +8592,11 @@ body.rd-v30.rd-theme-light #rd-nai-modal #mb524-cut-edge-tab:not([hidden]){
 
 /* Left Slide-Out Cut Drawer */
 body.rd-v30 #mb524-cut-drawer-bd:not([hidden]){
- position:fixed!important;top:50px;left:0!important;right:0!important;bottom:0!important;z-index:260!important;background:rgba(6,8,14,0.58)!important;
+ position:fixed!important;top:var(--rd-top,56px);left:0!important;right:0!important;bottom:0!important;z-index:260!important;background:rgba(6,8,14,0.58)!important;
 }
 body.rd-v30 #mb524-cut-drawer-bd[hidden]{display:none!important;}
 body.rd-v30 #mb524-cut-drawer:not([hidden]){
- position:fixed!important;top:50px;left:0!important;bottom:0!important;width:min(286px,82vw)!important;z-index:265!important;
+ position:fixed!important;top:var(--rd-top,56px);left:0!important;bottom:0!important;width:min(286px,82vw)!important;z-index:265!important;
  background:#101524!important;color:#E5E7EB!important;border-right:1px solid rgba(148,163,184,0.22)!important;
  box-shadow:10px 0 32px rgba(0,0,0,0.52)!important;
  display:flex!important;flex-direction:column!important;gap:12px!important;padding:14px 12px 18px!important;overflow-y:auto!important;

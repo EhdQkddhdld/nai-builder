@@ -10400,6 +10400,93 @@ const customGroups=readTabCustomGroups(tabId);
   removeCastSlot,
   getPromptMode,
   setPromptMode,
+  getCastSlotTagStrings:idx=>{
+   const sl=castSlots[Number(idx)||0];
+   if(!sl||!Array.isArray(sl.tags))return [];
+   return sl.tags.filter(x=>x&&!x.disabled).map(x=>typeof x==='string'?x.trim():String(x.tag||'').trim()).filter(Boolean);
+  },
+  setCastSlotTagStrings:(idx,tagList,opts)=>{
+   const sl=castSlots[Number(idx)||0];
+   if(!sl)return false;
+   const prevWt=new Map();
+   for(const item of (Array.isArray(sl.tags)?sl.tags:[])){
+    if(item&&typeof item.tag==='string'&&Number.isFinite(Number(item.weight))){
+     prevWt.set(normKey(item.tag),Number(item.weight));
+    }
+   }
+   const next=[];
+   const seen=new Set();
+   for(const rawItem of (Array.isArray(tagList)?tagList:[])){
+    const raw=String(rawItem||'').trim();
+    if(!raw)continue;
+    const t=smartByTag.get(dispTag(raw).toLowerCase())?.nai||raw;
+    const k=normKey(t);
+    if(!k||seen.has(k))continue;
+    seen.add(k);
+    const w=prevWt.has(k)?prevWt.get(k):1;
+    next.push({tag:t,weight:w});
+    rememberTag(t);
+   }
+   sl.tags=next;
+   saveCastSlots();
+   if(!opts?.defer)window.generate?.();
+   return true;
+  },
+  getCastSlotUcStrings:idx=>{
+   const sl=castSlots[Number(idx)||0];
+   if(!sl||!Array.isArray(sl.ucTags))return [];
+   return sl.ucTags.filter(x=>x&&!x.disabled).map(x=>typeof x==='string'?x.trim():String(x.tag||'').trim()).filter(Boolean);
+  },
+  setCastSlotUcStrings:(idx,ucList,opts)=>{
+   const sl=castSlots[Number(idx)||0];
+   if(!sl)return false;
+   const prevWt=new Map();
+   for(const item of (Array.isArray(sl.ucTags)?sl.ucTags:[])){
+    if(item&&typeof item.tag==='string'&&Number.isFinite(Number(item.weight))){
+     prevWt.set(normKey(item.tag),Number(item.weight));
+    }
+   }
+   const next=[];
+   const seen=new Set();
+   for(const rawItem of (Array.isArray(ucList)?ucList:[])){
+    const raw=String(rawItem||'').trim();
+    if(!raw)continue;
+    const t=smartByTag.get(dispTag(raw).toLowerCase())?.nai||raw;
+    const k=normKey(t);
+    if(!k||seen.has(k))continue;
+    seen.add(k);
+    const w=prevWt.has(k)?prevWt.get(k):1;
+    next.push({tag:t,weight:w});
+    rememberTag(t);
+   }
+   sl.ucTags=next;
+   saveCastSlots();
+   if(!opts?.defer)window.generate?.();
+   return true;
+  },
+  reloadFromStorage:()=>{
+   const doReload=()=>{
+    window._mb513CharIdx=null;
+    state.tabTags=loadTabTags();
+    castSlots=loadCastSlots();
+    activeCastIdx=Math.min(activeCastIdx,Math.max(0,castSlots.length-1));
+    sharedTargetId='';
+    targetIds.clear();
+    loadActiveCustom();
+    syncActiveRefineTagsFromStorage();
+    syncLegacyCountFromCast();
+    syncFirstFemale();
+   };
+   if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(doReload);
+   else doReload();
+   window._mb409RefreshRefineCustom?.();
+   window.rdSyncCanvasDock?.();
+   window.rdRefreshCanvasQuickSheet?.();
+   window.rdMb401Codex?.syncGlobalSearch?.();
+   window.rdMb401Codex?.syncActiveTray?.();
+   window.generate?.();
+   return true;
+  },
   getTargetUcArr,
   toggleTargetUcTag,
   clearTargetUcTags,
