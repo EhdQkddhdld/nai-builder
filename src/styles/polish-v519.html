@@ -8766,8 +8766,8 @@ body.rd-v30.rd-theme-light .mb524-ai-sec{background:#F1F5F9;border-color:rgba(79
 .mb524-uc-details[open] .mb524-uc-sum{margin-bottom:6px;}
 
 /* v5.24.3: Single-Screen Compact Cast Modal & Series-Grouped Catalog Picker */
-.mb524-cast-box{height:min(540px,86dvh)!important;gap:7px!important;padding:11px 12px!important;overflow:hidden!important;}
-.mb524-cast-compact{flex:1 1 auto!important;min-height:0!important;gap:7px!important;padding-top:0!important;border-top:0!important;}
+.mb524-cast-box{height:auto!important;max-height:min(620px,88dvh)!important;gap:7px!important;padding:11px 12px!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;}
+.mb524-cast-compact{flex:0 0 auto!important;min-height:auto!important;gap:7px!important;padding-top:0!important;border-top:0!important;}
 .mb524-saved-strip{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;}
 .mb524-saved-strip[hidden]{display:none!important;}
 .mb524-saved-pill{
@@ -8795,8 +8795,8 @@ body.rd-v30.rd-theme-light .mb524-ai-sec{background:#F1F5F9;border-color:rgba(79
 }
 .mb524-cat-trigger.is-picked{background:rgba(34,197,94,0.14)!important;border-color:rgba(74,222,128,0.48)!important;color:#86EFAC!important;}
 .mb524-inp-sm{height:35px!important;min-height:35px!important;padding:6px 10px!important;font-size:12px!important;}
-.mb524-ai-sec{flex:1 1 auto!important;min-height:0!important;padding:9px 10px!important;gap:7px!important;}
-.mb524-ai-log{flex:1 1 auto!important;min-height:110px!important;max-height:none!important;padding:4px 2px!important;gap:6px!important;}
+.mb524-ai-sec{flex:0 0 auto!important;min-height:auto!important;overflow:hidden!important;padding:9px 10px!important;gap:7px!important;}
+.mb524-ai-log{flex:0 0 auto!important;min-height:76px!important;max-height:140px!important;overflow-y:auto!important;padding:4px 2px!important;gap:6px!important;}
 .mb524-ai-msg{font-size:12px!important;line-height:1.42!important;padding:7px 10px!important;}
 .mb524-ai-inp{height:38px!important;min-height:38px!important;font-size:12.5px!important;}
 .mb524-ai-send{height:38px!important;min-height:38px!important;padding:0 12px!important;}
@@ -8910,5 +8910,48 @@ body.rd-v30.rd-theme-light .mb524-cast-pill-nm,body.rd-v30.rd-theme-light .mb524
 .mb524-inline-cast-mgr.is-on{background:rgba(99,102,241,0.34)!important;border-color:#818CF8!important;color:#FFFFFF!important;}
 .mb524-cast-pill-grp.is-mgr{border-color:rgba(248,113,113,0.48)!important;}
 .mb524-cast-pill-grp.is-mgr .mb524-cast-pill-x{background:rgba(239,68,68,0.22)!important;color:#FCA5A5!important;}
+
+/* v5.24.6: Light Theme WCAG AA Contrast & Reduced-Motion Overrides */
+body.rd-v30.rd-theme-light .mb524-tag-pill{background:#EEF2FF!important;border-color:#818CF8!important;color:#312E81!important;}
+body.rd-v30.rd-theme-light .mb524-tag-pill.is-uc{background:#FFF1F2!important;border-color:#FB7185!important;color:#9F1239!important;}
+body.rd-v30.rd-theme-light .mb524-saved-pill{background:#F1F5F9!important;border-color:rgba(15,23,42,0.2)!important;}
+body.rd-v30.rd-theme-light .mb524-saved-pill-main{color:#0F172A!important;}
+body.rd-v30.rd-theme-light .mb524-saved-pill-x{background:rgba(15,23,42,0.06)!important;color:#334155!important;border-left-color:rgba(15,23,42,0.12)!important;}
+body.rd-v30.rd-theme-light .mb524-ai-st{background:#E2E8F0!important;color:#334155!important;}
+body.rd-v30.rd-theme-light .mb524-ai-st.is-ok{background:#DCFCE7!important;color:#166534!important;}
+body.rd-v30.rd-theme-light .mb524-ai-msg.is-hint{background:#E2E8F0!important;color:#334155!important;}
+body.rd-v30.rd-theme-light .mb524-ai-msg.is-u{background:#4F46E5!important;color:#FFFFFF!important;}
+body.rd-v30.rd-theme-light .mb524-ai-msg.is-a{background:#FFFFFF!important;border-color:rgba(79,70,229,0.28)!important;color:#0F172A!important;}
+body.rd-v30.rd-theme-light .mb524-cat-clear{background:#E2E8F0!important;color:#334155!important;}
+body.rd-v30.rd-theme-light .mb524-modal-x{background:#E2E8F0!important;color:#334155!important;}
+body.rd-v30.rd-theme-light .mb524-modal-x svg,
+body.rd-v30.rd-theme-light .mb524-saved-pill-x svg,
+body.rd-v30.rd-theme-light .mb524-cat-clear svg{color:#334155!important;stroke:#334155!important;}
+body.rd-v30.rd-theme-light .mb524-room-act.is-del{color:#B91C1C!important;border-color:rgba(220,38,38,0.38)!important;}
+body.rd-v30.rd-theme-light .mb524-room-act.is-del.is-arm{background:#DC2626!important;color:#FFFFFF!important;border-color:#B91C1C!important;}
+body.rd-v30.rd-theme-light .mb524-inline-cast-chip,body.rd-v30.rd-theme-light .mb524-char-sheet-pill{background:#EEF2FF!important;border-color:#6366F1!important;color:#312E81!important;}
+body.rd-v30.rd-theme-light .mb524-inline-cast-sub{color:#475569!important;}
+body.rd-v30.rd-theme-light .mb524-inline-cast-sub.is-mgr{color:#4338CA!important;}
+body.rd-v30.rd-theme-light .mb524-cast-pill-ai{background:#E0E7FF!important;color:#4338CA!important;}
+body.rd-v30.rd-theme-light .mb524-cast-pill-x{background:rgba(15,23,42,0.08)!important;color:#334155!important;}
+body.rd-v30.rd-theme-light .mb524-cast-pill-grp.is-mgr .mb524-cast-pill-x{background:#FEE2E2!important;color:#B91C1C!important;}
+body.rd-v30.rd-theme-light .mb522-guard-txt{color:var(--rd-muted,#475569)!important;}
+body.rd-v30.rd-theme-light .mb522-guard-allow-btn,body.rd-v30.rd-theme-light .mb522-lazy-ko-txt{color:var(--rd-fg,#0F172A)!important;}
+body.rd-v30.rd-theme-light .mb522-lazy-ko-btn{color:var(--rd-muted,#334155)!important;}
+
+@media (prefers-reduced-motion: reduce){
+ #mb5234-hist-drawer,#mb5234-hist-bd,#mb524-cut-drawer,#mb524-cut-drawer-bd,.mb524-modal-ov,.mb524-modal-box,#mb332-quick-sheet{
+  transition-duration:0s!important;animation-duration:0s!important;
+ }
+}
+html[data-ob-reduced="1"] #mb5234-hist-drawer,
+html[data-ob-reduced="1"] #mb5234-hist-bd,
+html[data-ob-reduced="1"] #mb524-cut-drawer,
+html[data-ob-reduced="1"] #mb524-cut-drawer-bd,
+html[data-ob-reduced="1"] .mb524-modal-ov,
+html[data-ob-reduced="1"] .mb524-modal-box,
+html[data-ob-reduced="1"] #mb332-quick-sheet{
+ transition-duration:0s!important;animation-duration:0s!important;
+}
 
 </style>

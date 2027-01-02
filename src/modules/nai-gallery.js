@@ -2482,7 +2482,7 @@
         setStageDragOffset(0,true);
       }
     },{passive:true});
-    stage.addEventListener("pointercancel",ev=>{if(spId===ev.pointerId){sx=null;spId=null;spDragging=false;setStageDragOffset(0,true);}},{passive:true});
+    stage.addEventListener("pointercancel",ev=>{if(spId===ev.pointerId){sx=null;spId=null;spDragging=false;setStageDragOffset(0,true);clearSwipePeek(stage);}},{passive:true});
     let tx=null,ty=null,tLastX=null,tLastY=null,tAxis="",tStartT=0;
     stage.addEventListener("touchstart",ev=>{
       if(busy||abMode||!cur||histItems.length<2||ev.touches.length!==1)return;
@@ -2514,7 +2514,7 @@
         setStageDragOffset(0,true);
       }
     },{passive:true});
-    stage.addEventListener("touchcancel",()=>{tx=ty=tLastX=null;tAxis="";setStageDragOffset(0,true);},{passive:true});
+    stage.addEventListener("touchcancel",()=>{tx=ty=tLastX=null;tAxis="";setStageDragOffset(0,true);clearSwipePeek(stage);},{passive:true});
     stage.addEventListener("click",ev=>{
       if(Date.now()-stageSwipeAt<400){
         ev.preventDefault();ev.stopImmediatePropagation();return;
@@ -4564,7 +4564,7 @@
     }
     const noteInp=$("mb316-gv-note-input");if(noteInp)noteInp.value=r.note||"";
   }
-  function viewClose(){const ms=$("rd-gv-more-sheet");if(ms)ms.hidden=true;const rp=$("rd-gv-reuse-pop");if(rp)rp.hidden=true;if(document.body.classList.contains("rd-fs-open")&&fsMode==="gallery")closeFullscreen();viewRequest++;const v=$("rd-gal-viewer");if(v)v.hidden=true;document.body.classList.remove("rd-gv-open");clearViewCache();viewUrl=null;const img=$("rd-gv-img");if(img)img.removeAttribute("src");galIdx=-1;}
+  function viewClose(){const ms=$("rd-gv-more-sheet");if(ms)ms.hidden=true;const rp=$("rd-gv-reuse-pop");if(rp)rp.hidden=true;if(document.body.classList.contains("rd-fs-open")&&fsMode==="gallery")closeFullscreen();viewRequest++;clearSwipePeek($("rd-gv-stage"));const v=$("rd-gal-viewer");if(v)v.hidden=true;document.body.classList.remove("rd-gv-open");clearViewCache();viewUrl=null;const img=$("rd-gv-img");if(img){img.style.transition="";img.style.transform="";img.style.opacity="";img.classList.remove("mb52323-is-dragging");img.removeAttribute("src");}galIdx=-1;}
 
   /* ---------- v3.15.3 전체화면 이미지 뷰어 (핀치 줌·더블탭 2×·아래로 스와이프 닫기) ---------- */
   let fsMode=null, fsItems=[], fsIdx=0, fsReq=0, fsTempUrl=null, fsSwiped=false;
@@ -4773,7 +4773,7 @@
         if(pts.size<2){dragMode=null;pX=null;pId=null;applyFsTransform(true);}
         return;
       }
-      if(pId===ev.pointerId){pX=null;pId=null;dragMode=null;root.style.background="";applyFsTransform(true);}
+      if(pId===ev.pointerId){pX=null;pId=null;dragMode=null;root.style.background="";updateCarouselDrag(stage,img,0,false,null,true);clearSwipePeek(stage);applyFsTransform(true);}
     },{passive:true});
     const syncTrueFsState=on=>{
       root.classList.toggle("is-true-fs",!!on);
@@ -4974,7 +4974,8 @@
     resetFsZoom(false);
     fsReq++;root.hidden=true;document.body.classList.remove("rd-fs-open");
     clearFsTempUrl();
-    const img=$("rd-fs-img");if(img)img.removeAttribute("src");
+    clearSwipePeek($("rd-fs-stage"));
+    const img=$("rd-fs-img");if(img){img.style.transition="";img.style.transform="";img.style.opacity="";img.classList.remove("mb52323-is-dragging");img.removeAttribute("src");}
     const navImg=$("rd-fs-navimg");if(navImg)navImg.removeAttribute("src");
     fsMode=null;fsItems=[];fsIdx=0;
     return true;
