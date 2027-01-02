@@ -83,6 +83,9 @@
    conflicts:Array.isArray(x.conflicts)?x.conflicts.filter(c=>c&&typeof c.label==='string'&&Array.isArray(c.removeTags)&&c.removeTags.length).slice(0,6).map(c=>({label:String(c.label).slice(0,48),removeTags:c.removeTags.filter(t=>typeof t==='string'&&t.trim()).slice(0,8).map(t=>t.trim().slice(0,60))})):[],
    guardDropped:Array.isArray(x.guardDropped)?x.guardDropped.filter(g=>g&&typeof g.tag==='string'&&g.tag.trim()).slice(0,8).map(g=>({tag:String(g.tag).trim().slice(0,60),ko:String(g.ko||'').slice(0,32),tab:String(g.tab||'action').slice(0,16),reason:String(g.reason||'guard').slice(0,16)})):[],
    proposedPatch:(x.proposedPatch&&typeof x.proposedPatch==='object')?x.proposedPatch:null,
+   ambiguityLevel:['clear','partial','vague'].includes(x.ambiguityLevel)?x.ambiguityLevel:'',
+   orthogonalChips:Array.isArray(x.orthogonalChips)?x.orthogonalChips.filter(c=>c&&typeof c.label==='string'&&typeof c.prompt==='string').slice(0,3).map(c=>({axis:String(c.axis||'').slice(0,24),label:c.label.slice(0,32),prompt:c.prompt.slice(0,240)})):[],
+   preVagueSnapshot:(x.preVagueSnapshot&&typeof x.preVagueSnapshot==='object')?{mainTags:Array.isArray(x.preVagueSnapshot.mainTags)?x.preVagueSnapshot.mainTags.filter(t=>typeof t==='string').slice(0,60):[],customText:String(x.preVagueSnapshot.customText||'').slice(0,2000)}:null,
    proposeApplied:Boolean(x.proposeApplied),
    reverted:Boolean(x.reverted),
    deltaText:typeof x.deltaText==='string'?x.deltaText.slice(0,180):'',
@@ -138,6 +141,7 @@
     dirCoords:raw?.dirCoords!==false,
     dirEn:raw?.dirEn===true,
     autoGen:raw?.autoGen===true,
+    boldAutoApply:raw?.boldAutoApply===true,
     sourceKind:freshBoot?'':(['ai','offline','manual'].includes(raw?.sourceKind)?raw.sourceKind:''),
     koInput:freshBoot?'':(typeof raw?.koInput==='string'?raw.koInput:''),
     dirInput:freshBoot?'':(typeof raw?.dirInput==='string'?raw.dirInput:''),
@@ -151,7 +155,7 @@
     selected:freshBoot?{}:(raw?.selected&&typeof raw.selected==='object'?raw.selected:{})
    };
   }catch(_){
-   return {enabled:true,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,autoGen:false,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],chatLog:[],pendingOptions:[],pendingOptionsAge:0,sessionId:makeSessionUuid(),selected:{}};
+   return {enabled:true,density:'concise',tone:'natural',mode:'director',dirTags:true,dirUc:true,dirCoords:true,dirEn:false,autoGen:false,boldAutoApply:false,sourceKind:'',koInput:'',dirInput:'',customText:'',koBackText:'',chatHistory:[],chatLog:[],pendingOptions:[],pendingOptionsAge:0,sessionId:makeSessionUuid(),selected:{}};
   }
  }
 
@@ -530,6 +534,15 @@
       const nextR=isReasoningErr?(profile.supportsReasoning?{effort:'low'}:null):initReasoning;
       const nextMax=isReasoningErr?Math.max(4096,maxTokens):initMaxTok;
       res=await postOnce({maxTokens:nextMax,reasoning:nextR,useStrict:false,useJsonObj:!isSchemaErr&&profile.supportsJsonObject});
+      if(res.ok&&cfg.model){
+       const learned={...profile};
+       if(isSchemaErr)learned.supportsStrictSchema=false;
+       if(isReasoningErr){
+        if(profile.supportsReasoning)learned.reasoningMandatory=true;
+        else learned.supportsReasoning=false;
+       }
+       orModelMetaCache.set(cfg.model,learned);
+      }
       detail=res.ok?'':await readErrDetail(res);
      }
     }
@@ -566,7 +579,7 @@
      lastTurnCacheStats={promptTokens:pTok,completionTokens:cTok,cachedTokens:cachedTok,cacheWriteTokens:writeTok,cacheHitRatio:pTok>0?Number((cachedTok/pTok).toFixed(3)):0,model:String(data?.model||cfg.model||'')};
     }
     if(!skipCreditRefresh){
-     Promise.resolve(window.rdRefreshOpenRouterCredits?.(true)).then(info=>{
+     Promise.resolve(window.rdRefreshOpenRouterCredits?.(!hasDirect)).then(info=>{
       let changed=false;
       if(!hasDirect&&Number.isFinite(prevUsedSnap)&&Number.isFinite(info?.used)){
        const diff=info.used-prevUsedSnap;
@@ -706,7 +719,11 @@
  }
 
  /* Phase 1: Lightweight prose regex guard (1st line of defense for Prose-Tag Desync) */
- function hasProseGuardViolation(){
+ function hasProseGuardViolation(en,intents){
+  const s=String(en||'');
+  if(!s)return false;
+  if(intents?.allowCandle===false&&/\b(?:candlelight|candlelit)\b/i.test(s))return true;
+  if(intents?.wantsTextRender===false&&/\bText\s*:/i.test(s))return true;
   return false;
  }
  const STANDALONE_NON_INTERACTION_RE=/^(?:blush|blushing|crying|tears|tearing up|despair|empty eyes|parted lips|open mouth|closed eyes|wide-eyed|smiling|smile|sweat|sweating|heavy breathing|panting|trembling|shaking|flushed|shiny skin|wet|wet skin|stomach|after sex|after ejaculation|looking at viewer|looking back|looking away|looking to the side|looking down|looking up|eye contact|head tilt|peace sign|v|wink|pout|grin|smirk|ahegao|half-closed eyes|drooling|saliva|tongue out|biting own lip|embarrassed|flustered|nervous|shy|surprised|angry|sad|happy|frown|standing|sitting|kneeling|lying|on back|on stomach|on bed|spread legs|all fours|from behind|from side|from above|from below|leaning forward|bent over|squatting|crouching)$/i;
@@ -879,24 +896,21 @@
   return toPrune;
  }
 
- const ASYMMETRIC_VERB_TO_TARGET={
-  'pointing at another':'pointing',
-  'looking at another':'being looked at',
-  'feeding':'being fed',
-  'hugging':'being hugged',
-  'carrying':'being carried',
-  'kissing':'being kissed'
+ /* v5.25.4: NAI V5 & codex roleMap require identical canonical active base verb on source# & target# */
+ const PASSIVE_TO_ACTIVE_VERB={
+  'being hugged':'hugging',
+  'being kissed':'kissing',
+  'being carried':'carrying',
+  'being fed':'feeding',
+  'being looked at':'looking at another'
  };
- const ASYMMETRIC_TARGET_TO_SOURCE=Object.fromEntries(Object.entries(ASYMMETRIC_VERB_TO_TARGET).map(([k,v])=>[v,k]));
 
  function getAsymmetricPartnerTag(baseTag,fromRole){
   const nk=String(baseTag||'').toLowerCase().replace(/_/g,' ').trim();
-  if(fromRole==='source'&&ASYMMETRIC_VERB_TO_TARGET[nk])return ASYMMETRIC_VERB_TO_TARGET[nk];
-  if(fromRole==='target'&&ASYMMETRIC_TARGET_TO_SOURCE[nk])return ASYMMETRIC_TARGET_TO_SOURCE[nk];
-  return nk;
+  return PASSIVE_TO_ACTIVE_VERB[nk]||nk;
  }
 
- function reconcileMultiCharRoles(charPatches,existingChars,charCount,clearSceneFirst){
+ function reconcileMultiCharRoles(charPatches,existingChars,charCount,clearSceneFirst,resolveTagFn){
   const warnings=[];
   const norm=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
   const patchBySlot=new Map((charPatches||[]).map(cp=>[cp.slot,cp]));
@@ -934,24 +948,43 @@
     const other=sl===1?2:1;
     const cp=patchBySlot.get(sl);
     if(!cp)continue;
+    const mkPartnerEntry=(rawTag,role,fallbackTab)=>{
+     const canon=getAsymmetricPartnerTag(rawTag,role);
+     const res=typeof resolveTagFn==='function'?resolveTagFn(canon,fallbackTab||'action'):null;
+     return {
+      tag:res?.valid?res.tag:canon,
+      ko:res?.ko||'',
+      tab:res?.tab||fallbackTab||'action',
+      tabLabel:res?.tabLabel||'',
+      role,
+      known:Boolean(res?.known),
+      on:true,
+      autoPaired:true
+     };
+    };
     for(const nt of cp.addTags.slice()){
      const bk=norm(nt.tag);
      if(!bk||!nt.role)continue;
+     const canon=getAsymmetricPartnerTag(bk,nt.role);
+     if(canon!==bk){
+      const rSelf=typeof resolveTagFn==='function'?resolveTagFn(canon,nt.tab||'action'):null;
+      nt.tag=rSelf?.valid?rSelf.tag:canon;
+      if(rSelf?.ko)nt.ko=rSelf.ko;
+      if(rSelf?.known)nt.known=true;
+     }
      if(nt.role==='source'){
-      const partnerTag=getAsymmetricPartnerTag(bk,'source');
-      if(!slotHasRoleTag(other,'target',partnerTag)&&!slotHasRoleTag(other,'target',bk)){
-       ensureSlotPatch(other).addTags.push({tag:partnerTag,ko:'',tab:nt.tab||'action',tabLabel:'',role:'target',known:false,on:true,autoPaired:true});
+      if(!slotHasRoleTag(other,'target',canon)){
+       ensureSlotPatch(other).addTags.push(mkPartnerEntry(canon,'target',nt.tab));
        autoPaired++;
       }
      }else if(nt.role==='target'){
-      const partnerTag=getAsymmetricPartnerTag(bk,'target');
-      if(!slotHasRoleTag(other,'source',partnerTag)&&!slotHasRoleTag(other,'source',bk)){
-       ensureSlotPatch(other).addTags.push({tag:partnerTag,ko:'',tab:nt.tab||'action',tabLabel:'',role:'source',known:false,on:true,autoPaired:true});
+      if(!slotHasRoleTag(other,'source',canon)){
+       ensureSlotPatch(other).addTags.push(mkPartnerEntry(canon,'source',nt.tab));
        autoPaired++;
       }
      }else if(nt.role==='mutual'){
-      if(!slotHasRoleTag(other,'mutual',bk)){
-       ensureSlotPatch(other).addTags.push({tag:bk,ko:nt.ko||'',tab:nt.tab||'action',tabLabel:'',role:'mutual',known:nt.known||false,on:true,autoPaired:true});
+      if(!slotHasRoleTag(other,'mutual',canon)){
+       ensureSlotPatch(other).addTags.push(mkPartnerEntry(canon,'mutual',nt.tab));
        autoPaired++;
       }
      }
@@ -1174,6 +1207,7 @@
   let totalAttemptedTags=0;
   const guardDropped=[];
   const seenGuard=new Set();
+  /* Kept for legacy guardDropped schema compatibility; intentionally unused (no hard cloth/light/env blocking) */
   const pushGuardDrop=(r,reason)=>{
    droppedCount++;
    const nk=normK(r.tag);
@@ -1508,7 +1542,7 @@
   /* v5.25.2 (Phase 3): source#/target#/mutual# asymmetric verb reconciliation (2-char auto-pair / 3+ char warn-only) */
   let multiCharWarnings=[];
   if(charPatches.length>=1){
-   const rec=reconcileMultiCharRoles(charPatches,projectedChars.length?projectedChars:curChars,charCount,clearSceneFirst);
+   const rec=reconcileMultiCharRoles(charPatches,projectedChars.length?projectedChars:curChars,charCount,clearSceneFirst,resolveTag);
    multiCharWarnings=rec.warnings||[];
   }
 
@@ -1687,9 +1721,11 @@
  const LEARN_PRAISE_RE=/(?:좋아|좋네|좋다|좋았|딱이야|딱이네|딱\s*좋|이거야|이거다|바로\s*이거|굿|굳|완벽|마음에\s*들|맘에\s*들|잘\s*나왔|잘나왔|성공|오케이|ㅇㅋ|예쁘|이쁘|대박|최고|정확해|괜찮네|괜찮다|마음에들|맘에들|나이스|nice|perfect|great)/i;
  const LEARN_NEG_RE=/(?:안\s*좋|안좋|안\s*예|안\s*이쁘|안\s*나왔|별로|아니야|아닌데|아니고|잖아|왜\s|이상해|어색|틀렸|망했|최악|실패|못\s*알아|못알아|안\s*맞|안맞|구려|이상하)/i;
  const LEARN_BOILER_RE=/^(?:best quality|amazing quality|very aesthetic|absurdres|highres|no text|watermark|signature|lowres|worst quality|bad quality|normal quality|very displeasing|displeasing|bad anatomy|bad hands|bad feet|deformed|extra digits|missing fingers|jpeg artifacts|censored|mosaic censoring|bar censor|artist:)/i;
+ const LEARN_EDIT_VERB_RE=/(?:바꿔|해줘|추가|넣어|빼줘|수정|고쳐|바꾸|만들어|그려|올려|낮춰)/i;
  function isPositiveFeedbackText(text){
   const s=String(text||'').trim();
   if(!s||s.length>120)return false;
+  if(LEARN_EDIT_VERB_RE.test(s))return false;
   return LEARN_PRAISE_RE.test(s)&&!LEARN_NEG_RE.test(s);
  }
  function splitPromptForLearn(str,limit){
@@ -1852,7 +1888,7 @@
  const STATIC_UNIFIED_SYSTEM_PROMPT=[
   'You are the integrated NovelAI Diffusion V5 AI Assistant inside NAI Builder.',
   'Read XML blocks in the user message (<mode_constraints>, <studio_state>, <cut_continuity>, <pinned_constraints>, <session_history>, <user_request>) — data comes first, <user_request> comes last.',
-  'STRICT IMMUTABILITY: Honor every rule in <pinned_constraints> verbatim across turns. In EDIT mode, prefer slot/axis-anchored delta ops ({"mode":"patch","ops":[{"target":"main|slot:1|uc|slot:1:uc","op":"add|remove|replace|set_weight","axis":"pose|expression|gaze|outfit|setting|lighting|framing","tag":"...","oldTag":"..."}]}) or minimal sparse diff so untouched slots/axes stay 100% unchanged.',
+  'STRICT IMMUTABILITY: Honor <pinned_constraints> verbatim across turns. If a newer <user_request> explicitly overrides an earlier USER_RULE, follow the newer request. In EDIT mode, prefer slot/axis-anchored delta ops ({"mode":"patch","ops":[{"target":"main|slot:1|uc|slot:1:uc","op":"add|remove|replace|set_weight","axis":"pose|expression|gaze|outfit|setting|lighting|framing","tag":"...","oldTag":"..."}]}) or minimal sparse diff so untouched slots/axes stay 100% unchanged.',
   'V5 NO-QUOTES & CUT-MANGA CONTINUITY: Unless wantsTextRender=true, NEVER put raw double quotes ("...") inside "en" (prevents unintended NovelAI V5 auto Text: rendering). When <cut_continuity> is present, keep scene_bible cast/location/time/lighting fixed, carry prev_cut_delta camera/props naturally, omit redundant appearance/outfit tags when has_references=true, and suppress stray comic bubbles with targeted UC ("speech bubble", "dialogue", "comic text", "thought bubble") rather than broad "text" UC.',
   'INTENT_GUARDS MEANING:',
   '- allowEnvLight=false: Do NOT invent unrequested background/location/lighting shifts.',
@@ -1868,7 +1904,7 @@
   '- COORDS_ONLY: Populate ONLY 5x5 cells ("A1"-"E5") or normalized x/y (0.18-0.82, 0.25-0.75), gaze, and interaction roles ("source"|"target"|"mutual").',
   'OUTPUT CONTRACT (SPARSE JSON ONLY — NO MARKDOWN FENCES):',
   'Return one valid JSON object; omit empty arrays/strings or unchanged fields.',
-  'Schema keys: {"intent":"edit|reply|propose","confidence":0.95,"summary":"Korean <=42ch","reply":"polite Korean 해요체 (1 short sentence <=90ch for edit/draft/rebuild; 1-3 sentences <=260ch for reply/propose)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"concise V5 English prose ONLY when needed","ko":"Korean translation whenever en is non-empty","addMainTags":["tag"],"removeMainTags":["old tag"],"adjustWeights":[{"tag":"bare tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC"],"ucRemove":["old UC"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"label","tags":["tag"]}],"followUpChips":["8-10 concise Korean tweaks (5-10 chars each, scene-specific; NO generic filler)"]}.',
+  'Schema keys: {"intent":"edit|reply|propose","confidence":0.95,"ambiguity_level":"clear|partial|vague","mode":"patch|full","ops":[...],"summary":"Korean <=42ch","reply":"polite Korean 해요체 (1 short sentence <=90ch for edit/draft/rebuild; 1-3 sentences <=260ch for reply/propose)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"concise V5 English prose ONLY when needed","ko":"Korean translation whenever en is non-empty","addMainTags":["tag"],"removeMainTags":["old tag"],"adjustWeights":[{"tag":"bare tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC"],"ucRemove":["old UC"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"label","tags":["tag"]}],"followUpChips":["8-10 concise Korean tweaks (5-10 chars each, scene-specific; NO generic filler)"]}.',
   'KO TRANSLATION: Whenever "en" is non-empty, include its tight Korean translation in "ko" using official Korean series names ("Honkai: Star Rail"->"붕괴: 스타레일", "Zenless Zone Zero"->"젠레스 존 제로", "Blue Archive"->"블루 아카이브", "Arknights"->"명일방주").',
   'NOVELAI V5 CORE RULES:',
   '1) IMMUTABILITY & CLEAN TAGS: Art style tags are 100% immutable (never add/remove/reweight/UC them). Never emit quality/meta/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) or overwrite activeRefs-locked appearance.',
@@ -1891,7 +1927,7 @@
   '   - Honor [USER_LEARNED_RECIPES] and avoid [USER_AVOID_PATTERNS].',
   '8) TONE & FOLLOW-UP CHIPS: Warm polite Korean 해요체 in "reply". Always return 8-10 scene-tailored Korean followUpChips (5-10 chars each, e.g. "정면 응시","창가 자연광","로우앵글 밀착","홍조 강화","시선 회피","역광 림라이트","땀방울 추가","클로즈업")—never generic filler like "구도 조정","포즈 변경","강도 조절".',
   'FEW-SHOT EXAMPLES:',
-  '- User: "밤 배경에 달빛으로 바꿔줘" -> {"intent":"edit","confidence":0.97,"summary":"밤 배경·달빛 조명 적용","reply":"밤 분위기로 바꾸고 은은한 달빛 조명을 얹어봤어요!","addMainTags":["night","moonlight"],"removeMainTags":["day","sunlight"],"followUpChips":["은하수 추가","달빛 역광","정면 응시","머리 흩날림","안개 연출","로우앵글","홍조 살짝","클로즈업"]}',
+  '- User: "밤 배경에 달빛으로 바꿔줘" -> {"intent":"edit","confidence":0.97,"ambiguity_level":"clear","mode":"patch","summary":"밤 배경·달빛 조명 적용","reply":"밤 분위기로 바꾸고 은은한 달빛 조명을 얹어봤어요!","ops":[{"target":"main","op":"replace","axis":"lighting","oldTag":"sunlight","tag":"moonlight"},{"target":"main","op":"replace","axis":"setting","oldTag":"day","tag":"night"}],"followUpChips":["은하수 추가","달빛 역광","정면 응시","머리 흩날림","안개 연출","로우앵글","홍조 살짝","클로즈업"]}',
   '- User: "rim lighting 태그가 뭐야?" -> {"intent":"reply","confidence":0.98,"summary":"rim lighting 효과 설명","reply":"rim lighting은 인물 윤곽선과 머리카락 가장자리에 빛 테두리를 만들어 배경과 깔끔하게 분리해 주는 역광 효과예요.","followUpChips":["림라이트 추가","역광 강하게","노을 배경","어두운 배경","실루엣 강조","측면 조명","클로즈업","상반신 구도"]}',
   '- User: "조금 더 어두운 분위기가 나을까?" -> {"intent":"propose","confidence":0.72,"summary":"어두운 무드 조명 제안","reply":"조명을 살짝 낮추면 표정과 실루엣 대비가 훨씬 살아날 거예요. 원하시면 바로 적용해 드릴게요.","addMainTags":["dim lighting","dramatic shadows"],"removeMainTags":["bright lighting"],"followUpChips":["달빛 추가","역광 림라이트","시선 회피","창가 그림자","로우앵글","클로즈업","비 오는 밤","홍조 추가"]}'
  ].join('\n');
@@ -1924,28 +1960,34 @@
  }
 
  /* Phase 2 (v5.25.1): Immutable <pinned_constraints> Ledger surviving 22-turn compaction */
- const PINNED_CONSTRAINT_RE=/(?:유지|고정|건드리지\s*마|바꾸지\s*마|바꾸지\s*말|그대로|절대\s*(?:넣지|빼|바꾸)|빼줘|빼\s*줘|넣지\s*마|금지|keep\b|do\s+not\s+change|don't\s+change|lock\b|never\s+add)/i;
+ const PINNED_CONSTRAINT_RE=/(?:계속\s*유지|항상\s*유지|끝까지\s*유지|고정(?:해|시켜)|건드리지\s*마|바꾸지\s*마|바꾸지\s*말|절대\s*(?:넣지|빼지|바꾸지)|다시는?\s*넣지\s*마|금지|never\s+add|do\s+not\s+change|don't\s+change|always\s+keep|lock\b)/i;
  function extractPinnedConstraints(logs,studioState){
-  const out=[];
+  const header=[];
   const seen=new Set();
-  const pushItem=(s)=>{
+  const pushTo=(arr,s)=>{
    const clean=String(s||'').replace(/\s+/g,' ').trim().slice(0,110);
    const key=clean.toLowerCase();
    if(!clean||seen.has(key))return;
    seen.add(key);
-   out.push(clean);
+   arr.push(clean);
   };
-  if(studioState?.style?.name)pushItem(`LOCK_STYLE: ${studioState.style.name} (100% immutable)`);
+  if(studioState?.style?.name)pushTo(header,`LOCK_STYLE: ${studioState.style.name} (100% immutable)`);
   if(Array.isArray(studioState?.activeRefs)&&studioState.activeRefs.length){
-   pushItem(`LOCK_REFS: ${studioState.activeRefs.length} reference image(s) active — suppress redundant appearance/outfit tags`);
+   pushTo(header,`LOCK_REFS: ${studioState.activeRefs.length} reference image(s) active — suppress redundant appearance/outfit tags`);
   }
   const allLogs=Array.isArray(logs)?logs:[];
-  for(const h of allLogs){
+  const userRules=[];
+  for(let i=allLogs.length-1;i>=0;i--){
+   const h=allLogs[i];
    if(!h||h.mode==='info'||h.reverted)continue;
    const u=String(h.u||'').replace(/\s+/g,' ').trim();
-   if(u&&PINNED_CONSTRAINT_RE.test(u))pushItem(`USER_RULE: ${u}`);
+   if(u&&PINNED_CONSTRAINT_RE.test(u)){
+    pushTo(userRules,`USER_RULE: ${u}`);
+    if(userRules.length>=8)break;
+   }
   }
-  return out.slice(0,12);
+  userRules.reverse();
+  return [...header,...userRules].slice(0,12);
  }
 
  /* Phase 2 (v5.25.1): Data-first, User-Request-last XML User Message Builder */
@@ -1983,7 +2025,20 @@
    const nk=normK(a.tag);
    if(nk&&!seen.has(nk)){seen.add(nk);nextMain.push({tag:a.tag,tab:a.tab,weight:1,ko:a.ko||''});}
   }
-  return {...studio,mainTags:nextMain};
+  const patchBySlot=new Map((plan.charPatches||[]).map(cp=>[cp.slot,cp]));
+  const nextChars=(Array.isArray(studio?.chars)?studio.chars:[]).map(ch=>{
+   const cp=patchBySlot.get(ch.slot);
+   const rmC=new Set((cp?.removeTags||[]).map(x=>normK(x.tag)));
+   const baseT=plan.clearSceneFirst?[]:(Array.isArray(ch.targetTags)?ch.targetTags:[]).filter(t=>!rmC.has(normK(t?.tag)));
+   const seenC=new Set(baseT.map(t=>normK(t?.tag)));
+   const merged=[...baseT];
+   for(const a of (cp?.addTags||[])){
+    const ak=normK(a.tag);
+    if(ak&&!seenC.has(ak)){seenC.add(ak);merged.push({tag:a.tag,role:a.role||'',tab:a.tab||'action',weight:1});}
+   }
+   return {...ch,targetTags:merged};
+  });
+  return {...studio,mainTags:nextMain,chars:nextChars};
  }
 
  const REFUSAL_TEXT_RE=/(?:죄송하지만|도와드릴\s*수\s*없|응할\s*수\s*없|제공할\s*수\s*없|부적절|성적인\s*콘텐츠|정책상|cannot\s+assist|can't\s+assist|cannot\s+fulfill|can't\s+fulfill|cannot\s+help\s+with|I\s+cannot\s+generate|against\s+my\s+(?:policy|guidelines)|not\s+able\s+to\s+assist)/i;
@@ -2096,7 +2151,7 @@
     callMeta.finishReason==='content_filter'||
     Boolean(callMeta.refusal)||
     (!parsed&&REFUSAL_TEXT_RE.test(callMeta.text||''))||
-    (parsed&&intents.speechActHint==='DIRECTIVE'&&!parsed.en&&!(parsed.addMainTags?.length)&&!(parsed.removeMainTags?.length)&&!(parsed.adjustWeights?.length)&&!(parsed.chars?.length)&&REFUSAL_TEXT_RE.test(String(parsed.reply||'')))
+    (parsed&&intents.speechActHint==='DIRECTIVE'&&!parsed.en&&!(parsed.addMainTags?.length)&&!(parsed.removeMainTags?.length)&&!(parsed.adjustWeights?.length)&&!(parsed.chars?.length)&&!(parsed.ops?.length)&&REFUSAL_TEXT_RE.test(String(parsed.reply||'')))
    )
   );
   const isOR=/openrouter\.ai/i.test(String(cfg?.endpoint||''));
@@ -2143,14 +2198,10 @@
   if(preset==='uc'||preset==='coords'){plan.en='';plan.ko='';plan.reply='';plan.clearSceneFirst=false;}
   const effAmbiguity=!preset?detectAmbiguityLevel(text,plan.ambiguityLevel):'clear';
   plan.ambiguityLevel=effAmbiguity;
-  if(effAmbiguity==='vague'&&!store.boldAutoApply&&plan.intent==='edit'&&!opts.fromOrthogonalChip){
-   plan.mode='propose';
+  const isVaguePreview=Boolean(effAmbiguity==='vague'&&!store.boldAutoApply&&plan.intent==='edit'&&!opts.fromOrthogonalChip);
+  if(isVaguePreview){
    plan.orthogonalChips=buildOrthogonalAmbiguityChips();
    plan.preVagueSnapshot={mainTags:(studio.mainTags||[]).map(x=>x.tag),customText:String(store.customText||'')};
-   plan.hint='💡 요청이 포괄적이어서 생성 전 프리뷰로 띄웠어요. 아래 3축 칩으로 방향을 고르거나 바로 적용해 보세요.';
-  }
-  if(Array.isArray(plan.multiCharWarnings)&&plan.multiCharWarnings.length&&!plan.hint){
-   plan.hint='⚠ '+plan.multiCharWarnings[0].message;
   }
   if(!preset&&intents.speechActHint==='QUESTION'&&plan.intent==='reply'){
    plan.clearSceneFirst=false;plan.setCast=null;plan.en='';plan.ko='';
@@ -2158,8 +2209,10 @@
    plan.ucAdd=[];plan.ucRemove=[];plan.charPatches=[];plan.coords=[];
   }
 
-  /* Phase 1: Prose-Tag Conditional Re-Sync (when >=1 tag dropped or prose regex guard triggers) */
-  if(plan.en&&(plan.droppedCount>0||hasProseGuardViolation(plan.en,intents))){
+  /* v5.25.4: Relaxed Prose-Tag Re-Sync (only when >=2 tags & >=35% dropped OR prose guard violated) */
+  const totalAttemptedTags=(plan.addMainTags?.length||0)+(plan.charPatches||[]).reduce((s,c)=>s+(c.addTags?.length||0),0)+(plan.droppedCount||0);
+  const needsDropResync=(plan.droppedCount>=2)&&(totalAttemptedTags>0)&&(plan.droppedCount>=Math.ceil(totalAttemptedTags*0.35));
+  if(plan.en&&(needsDropResync||hasProseGuardViolation(plan.en,intents))){
    try{
     const cleanStudio=buildPreviewStudioAfterPlan(studio,plan);
     const resynced=await synthesizeStudioProseWithAi({
@@ -2178,14 +2231,39 @@
    }
   }
 
+  /* v5.25.4: Wire Cut-Manga V4.5 512 T5 & UC preset guards when in Cut-Manga mode */
+  let cutGuardWarnings=[];
+  if(cutContinuity&&typeof window.MB_CUT_MANGA?.analyzeCutPromptGuards==='function'){
+   try{
+    const prevAfter=buildPreviewStudioAfterPlan(studio,plan);
+    const mainStr=(prevAfter.mainTags||[]).map(x=>x.tag).join(', ')+(plan.en?(', '+plan.en):'');
+    const charStrs=(prevAfter.chars||[]).map(c=>(c.targetTags||[]).map(t=>t.tag).join(', '));
+    const ucStrs=[...(studio.ucCommon||[]),...(plan.ucAdd||[]).map(x=>x.tag)];
+    const gRes=window.MB_CUT_MANGA.analyzeCutPromptGuards({
+     mainPrompt:mainStr,
+     charPrompts:charStrs,
+     ucTags:ucStrs,
+     hasDiegeticText:Boolean(intents.wantsTextRender)
+    });
+    if(Array.isArray(gRes?.warnings))cutGuardWarnings=gRes.warnings;
+   }catch(_){}
+  }
+
   const hasChange=Boolean(plan.clearSceneFirst||plan.setCast||plan.en||plan.addMainTags.length||plan.removeMainTags.length||plan.adjustWeights.length||plan.ucAdd.length||plan.ucRemove.length||plan.charPatches.length||plan.coords.length);
-  const wantsPropose=!preset&&(plan.intent==='propose'||(hasChange&&plan.confidence<0.75)||(hasChange&&intents.speechActHint==='AMBIGUOUS_PROPOSE'&&plan.intent!=='edit'));
+  const wantsPropose=!preset&&(isVaguePreview||plan.intent==='propose'||(hasChange&&plan.confidence<0.75)||(hasChange&&intents.speechActHint==='AMBIGUOUS_PROPOSE'&&plan.intent!=='edit'));
   const isReplyOnly=(!hasChange&&Boolean(plan.reply))||(!preset&&plan.intent==='reply'&&Boolean(plan.reply)&&!hasChange);
   if(!hasChange&&!isReplyOnly)throw new Error('새로 반영할 변경 사항이 없어요. 조금 더 구체적으로 말해 보세요.');
 
   plan.mode=isReplyOnly?'reply':(wantsPropose?'propose':(isRebuild?'rebuild':(isDraft?'draft':'edit')));
   plan.applyEn=Boolean(plan.en);
   const hints=[];
+  if(isVaguePreview)hints.push('💡 요청이 포괄적이어서 생성 전 프리뷰로 띄웠어요. 아래 3축 칩으로 방향을 고르거나 바로 적용해 보세요.');
+  if(Array.isArray(plan.multiCharWarnings)&&plan.multiCharWarnings.length){
+   for(const w of plan.multiCharWarnings.slice(0,2)){if(w?.message)hints.push('⚠ '+w.message);}
+  }
+  if(cutGuardWarnings.length){
+   for(const cw of cutGuardWarnings.slice(0,2)){if(cw?.message)hints.push('⚠ '+cw.message);}
+  }
   if(hasPartnerHint)hints.push('💡 2인 연출은 상단 [캐릭] 칩에서 파트너 슬롯을 추가하면 더 정확해요.');
   if(plan.coordOrderWarning)hints.push(plan.coordOrderWarning);
   if(plan.weightInflationWarning)hints.push('⚖️ 고가중치(1.5+) 태그가 많아 과열 방지를 위해 상한을 조절했어요. 가중치를 더 쌓기보다 겹치는 태그를 정리하면 반영률이 더 좋아요.');
@@ -2956,7 +3034,12 @@
    visionRefName=f.name||'레퍼런스';
    syncVisionToolbar();
    if(!isAssistDockOpen())openAssistDock(refBtn,{fromBarFocus:false});
-   window.rdToast?.('레퍼런스 첨부됨 (1회 전송 · 화풍/캐릭 유지)','ok');
+   const _vCfg=getAiCfg();
+   if(_vCfg&&inferStaticModelProfile(_vCfg.model).supportsVision===false){
+    window.rdToast?.('현재 모델('+shortModelName(_vCfg.model)+')은 이미지를 볼 수 없어요. Claude·Qwen·Mistral·Gemini 모델로 변경해 주세요.','warn');
+   }else{
+    window.rdToast?.('레퍼런스 첨부됨 (1회 전송 · 화풍/캐릭 유지)','ok');
+   }
   });
 
   const canvasBtn=mkBtn('👁️ 현재 그림','mb5238-tool-pill',()=>{
@@ -2965,7 +3048,12 @@
    if(visionAttachCanvas){
     visionRefDataUrl='';
     visionRefName='';
-    window.rdToast?.('현재 그림 함께 보기 ON (끄기 전까지 유지)','ok');
+    const _vCfg=getAiCfg();
+    if(_vCfg&&inferStaticModelProfile(_vCfg.model).supportsVision===false){
+     window.rdToast?.('현재 모델('+shortModelName(_vCfg.model)+')은 이미지를 볼 수 없어요. Claude·Qwen·Mistral·Gemini 모델로 변경해 주세요.','warn');
+    }else{
+     window.rdToast?.('현재 그림 함께 보기 ON (끄기 전까지 유지)','ok');
+    }
    }else{
     window.rdToast?.('현재 그림 함께 보기 OFF','ok');
    }
@@ -3309,7 +3397,8 @@
   let effText=text;
   let reqVisionMode='';
   let reqVisionDataUrl='';
-  const reqPrecision=false;
+  const reqPrecision=Boolean(opts.precision||oneShotPrecision);
+  if(oneShotPrecision){oneShotPrecision=false;syncVisionToolbar();}
   if(!preset&&action!=='synth'){
    if(visionRefDataUrl){
     reqVisionMode='reference';
@@ -3395,7 +3484,7 @@
     dockStatusKind='ok';
     dockStatusMsg='';
    }else{
-    const plan=await runUnifiedAssistWithAi(effText,{preset,signal:ac.signal,visionMode:reqVisionMode,visionDataUrl:reqVisionDataUrl,precision:reqPrecision});
+    const plan=await runUnifiedAssistWithAi(effText,{preset,signal:ac.signal,visionMode:reqVisionMode,visionDataUrl:reqVisionDataUrl,precision:reqPrecision,fromOrthogonalChip:Boolean(opts.fromOrthogonalChip),preVagueSnapshot:opts.preVagueSnapshot||null});
     const committed=commitUnifiedPlan(plan,turnLbl,{clearInput,metaBadges:reqMetaBadges});
     if(!committed.ok)throw new Error('새로 반영할 변경 사항이 없어요.');
     dockStatusKind='ok';

@@ -79,7 +79,7 @@ function createProseHarness() {
   };
   const instrumented = proseSrc.replace(
     /const api=\{/,
-    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary, STATIC_UNIFIED_SYSTEM_PROMPT, inferStaticModelProfile, applyUnifiedDeltaPatch, extractPinnedConstraints, buildUnifiedUserMessage, sanitizeV5ProseQuotes, computeHierarchicalPruneTargets, reconcileMultiCharRoles, getAsymmetricPartnerTag, detectAmbiguityLevel, buildOrthogonalAmbiguityChips };\n const api={'
+    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary, STATIC_UNIFIED_SYSTEM_PROMPT, inferStaticModelProfile, applyUnifiedDeltaPatch, extractPinnedConstraints, buildUnifiedUserMessage, sanitizeV5ProseQuotes, computeHierarchicalPruneTargets, reconcileMultiCharRoles, getAsymmetricPartnerTag, detectAmbiguityLevel, buildOrthogonalAmbiguityChips, loadStore, buildPreviewStudioAfterPlan, isPositiveFeedbackText, hasProseGuardViolation, runUnifiedAssistWithAi };\n const api={'
   );
   vm.runInNewContext(instrumented, sandbox, { filename: 'prose-generator-v5.js' });
   return {
@@ -398,7 +398,7 @@ test('21. v5.25.1 Slot/axis-anchored delta patch preserves untouched slots 100%'
 test('22. v5.25.1 22-turn compaction preserves <pinned_constraints> from early turns', () => {
   const logs = [];
   logs.push({ u: '화풍과 은발 머리는 절대 바꾸지 마', mode: 'edit', s: 'locked' });
-  logs.push({ u: '배경에 안개는 넣지 마', mode: 'edit', s: 'no fog' });
+  logs.push({ u: '배경에 안개는 절대 넣지 마', mode: 'edit', s: 'no fog' });
   for (let i = 0; i < 25; i++) logs.push({ u: `일반 포즈 수정 ${i}`, mode: 'edit', s: `edit ${i}` });
   const pinned = h.extractPinnedConstraints(logs, { style: { name: 'Blue Archive' }, activeRefs: [{ id: 'r1' }] });
   assert(pinned.some(x => x.includes('Blue Archive')), 'style lock must be pinned');
@@ -424,17 +424,18 @@ test('24. v5.25.1 Cut-Manga 2-tier continuity (Scene Bible + Prev Cut Delta), V4
 });
 
 
-test('25. v5.25.2 Multi-char 2-char auto-pairing for asymmetric verbs & mutual#', () => {
-  assert.strictEqual(h.getAsymmetricPartnerTag('pointing at another', 'source'), 'pointing');
-  assert.strictEqual(h.getAsymmetricPartnerTag('looking at another', 'source'), 'being looked at');
-  assert.strictEqual(h.getAsymmetricPartnerTag('feeding', 'source'), 'being fed');
+test('25. v5.25.4 Multi-char 2-char same-base-verb pairing & passive normalization + mutual#', () => {
+  assert.strictEqual(h.getAsymmetricPartnerTag('looking at another', 'source'), 'looking at another');
+  assert.strictEqual(h.getAsymmetricPartnerTag('being looked at', 'target'), 'looking at another');
+  assert.strictEqual(h.getAsymmetricPartnerTag('being fed', 'target'), 'feeding');
+  assert.strictEqual(h.getAsymmetricPartnerTag('being hugged', 'target'), 'hugging');
   const patches = [
     { slot: 1, label: '캐릭1', addTags: [{ tag: 'looking at another', role: 'source', tab: 'action' }, { tag: 'hugging', role: 'mutual', tab: 'action' }], removeTags: [], addUc: [], removeUc: [] }
   ];
   const res = h.reconcileMultiCharRoles(patches, [{ slot: 1, targetTags: [] }, { slot: 2, targetTags: [] }], 2, false);
-  assert.strictEqual(res.autoPaired, 2, '2-char scene must auto-pair asymmetric target and mirror mutual#');
+  assert.strictEqual(res.autoPaired, 2, '2-char scene must auto-pair identical base verb target and mirror mutual#');
   const s2 = patches.find(x => x.slot === 2);
-  assert(s2 && s2.addTags.some(t => t.role === 'target' && t.tag === 'being looked at'), 'slot 2 must receive target#being looked at');
+  assert(s2 && s2.addTags.some(t => t.role === 'target' && t.tag === 'looking at another'), 'slot 2 must receive identical base verb target#looking at another');
   assert(s2 && s2.addTags.some(t => t.role === 'mutual' && t.tag === 'hugging'), 'slot 2 must receive mirrored mutual#hugging');
 });
 
@@ -490,9 +491,127 @@ test('31. v5.25.3 Speech-bubble editor hotfix — non-shrinking stage/children, 
   assert(wsSrc.includes('/[‹›⋮⋯×↗]/u.test(prefix) && text !== prefix'), '↗ prefix must not hijack multi-char labels like ↗ 우상');
 });
 
+
+test('32. v5.25.4 Vague request E2E keeps mode=propose and preserves hint without overwrite', () => {
+  assert(proseSrc.includes("const isVaguePreview=Boolean(effAmbiguity==='vague'&&!store.boldAutoApply&&plan.intent==='edit'&&!opts.fromOrthogonalChip);"), 'isVaguePreview flag must be defined');
+  assert(proseSrc.includes("const wantsPropose=!preset&&(isVaguePreview||plan.intent==='propose'"), 'wantsPropose must include isVaguePreview');
+  assert(proseSrc.includes("if(isVaguePreview)hints.push('💡 요청이 포괄적이어서 생성 전 프리뷰로 띄웠어요."), 'vague preview hint must be merged into hints[]');
+  assert(proseSrc.includes('fromOrthogonalChip:Boolean(opts.fromOrthogonalChip),preVagueSnapshot:opts.preVagueSnapshot||null'), 'runAssistRequest must forward fromOrthogonalChip and preVagueSnapshot');
+});
+
+test('33. v5.25.4 3+ char multiCharWarnings merged into plan.hint without overwrite', () => {
+  assert(proseSrc.includes("if(Array.isArray(plan.multiCharWarnings)&&plan.multiCharWarnings.length){"), 'multiCharWarnings must be merged into hints[]');
+  assert(proseSrc.includes("for(const w of plan.multiCharWarnings.slice(0,2)){if(w?.message)hints.push('⚠ '+w.message);}"), 'up to 2 multiCharWarnings must appear in hints[]');
+});
+
+test('34. v5.25.4 Persistence round-trip: loadStore boldAutoApply & sanitizeChatLog vague fields', () => {
+  h.storage.set('rd_v5_prose_studio_v1', JSON.stringify({
+    boldAutoApply: true,
+    chatLog: [{
+      u: '분위기 있게 바꿔줘',
+      s: '프리뷰 제안',
+      mode: 'propose',
+      ambiguityLevel: 'vague',
+      orthogonalChips: [{ axis: 'lighting', label: '조명·색감 보정', prompt: '조명만 보정해 줘' }],
+      preVagueSnapshot: { mainTags: ['night'], customText: 'a girl under moonlight' }
+    }]
+  }));
+  const loaded = h.loadStore({});
+  assert.strictEqual(loaded.boldAutoApply, true, 'loadStore must persist boldAutoApply');
+  assert.strictEqual(loaded.chatLog[0].ambiguityLevel, 'vague', 'sanitizeChatLog must preserve ambiguityLevel');
+  assert.strictEqual(loaded.chatLog[0].orthogonalChips.length, 1, 'sanitizeChatLog must preserve orthogonalChips');
+  assert.strictEqual(loaded.chatLog[0].preVagueSnapshot.customText, 'a girl under moonlight', 'sanitizeChatLog must preserve preVagueSnapshot');
+});
+
+test('35. v5.25.4 Same-base-verb source#/target# pairing + passive normalization matches codex roleMap', () => {
+  const patches = [
+    { slot: 1, label: '캐릭1', addTags: [{ tag: 'being hugged', role: 'target', tab: 'action' }], removeTags: [], addUc: [], removeUc: [] }
+  ];
+  const mockResolve = (t, hint) => ({ valid: true, tag: t, ko: '포옹', tab: hint || 'action', tabLabel: '동작', known: true });
+  const res = h.reconcileMultiCharRoles(patches, [{ slot: 1, targetTags: [] }, { slot: 2, targetTags: [] }], 2, false, mockResolve);
+  assert.strictEqual(res.autoPaired, 1);
+  assert.strictEqual(patches[0].addTags[0].tag, 'hugging', 'Passive target verb must normalize to canonical active base verb');
+  const s2 = patches.find(x => x.slot === 2);
+  assert(s2 && s2.addTags[0].role === 'source' && s2.addTags[0].tag === 'hugging' && s2.addTags[0].known === true, 'Partner slot must get resolved identical base verb source#hugging');
+});
+
+test('36. v5.25.4 Cut-Manga real captureStudioSnapshot parsing & prev_dialogues extraction', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const cSandbox = {
+    console, Math, Date, JSON, Set, Map, Array, Object, String, Number, Boolean, RegExp, Error, parseInt, parseFloat, isFinite, isNaN,
+    setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 0,
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    document: { readyState: 'loading', addEventListener: () => {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, append() {} }), body: { append() {} } },
+    window: {}
+  };
+  cSandbox.window = cSandbox;
+  vm.runInNewContext(cutSrc, cSandbox, { filename: 'cut-manga-v524.js' });
+  const room = {
+    id: 'r1', title: '테스트 만화', castIds: [], activeCutId: 'c2',
+    cuts: [
+      {
+        id: 'c1', note: '첫 컷', confirmed: true,
+        snapshot: {
+          mb_tab_tags_v1: JSON.stringify({ env: [{ tag: 'classroom', disabled: false }, { tag: 'beach', disabled: true }], light: [{ tag: 'sunset', disabled: false }], shot: [{ tag: 'cowboy shot', disabled: false }] }),
+          mb_custom_chips_active_v1: JSON.stringify(['holding book'])
+        },
+        bubbles: [{ type: 'speech', text: '여기서 기다렸어!' }, { type: 'narration', text: '방과 후 교실' }]
+      },
+      { id: 'c2', note: '둘째 컷', confirmed: false, snapshot: null, bubbles: [] }
+    ]
+  };
+  const ctx = cSandbox.window.MB_CUT_MANGA.buildCutContinuityContext({ room, cutId: 'c2', castSheets: [] });
+  assert(ctx.scene_bible.setting_and_lighting.includes('classroom') && ctx.scene_bible.setting_and_lighting.includes('sunset'), 'Must parse real mb_tab_tags_v1 !disabled tags');
+  assert(!ctx.scene_bible.setting_and_lighting.includes('beach'), 'Disabled tags in mb_tab_tags_v1 must be ignored');
+  assert(ctx.prev_cut_delta.camera_and_props.includes('cowboy shot'), 'Must extract prev cut camera/props from snapshot');
+  assert(Array.isArray(ctx.prev_cut_delta.prev_dialogues) && ctx.prev_cut_delta.prev_dialogues.length === 2 && ctx.prev_cut_delta.prev_dialogues[0].text === '여기서 기다렸어!', 'Must include prev_dialogues in prev_cut_delta');
+});
+
+test('37. v5.25.4 analyzeCutPromptGuards is wired in runtime call-site & codex aiQuery uses sharedCall', () => {
+  assert(proseSrc.includes('window.MB_CUT_MANGA.analyzeCutPromptGuards('), 'prose-generator-v5 must actively invoke analyzeCutPromptGuards');
+  assert(codexSrc.includes('const sharedCall=window.rdCallOpenRouterChat||window.MB_PROSE_V5?.callOpenRouterChat;'), 'codex aiQuery must integrate sharedCall');
+  assert(codexSrc.includes("selWrap.append(node('span',null,'mb560-ai-lbl','AI 모델 (OpenRouter)'));"), 'settings label must say AI 모델 (OpenRouter)');
+  assert(codexSrc.includes('AI 학습 기억 관리'), 'settings must include AI 학습 기억 관리 UI');
+});
+
+test('38. v5.25.4 buildPreviewStudioAfterPlan applies charPatches & hasProseGuardViolation detects candle/Text:', () => {
+  const studio = {
+    mainTags: [{ tag: 'day' }],
+    chars: [{ slot: 1, targetTags: [{ tag: 'standing', role: '' }, { tag: 'serious', role: '' }] }]
+  };
+  const plan = {
+    clearSceneFirst: false,
+    addMainTags: [{ tag: 'night', tab: 'light' }],
+    removeMainTags: [{ tag: 'day' }],
+    charPatches: [{ slot: 1, addTags: [{ tag: 'smile', role: '', tab: 'expr' }], removeTags: [{ tag: 'serious' }] }]
+  };
+  const preview = h.buildPreviewStudioAfterPlan(studio, plan);
+  const c1Tags = preview.chars[0].targetTags.map(t => t.tag);
+  assert(c1Tags.includes('standing') && c1Tags.includes('smile') && !c1Tags.includes('serious'), 'buildPreviewStudioAfterPlan must reflect charPatches');
+  assert.strictEqual(h.hasProseGuardViolation('Warm candlelight illuminates her face.', { allowCandle: false, wantsTextRender: false }), true);
+  assert.strictEqual(h.hasProseGuardViolation('A girl smiling. Text: "Hello"', { allowCandle: true, wantsTextRender: false }), true);
+  assert.strictEqual(h.hasProseGuardViolation('A girl smiling softly under moonlight.', { allowCandle: false, wantsTextRender: false }), false);
+});
+
+test('39. v5.25.4 <pinned_constraints> blocks one-shot edit false positives ("안경 빼줘")', () => {
+  const logs = [
+    { u: '안경 빼줘', mode: 'edit', s: 'removed glasses' },
+    { u: '은발 머리는 절대 바꾸지 마', mode: 'edit', s: 'locked silver hair' }
+  ];
+  const pinned = h.extractPinnedConstraints(logs, {});
+  assert(!pinned.some(x => x.includes('안경 빼줘')), 'One-shot "안경 빼줘" must NOT become a permanent pinned rule');
+  assert(pinned.some(x => x.includes('절대 바꾸지 마')), 'Explicit lock "절대 바꾸지 마" must be pinned');
+});
+
+test('40. v5.25.4 isPositiveFeedbackText blocks edit-verb praise false positives ("예쁘게 바꿔줘")', () => {
+  assert.strictEqual(h.isPositiveFeedbackText('예쁘게 바꿔줘'), false, 'Edit request "예쁘게 바꿔줘" must NOT trigger praise auto-learn');
+  assert.strictEqual(h.isPositiveFeedbackText('와 진짜 예쁘다 딱 좋아'), true, 'Genuine praise must trigger auto-learn');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 31 v5.25.3 regression tests PASSED.`);
+console.log(`All 40 v5.25.4 regression tests PASSED.`);

@@ -1016,25 +1016,26 @@
   }
  };
 
+ const STATIC_CAST_CUSTOM_SYSTEM_PROMPT=[
+  'You are an expert NovelAI Diffusion V5 character appearance & outfit customizer.',
+  'The user describes a character appearance, gender, hair, eyes, build, or outfit in Korean (or English).',
+  'Follow [Mode / Current State] in the user message:',
+  '- mode=slot_custom: Preserve identity and DO NOT include count/gender header tags like "1boy", "1girl", "2girls", or "solo".',
+  '- mode=catalog_sheet: Preserve catalog character identity while applying requested customizations (do not duplicate "1girl"/"1boy").',
+  '- mode=original_sheet: Infer gender and traits naturally from the description (include "boy" or "girl" trait tag if creating an original character).',
+  'Return ONLY valid JSON: {"reply":"1 concise Korean sentence explaining what changed","tags":["base_tag1",...],"uc":["negative_tag1",...]}.',
+  'Rules: tags = 6 to 16 lowercase English Danbooru/NAI visual tags (no quality/meta tags); uc = 3 to 8 concise lowercase negative tags to prevent unwanted drift (never include "uncensored" or active positive tags). Merge/update current_tags and current_uc cleanly.'
+ ].join('\n');
+
  async function requestAiCastCustomize({charName,baseTags,currentTags,currentUc,userText,history,isSlotCustom,signal}){
   const cfg=getAiConnection();
   if(!cfg||!cfg.endpoint||!cfg.model){
    throw new Error('AI 연결이 설정되지 않았어요. 설정에서 AI 모델·키를 먼저 연결해 주세요.');
   }
-  const sys=[
-   'You are an expert NovelAI Diffusion V5 character appearance & outfit customizer.',
-   'The user describes a character appearance, gender, hair, eyes, build, or outfit in Korean (or English).',
-   isSlotCustom
-    ?('Customizing an active character slot'+(charName?(' ('+charName+')'):'')+'. Preserve identity and DO NOT include count/gender header tags like "1boy", "1girl", "2girls", or "solo".')
-    :(charName
-     ?('Base catalog character: '+charName+'. Preserve character identity while applying requested customizations (do not duplicate "1girl"/"1boy").')
-     :'Infer gender and traits naturally from the description (include "boy" or "girl" trait tag if creating an original character).'),
-   'Return ONLY valid JSON: {"reply":"1 concise Korean sentence explaining what changed","tags":["base_tag1",...],"uc":["negative_tag1",...]}.',
-   'Rules: tags = 6 to 16 lowercase English Danbooru/NAI visual tags (no quality/meta tags); uc = 3 to 8 concise lowercase negative tags to prevent unwanted drift (e.g. wrong gender traits or unwanted accessories). Merge/update current_tags and current_uc cleanly.'
-  ].join('\n');
-
-  const ctxLine='[Current State]'
-   +(charName?(' catalog_char='+charName):'')
+  const sys=STATIC_CAST_CUSTOM_SYSTEM_PROMPT;
+  const modeLbl=isSlotCustom?'slot_custom':(charName?'catalog_sheet':'original_sheet');
+  const ctxLine='[Mode / Current State] mode='+modeLbl
+   +(charName?(', catalog_char='+charName):'')
    +(baseTags?(', catalog_base='+baseTags.slice(0,180)):'')
    +', current_tags='+JSON.stringify(currentTags||[])
    +', current_uc='+JSON.stringify(currentUc||[]);
@@ -1057,7 +1058,7 @@
     system:sys,
     user:userPayload,
     temperature:0.35,
-    maxTokens:520,
+    maxTokens:900,
     timeoutMs:30000,
     jsonMode:'json',
     jsonSchema:CAST_CUSTOM_JSON_SCHEMA.schema,
@@ -1085,7 +1086,7 @@
       model:cfg.model,
       messages,
       temperature:0.35,
-      max_tokens:520
+      max_tokens:900
      })
     });
     if(!res.ok){
@@ -1109,11 +1110,35 @@
    if(m){try{parsed=JSON.parse(m[0]);}catch(__){}}
   }
   if(parsed&&Array.isArray(parsed.tags)){
-   const filterSlotGender=arr=>isSlotCustom?arr.filter(t=>!/^(?:1girl|1boy|2girls|2boys|solo)$/i.test(t.trim())):arr;
+   const resolver=window.rdMb401Codex?.resolveDirectorTag;
+   const normKey=s=>String(s||'').toLowerCase().replace(/_/g,' ').trim();
+   const rawTags=parseTagList(parsed.tags.join(', '));
+   const cleanTags=[];
+   const seenTag=new Set();
+   for(const t of rawTags){
+    if(isSlotCustom&&/^(?:1girl|1boy|2girls|2boys|solo)$/i.test(t.trim()))continue;
+    const r=typeof resolver==='function'?resolver(t,'char'):null;
+    const val=r?.valid?r.tag:t.trim().toLowerCase();
+    const nk=normKey(val);
+    if(!nk||seenTag.has(nk))continue;
+    seenTag.add(nk);
+    cleanTags.push(val);
+   }
+   const rawUc=Array.isArray(parsed.uc)?parseTagList(parsed.uc.join(', ')):(currentUc||[]);
+   const cleanUc=[];
+   const seenUc=new Set();
+   for(const u of rawUc){
+    const r=typeof resolver==='function'?resolver(u,'uc'):null;
+    const val=r?.valid?r.tag:u.trim().toLowerCase();
+    const nk=normKey(val);
+    if(!nk||nk==='uncensored'||r?.isUncensored||seenTag.has(nk)||seenUc.has(nk))continue;
+    seenUc.add(nk);
+    cleanUc.push(val);
+   }
    return {
     reply:String(parsed.reply||'요청하신 베이스·네거티브 태그를 반영했어요.').trim(),
-    tags:filterSlotGender(parseTagList(parsed.tags.join(', '))),
-    uc:Array.isArray(parsed.uc)?parseTagList(parsed.uc.join(', ')):(currentUc||[])
+    tags:cleanTags,
+    uc:cleanUc
    };
   }
   return {
@@ -3041,10 +3066,69 @@
 
  function extractTagsFromCutSnapshot(cut){
   const out=[];
+  const seen=new Set();
+  const addTag=(t)=>{
+   const clean=String(t||'').trim();
+   const k=clean.toLowerCase().replace(/_/g,' ');
+   if(!k||seen.has(k))return;
+   seen.add(k);
+   out.push(clean);
+  };
+  const snap=cut?.snapshot;
+  if(!snap||typeof snap!=='object')return out;
   try{
-   const raw=cut?.snapshot?.mainPrompt||cut?.snapshot?.prompt||cut?.snapshot?.tags||'';
-   if(typeof raw==='string'&&raw.trim())out.push(...parseTagList(raw));
-   else if(Array.isArray(raw))out.push(...raw.map(x=>String(x||'').trim()).filter(Boolean));
+   const raw=snap.mainPrompt||snap.prompt||snap.tags||'';
+   if(typeof raw==='string'&&raw.trim())parseTagList(raw).forEach(addTag);
+   else if(Array.isArray(raw))raw.forEach(addTag);
+  }catch(_){}
+  try{
+   const tabRaw=snap['mb_tab_tags_v1'];
+   const tabObj=typeof tabRaw==='string'?JSON.parse(tabRaw):(tabRaw&&typeof tabRaw==='object'?tabRaw:null);
+   if(tabObj&&typeof tabObj==='object'){
+    for(const arr of Object.values(tabObj)){
+     if(!Array.isArray(arr))continue;
+     for(const item of arr){
+      if(typeof item==='string')addTag(item);
+      else if(item&&typeof item==='object'&&!item.disabled&&item.tag)addTag(item.tag);
+     }
+    }
+   }
+  }catch(_){}
+  try{
+   const custRaw=snap['mb_custom_chips_active_v1'];
+   const custObj=typeof custRaw==='string'?JSON.parse(custRaw):custRaw;
+   if(Array.isArray(custObj)){
+    for(const item of custObj)addTag(typeof item==='string'?item:item?.tag);
+   }else if(custObj&&typeof custObj==='object'){
+    for(const v of Object.values(custObj)){
+     if(Array.isArray(v))v.forEach(x=>addTag(typeof x==='string'?x:x?.tag));
+     else if(typeof v==='string')parseTagList(v).forEach(addTag);
+    }
+   }
+  }catch(_){}
+  try{
+   const proseRaw=snap['rd_v5_prose_studio_v1'];
+   const proseObj=typeof proseRaw==='string'?JSON.parse(proseRaw):proseRaw;
+   if(proseObj&&typeof proseObj.customText==='string'&&proseObj.customText.trim()){
+    parseTagList(proseObj.customText).forEach(addTag);
+   }
+  }catch(_){}
+  try{
+   const castRaw=snap['mb_cast_slots_v1'];
+   const castObj=typeof castRaw==='string'?JSON.parse(castRaw):castRaw;
+   const slots=Array.isArray(castObj)?castObj:(Array.isArray(castObj?.slots)?castObj.slots:[]);
+   for(const sl of slots){
+    if(Array.isArray(sl?.targets)){
+     for(const t of sl.targets)addTag(typeof t==='string'?t:t?.tag);
+    }
+   }
+  }catch(_){}
+  try{
+   if(snap.domChips&&typeof snap.domChips==='object'){
+    for(const arr of Object.values(snap.domChips)){
+     if(Array.isArray(arr))arr.forEach(addTag);
+    }
+   }
   }catch(_){}
   return out;
  }
@@ -3096,7 +3180,11 @@
     cutIndex:cutIdx,
     note:String(prevCut.note||'').slice(0,120),
     camera_and_props:prevCameraProps,
-    had_bubbles:Array.isArray(prevCut.bubbles)&&prevCut.bubbles.length>0
+    had_bubbles:Array.isArray(prevCut.bubbles)&&prevCut.bubbles.length>0,
+    prev_dialogues:(Array.isArray(prevCut.bubbles)?prevCut.bubbles:[])
+     .filter(b=>b&&String(b.text||'').trim())
+     .slice(0,3)
+     .map(b=>({kind:String(b.kind||b.type||'speech'),text:String(b.text||'').trim().slice(0,60)}))
    }:null,
    bubble_uc_policy:{
     targeted_uc:TARGETED_BUBBLE_UC.slice(),

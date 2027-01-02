@@ -6130,50 +6130,69 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      ?('Target tab: '+(tabHint||tabId||'전체')+'\nCurrent studio tags (read-only context, do not duplicate): '+(activeList.length?activeList.join(', '):'(empty)')+(query?('\nExtra direction: '+String(query).slice(0,240)):''))
      :('Target tab: '+(tabHint||tabId||'전체')+'\nUser description: '+String(query).slice(0,500)+(activeList.length?('\nExisting studio tags (context, avoid duplicates): '+activeList.slice(0,20).join(', ')):''));
     const temp=(tabId==='light'||tabId==='env')?(isGap?0.65:0.42):(isGap?0.45:0.28);
-    const doFetch=async(extra)=>{
-     const headers={'Content-Type':'application/json'};
-     if(cfg.key)headers.Authorization='Bearer '+cfg.key;
-     const payload={model:cfg.model,stream:false,max_tokens:extra.max_tokens||1200,messages:[
-      {role:'system',content:sysPrompt},
-      {role:'user',content:userContent}
-     ],temperature:temp};
-     if(extra.reasoning)payload.reasoning=extra.reasoning;
-     return fetch(cfg.endpoint,{method:'POST',headers,signal:abort.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',body:JSON.stringify(payload)});
-    };
-    let res;
-    try{
-     res=await doFetch(isOR?{max_tokens:1200,reasoning:{enabled:false}}:{max_tokens:1200});
-     if(isOR&&res.status===400){
-      const t=await res.text().catch(()=>'');
-      if(/reasoning|mandatory|effort|unsupported/i.test(t)){
-       res=await doFetch({max_tokens:2048,reasoning:{effort:'low'}});
-      }else{
-       throw new Error('AI 서버 응답 오류 (400)');
+    const sharedCall=window.rdCallOpenRouterChat||window.MB_PROSE_V5?.callOpenRouterChat;
+    let rawAiContent='';
+    if(typeof sharedCall==='function'){
+     const resp=await sharedCall(cfg,{
+      system:sysPrompt,
+      user:userContent,
+      temperature:temp,
+      maxTokens:1200,
+      timeoutMs:18000,
+      signal:abort.signal,
+      jsonMode:'search',
+      skipCreditRefresh:Boolean(opts?.skipCreditRefresh)
+     });
+     rawAiContent=String(typeof resp==='string'?resp:(resp?.text||resp?.content||'')).trim();
+    }else{
+     const doFetch=async(extra)=>{
+      const headers={'Content-Type':'application/json'};
+      if(cfg.key)headers.Authorization='Bearer '+cfg.key;
+      const payload={model:cfg.model,stream:false,max_tokens:extra.max_tokens||1200,messages:[
+       {role:'system',content:sysPrompt},
+       {role:'user',content:userContent}
+      ],temperature:temp};
+      if(extra.reasoning)payload.reasoning=extra.reasoning;
+      return fetch(cfg.endpoint,{method:'POST',headers,signal:abort.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',body:JSON.stringify(payload)});
+     };
+     let res;
+     try{
+      res=await doFetch(isOR?{max_tokens:1200,reasoning:{enabled:false}}:{max_tokens:1200});
+      if(isOR&&res.status===400){
+       const t=await res.text().catch(()=>'');
+       if(/reasoning|mandatory|effort|unsupported/i.test(t)){
+        res=await doFetch({max_tokens:2048,reasoning:{effort:'low'}});
+       }else{
+        throw new Error('AI 서버 응답 오류 (400)');
+       }
       }
+     }catch(e){
+      if(e&&/^AI 서버/.test(e.message))throw e;
+      if(timeout)throw new Error('AI 응답 시간 초과 (18초)');
+      if(signal?.aborted)throw new Error('요청 취소');
+      throw new Error(cfg.loop?'로컬 서버 실행·CORS·HTTPS의 로컬 HTTP 접근 권한을 확인해 주세요':'AI 서버 연결 또는 CORS 설정을 확인해 주세요');
      }
-    }catch(e){
-     if(e&&/^AI 서버/.test(e.message))throw e;
-     if(timeout)throw new Error('AI 응답 시간 초과 (18초)');
-     if(signal?.aborted)throw new Error('요청 취소');
-     throw new Error(cfg.loop?'로컬 서버 실행·CORS·HTTPS의 로컬 HTTP 접근 권한을 확인해 주세요':'AI 서버 연결 또는 CORS 설정을 확인해 주세요');
+     if(!res.ok)throw new Error('AI 서버 응답 오류 ('+res.status+')');
+     const reader=res.body?.getReader();
+     if(!reader)throw new Error('AI 응답이 비어 있어요');
+     const decoder=new TextDecoder();let txt='',size=0;
+     while(true){
+      let packet;try{packet=await reader.read();}catch(_){throw new Error('AI 응답을 받는 중 연결이 끊겼어요');}
+      const {done,value}=packet;
+      if(done)break;
+      if((size+=value.byteLength)>65536){abort.abort();throw new Error('AI 응답이 너무 커요');}
+      txt+=decoder.decode(value,{stream:true});
+     }
+     txt+=decoder.decode();
+     try{
+      const o=JSON.parse(txt);
+      rawAiContent=typeof o?.choices?.[0]?.message?.content==='string'?o.choices[0].message.content:'';
+     }catch(_){rawAiContent='';}
     }
-    if(!res.ok)throw new Error('AI 서버 응답 오류 ('+res.status+')');
-    const reader=res.body?.getReader();
-    if(!reader)throw new Error('AI 응답이 비어 있어요');
-    const decoder=new TextDecoder();let txt='',size=0;
-    while(true){
-     let packet;try{packet=await reader.read();}catch(_){throw new Error('AI 응답을 받는 중 연결이 끊겼어요');}
-     const {done,value}=packet;
-     if(done)break;
-     if((size+=value.byteLength)>65536){abort.abort();throw new Error('AI 응답이 너무 커요');}
-     txt+=decoder.decode(value,{stream:true});
-    }
-    txt+=decoder.decode();
     let list=[],rawUc=[],bundleTitle='';
     try{
-     const o=JSON.parse(txt),content=o?.choices?.[0]?.message?.content;
-     if(typeof content!=='string')throw new Error();
-     const cleaned=content.replace(/<think>[\s\S]*?<\/think>/gi,'').trim().replace(/^```(?:json)?\s*|\s*```$/gi,'');
+     if(!rawAiContent)throw new Error();
+     const cleaned=rawAiContent.replace(/<think>[\s\S]*?<\/think>/gi,'').trim().replace(/^```(?:json)?\s*|\s*```$/gi,'');
      let parsed;
      try{parsed=JSON.parse(cleaned);}catch(_){
       const m=cleaned.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
@@ -6234,7 +6253,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
   }
   window.rdGetAiConnectionConfig=loadAiConfig;
   const AI_PRESETS=[
-   {id:'or-ds-v41-1214',label:'DeepSeek V4.1 Flash 1214 (추천·최저가)',short:'DeepSeek V4.1',desc:'최강 가성비 · 초고속 ($0.015/$0.06 · json_object · 추론OFF)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
+   {id:'or-ds-v41-1214',label:'DeepSeek V4.1 Flash 1214 (추천·최저가)',short:'DS V4.1·1214',desc:'최강 가성비 · 초고속 ($0.015/$0.06 · json_object · 추론OFF)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash-1214',needsKey:true},
    {id:'or-ds-v41',label:'DeepSeek V4.1 Flash (기본 권장)',short:'DeepSeek V4.1',desc:'가성비 1순위 · 최신 라우팅 ($0.05/$0.24 · 자동캐시)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'deepseek/deepseek-v4.1-flash',needsKey:true},
    {id:'or-haiku-55',label:'Claude Haiku 5.5 (안정성 1순위)',short:'Haiku 5.5',desc:'프리미엄 밸런스 · Strict JSON · 캐시 ($0.10/$0.50 · 토큰+30%)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'anthropic/claude-haiku-5.5',needsKey:true},
    {id:'or-qwen-38',label:'Qwen 3.8 Flash (한국어 대안)',short:'Qwen 3.8',desc:'한국어 강세 · 명시 캐시 ($0.15/$0.47 · json_object)',endpoint:'https://openrouter.ai/api/v1/chat/completions',model:'qwen/qwen3.8-flash',needsKey:true},
@@ -6376,7 +6395,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
 
    // 1. Model preset selector (DeepSeek-only OpenRouter lineup, 12-tab obsidian custom picker)
    const selWrap=node('div',null,'mb560-ai-field');
-   selWrap.append(node('span',null,'mb560-ai-lbl','DeepSeek 모델 (OpenRouter)'));
+   selWrap.append(node('span',null,'mb560-ai-lbl','AI 모델 (OpenRouter)'));
    const presetSel=node('select',null,'mb560-ai-select mb560-ai-select-native');
    presetSel.hidden=true;
    for(const pr of AI_PRESETS){
@@ -6607,6 +6626,45 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     try{localStorage.removeItem('mb_tag_usage_v1');tagUsage.clear();refreshProPanels();window.rdToast?.('검색 취향 기록을 지웠어요','ok');}
     catch(_){window.rdToast?.('검색 취향 기록을 지우지 못했어요','warn');}
    });preferenceReset.className='mb560-reset-preference';api.append(preferenceReset);
+
+   const learnBox=node('div',null,'mb560-ai-box');
+   const learnHead=node('div',null,'mb560-ai-field');
+   const learnLbl=node('span',null,'mb560-ai-lbl','AI 학습 기억 관리 (성공 0 · 회피 0)');
+   const learnDetail=node('div',null,'mb560-ai-desc');
+   learnDetail.hidden=true;
+   const refreshLearnStats=()=>{
+    const st=window.MB_PROSE_V5?.getLearnedStats?.()||{recipes:0,avoids:0};
+    learnLbl.textContent=`AI 학습 기억 관리 (성공 ${st.recipes||0} · 회피 ${st.avoids||0})`;
+   };
+   const learnViewBtn=button('목록 보기',()=>{
+    learnDetail.hidden=!learnDetail.hidden;
+    learnViewBtn.textContent=learnDetail.hidden?'목록 보기':'목록 닫기';
+    if(!learnDetail.hidden){
+     learnDetail.textContent='';
+     const data=window.MB_PROSE_V5?.exportLearnedData?.()||{recipes:[],avoids:[]};
+     const lines=[];
+     for(const r of (data.recipes||[]).slice(0,5))lines.push('✓ '+(r.summary||r.u||r.id||'레시피'));
+     for(const a of (data.avoids||[]).slice(0,5))lines.push('✕ '+(a.summary||a.u||a.id||'회피'));
+     learnDetail.textContent=lines.length?lines.join(' / '):'저장된 AI 학습 기억이 없어요.';
+    }
+   });
+   learnViewBtn.className='mb560-ai-btn-ghost';
+   const learnClearBtn=button('학습 기억 초기화',()=>{
+    try{
+     window.MB_PROSE_V5?.clearLearnedData?.();
+     refreshLearnStats();
+     learnDetail.hidden=true;
+     learnViewBtn.textContent='목록 보기';
+     window.rdToast?.('AI 학습 기억을 초기화했어요','ok');
+    }catch(_){window.rdToast?.('AI 학습 기억을 지우지 못했어요','warn');}
+   });
+   learnClearBtn.className='mb560-ai-btn-ghost';
+   const learnBar=node('div',null,'mb560-ai-actions');
+   learnBar.append(learnViewBtn,learnClearBtn);
+   learnHead.append(learnLbl,learnBar,learnDetail);
+   learnBox.append(learnHead);
+   api.append(learnBox);
+   refreshLearnStats();
   }
   const AMBIENT_SEED_STOP=new Set(['sunlight','window','night','smile','cute','casual','indoors','outdoors','wind','water','long hair','short hair','blue sky','clouds','sky','warm lighting','dim lighting','blush','wet','sitting','standing','looking at viewer','couple','dress','black dress','red dress','white dress','sweater','glasses','book','desk','chair','bed','pillow','rain','sunset','moonlight','city','park','forest','school uniform','kimono','glowing','dark','cool','morning','evening']);
   const familyMap=new Map();
