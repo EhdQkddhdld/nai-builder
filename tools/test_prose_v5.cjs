@@ -79,7 +79,7 @@ function createProseHarness() {
   };
   const instrumented = proseSrc.replace(
     /const api=\{/,
-    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary, STATIC_UNIFIED_SYSTEM_PROMPT, inferStaticModelProfile, applyUnifiedDeltaPatch, extractPinnedConstraints, buildUnifiedUserMessage, sanitizeV5ProseQuotes };\n const api={'
+    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary, STATIC_UNIFIED_SYSTEM_PROMPT, inferStaticModelProfile, applyUnifiedDeltaPatch, extractPinnedConstraints, buildUnifiedUserMessage, sanitizeV5ProseQuotes, computeHierarchicalPruneTargets, reconcileMultiCharRoles, getAsymmetricPartnerTag, detectAmbiguityLevel, buildOrthogonalAmbiguityChips };\n const api={'
   );
   vm.runInNewContext(instrumented, sandbox, { filename: 'prose-generator-v5.js' });
   return {
@@ -423,9 +423,68 @@ test('24. v5.25.1 Cut-Manga 2-tier continuity (Scene Bible + Prev Cut Delta), V4
   assert(cutSrc.includes('V45_T5_OVERFLOW') && cutSrc.includes('UC_PRESET_CONFLICT'), 'V4.5 T5 overflow and UC preset conflict warnings must exist');
 });
 
+
+test('25. v5.25.2 Multi-char 2-char auto-pairing for asymmetric verbs & mutual#', () => {
+  assert.strictEqual(h.getAsymmetricPartnerTag('pointing at another', 'source'), 'pointing');
+  assert.strictEqual(h.getAsymmetricPartnerTag('looking at another', 'source'), 'being looked at');
+  assert.strictEqual(h.getAsymmetricPartnerTag('feeding', 'source'), 'being fed');
+  const patches = [
+    { slot: 1, label: '캐릭1', addTags: [{ tag: 'looking at another', role: 'source', tab: 'action' }, { tag: 'hugging', role: 'mutual', tab: 'action' }], removeTags: [], addUc: [], removeUc: [] }
+  ];
+  const res = h.reconcileMultiCharRoles(patches, [{ slot: 1, targetTags: [] }, { slot: 2, targetTags: [] }], 2, false);
+  assert.strictEqual(res.autoPaired, 2, '2-char scene must auto-pair asymmetric target and mirror mutual#');
+  const s2 = patches.find(x => x.slot === 2);
+  assert(s2 && s2.addTags.some(t => t.role === 'target' && t.tag === 'being looked at'), 'slot 2 must receive target#being looked at');
+  assert(s2 && s2.addTags.some(t => t.role === 'mutual' && t.tag === 'hugging'), 'slot 2 must receive mirrored mutual#hugging');
+});
+
+test('26. v5.25.2 Multi-char 3+ char scene is warn-only (never blindly assigns target slot)', () => {
+  const patches = [
+    { slot: 1, label: '캐릭1', addTags: [{ tag: 'pointing at another', role: 'source', tab: 'action' }], removeTags: [], addUc: ['short hair'], removeUc: [] }
+  ];
+  const res = h.reconcileMultiCharRoles(patches, [{ slot: 1 }, { slot: 2 }, { slot: 3 }], 3, false);
+  assert.strictEqual(res.autoPaired, 0, '3+ char scene must NEVER blindly auto-assign target');
+  assert.strictEqual(patches.length, 1, 'No phantom slot patch may be created in 3+ char scene');
+  assert(res.warnings.some(w => w.code === 'MULTI_CHAR_AMBIGUOUS_PAIR'), 'Must emit MULTI_CHAR_AMBIGUOUS_PAIR warning');
+  assert.deepStrictEqual(patches[0].addUc, ['short hair'], 'Per-character UC isolation must be preserved');
+});
+
+test('27. v5.25.2 Danbooru hierarchical attire pruning preserves inner/bottomwear on outerwear swap', () => {
+  const existing = ['red jacket', 'white shirt', 'pleated skirt', 'glasses', 'black hair'];
+  const prunedOuter = h.computeHierarchicalPruneTargets(['black coat'], existing).map(x => x.tag);
+  assert.strictEqual(JSON.stringify(prunedOuter), JSON.stringify(['red jacket']), 'Replacing outerwear must prune ONLY outerwear (preserve shirt, skirt, glasses, hair 100%)');
+  const prunedFull = h.computeHierarchicalPruneTargets(['wedding dress'], existing).map(x => x.tag);
+  assert(prunedFull.includes('white shirt') && prunedFull.includes('pleated skirt'), 'full_outfit must prune topwear and bottomwear');
+  assert(!prunedFull.includes('red jacket') && !prunedFull.includes('glasses') && !prunedFull.includes('black hair'), 'full_outfit must preserve outerwear, eyewear, and hair');
+});
+
+test('28. v5.25.2 Hierarchical time/setting pruning preserves backlighting & camera framing', () => {
+  const existing = ['day', 'sunlight', 'blue sky', 'backlighting', 'sidelighting', 'indoors', 'classroom', 'cowboy shot', 'dutch angle'];
+  const pruned = h.computeHierarchicalPruneTargets(['night', 'outdoors', 'beach'], existing).map(x => x.tag);
+  assert(pruned.includes('day') && pruned.includes('sunlight') && pruned.includes('blue sky'), 'Switching to night must prune conflicting day/sunlight/blue sky');
+  assert(pruned.includes('indoors') && pruned.includes('classroom'), 'Switching to outdoors must prune indoors and prior indoor anchor');
+  assert(!pruned.includes('backlighting') && !pruned.includes('sidelighting'), 'Directional lighting must NEVER be pruned');
+  assert(!pruned.includes('cowboy shot') && !pruned.includes('dutch angle'), 'Camera framing tags must NEVER be pruned');
+});
+
+test('29. v5.25.2 Hybrid ambiguity detection & 3-axis orthogonal preview chips', () => {
+  assert.strictEqual(h.detectAmbiguityLevel('조금 더 분위기 있게 예쁘게 바꿔줘', ''), 'vague');
+  assert.strictEqual(h.detectAmbiguityLevel('밤 배경에 달빛 역광으로 바꿔줘', ''), 'clear');
+  assert.strictEqual(h.detectAmbiguityLevel('표정만 살짝 바꿔줘', 'partial'), 'partial');
+  const chips = h.buildOrthogonalAmbiguityChips();
+  assert.strictEqual(chips.length, 3, 'Must provide exactly 3 orthogonal ambiguity chips');
+  assert.strictEqual(JSON.stringify(chips.map(c => c.axis)), JSON.stringify(['lighting', 'camera', 'expression']));
+});
+
+test('30. v5.25.2 Bold auto-apply toggle & pre-vague snapshot wiring exist', () => {
+  assert(proseSrc.includes('preVagueSnapshot'), 'preVagueSnapshot must be stored on vague preview turns');
+  assert(proseSrc.includes('즉시 과감히 반영'), 'Bold auto-apply toggle label must exist');
+  assert(proseSrc.includes('fromOrthogonalChip:true'), 'Orthogonal chip click must pass fromOrthogonalChip flag');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 24 v5.25.1 regression tests PASSED.`);
+console.log(`All 30 v5.25.2 regression tests PASSED.`);
