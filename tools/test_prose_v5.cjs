@@ -331,9 +331,18 @@ test('17. v5.24.10 bright Cut-Manga hero & zero-glitch overlay entry sync', () =
   assert(cutSrc.includes('mb524TopObs') && cutSrc.includes('ResizeObserver'), 'appbar ResizeObserver must keep overlay top synchronized');
 });
 
+test('18. v5.25.0 Cut-Manga speech-bubble & narration drag editor + composite render', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(cutSrc.includes('function drawCutBubbles('), 'drawCutBubbles renderer must exist');
+  assert(cutSrc.includes('function openBubbleEditorModal('), 'openBubbleEditorModal must exist');
+  assert(cutSrc.includes('mb524-cut-bub-btn'), 'Cut board cards must include speech-bubble editor trigger');
+  assert(cssSrc.includes('.mb524-bub-canvas'), 'Speech-bubble canvas CSS must exist');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 17 v5.24.11 regression tests PASSED.`);
+console.log(`All 18 v5.25.0 regression tests PASSED.`);

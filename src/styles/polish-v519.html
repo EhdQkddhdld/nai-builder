@@ -8985,4 +8985,61 @@ html[data-ob-reduced="1"] #mb332-quick-sheet{
  transition-duration:0s!important;animation-duration:0s!important;
 }
 
+
+/* v5.25.0: Cut-Manga Speech-Bubble & Narration Editor */
+.mb524-cut-bub-btn{
+ position:absolute!important;right:6px!important;bottom:6px!important;z-index:2!important;
+ height:26px!important;min-height:26px!important;min-width:0!important;padding:0 9px!important;border-radius:999px!important;
+ background:rgba(15,19,32,0.88)!important;border:1px solid rgba(148,163,184,0.34)!important;
+ color:#E2E8F0!important;font-size:11.5px!important;font-weight:700!important;cursor:pointer!important;
+ display:inline-flex!important;align-items:center!important;gap:3px!important;white-space:nowrap!important;
+}
+.mb524-cut-bub-btn.has-bub{
+ background:#4F46E5!important;border-color:#818CF8!important;color:#FFFFFF!important;
+}
+.mb524-bub-box{max-width:480px!important;}
+.mb524-bub-stage{
+ width:100%!important;display:flex!important;justify-content:center!important;align-items:center!important;
+ background:#0B0E17!important;border:1px solid rgba(148,163,184,0.20)!important;border-radius:12px!important;overflow:hidden!important;
+}
+.mb524-bub-canvas{
+ display:block!important;width:100%!important;max-height:42dvh!important;object-fit:contain!important;
+ touch-action:none!important;cursor:grab!important;user-select:none!important;
+}
+.mb524-bub-canvas:active{cursor:grabbing!important;}
+.mb524-bub-hint{font-size:11.5px!important;color:#94A3B8!important;text-align:center!important;margin-top:-2px!important;}
+.mb524-bub-chips,.mb524-comp-bub-row{
+ display:flex!important;align-items:center!important;gap:6px!important;overflow-x:auto!important;scrollbar-width:none!important;padding:2px 0!important;
+}
+.mb524-bub-chip{
+ height:30px!important;min-height:30px!important;min-width:0!important;padding:0 11px!important;border-radius:999px!important;
+ background:#1A2033!important;border:1px solid rgba(148,163,184,0.28)!important;color:#CBD5E1!important;
+ font-size:12px!important;font-weight:700!important;white-space:nowrap!important;cursor:pointer!important;flex:0 0 auto!important;
+}
+.mb524-bub-chip.is-on{background:#4F46E5!important;border-color:#818CF8!important;color:#FFFFFF!important;}
+.mb524-bub-chip.is-add{border-style:dashed!important;border-color:#818CF8!important;color:#C7D2FE!important;background:rgba(79,70,229,0.14)!important;}
+.mb524-bub-editor{display:flex!important;flex-direction:column!important;gap:8px!important;}
+.mb524-bub-empty{font-size:12.5px!important;color:#94A3B8!important;text-align:center!important;padding:12px 8px!important;}
+.mb524-bub-ta{
+ width:100%!important;box-sizing:border-box!important;padding:9px 11px!important;border-radius:10px!important;
+ background:#0F1320!important;border:1px solid rgba(148,163,184,0.32)!important;color:#F8FAFC!important;
+ font-size:13.5px!important;line-height:1.4!important;resize:none!important;font-family:inherit!important;
+}
+.mb524-bub-row{display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:wrap!important;}
+.mb524-bub-lbl{font-size:11.5px!important;font-weight:700!important;color:#94A3B8!important;min-width:38px!important;}
+.mb524-bub-opt{
+ height:30px!important;min-height:30px!important;min-width:0!important;padding:0 10px!important;border-radius:8px!important;
+ background:#1A2033!important;border:1px solid rgba(148,163,184,0.24)!important;color:#CBD5E1!important;
+ font-size:12px!important;font-weight:700!important;cursor:pointer!important;
+}
+.mb524-bub-opt.is-on{background:#4F46E5!important;border-color:#818CF8!important;color:#FFFFFF!important;}
+.mb524-bub-opt.is-del{margin-left:auto!important;color:#FCA5A5!important;border-color:rgba(248,113,113,0.40)!important;background:rgba(239,68,68,0.12)!important;}
+body.rd-v30.rd-theme-light .mb524-bub-stage{background:#F1F5F9!important;border-color:rgba(15,23,42,0.16)!important;}
+body.rd-v30.rd-theme-light .mb524-bub-hint,body.rd-v30.rd-theme-light .mb524-bub-lbl,body.rd-v30.rd-theme-light .mb524-bub-empty{color:#475569!important;}
+body.rd-v30.rd-theme-light .mb524-bub-chip,body.rd-v30.rd-theme-light .mb524-bub-opt{background:#F1F5F9!important;border-color:rgba(15,23,42,0.16)!important;color:#1E293B!important;}
+body.rd-v30.rd-theme-light .mb524-bub-chip.is-on,body.rd-v30.rd-theme-light .mb524-bub-opt.is-on{background:#4F46E5!important;border-color:#4338CA!important;color:#FFFFFF!important;}
+body.rd-v30.rd-theme-light .mb524-bub-chip.is-add{background:#EEF2FF!important;color:#3730A3!important;border-color:#6366F1!important;}
+body.rd-v30.rd-theme-light .mb524-bub-ta{background:#FFFFFF!important;border-color:rgba(15,23,42,0.20)!important;color:#0F172A!important;}
+body.rd-v30.rd-theme-light .mb524-bub-opt.is-del{background:#FEF2F2!important;color:#B91C1C!important;border-color:rgba(220,38,38,0.34)!important;}
+
 </style>
