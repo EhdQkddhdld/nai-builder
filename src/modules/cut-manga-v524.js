@@ -4,7 +4,8 @@
  window.__mb524CutMangaLoaded=true;
 
  const SHARED_CAST_KEY='mb_shared_cast_sheets_v1';
- const PROJECT_KEY='mb_cut_manga_v1';
+ const STORE_KEY='mb_cut_manga_v2';
+ const LEGACY_PROJECT_KEY='mb_cut_manga_v1';
  const SINGLE_BAK_KEY='mb_cut_single_bak_v1';
  const STUDIO_KEYS=['mb_tab_tags_v1','mb_custom_chips_active_v1','rd_v5_prose_studio_v1','mb_cast_slots_v1'];
 
@@ -67,15 +68,17 @@
  function deleteCastSheet(id){
   const list=loadSharedCast().filter(x=>x.id!==id);
   saveSharedCast(list);
-  const proj=loadProject();
-  proj.castIds=(proj.castIds||[]).filter(x=>x!==id);
-  for(const c of proj.cuts){
-   if(Array.isArray(c.castIds))c.castIds=c.castIds.filter(x=>x!==id);
+  const store=loadStore();
+  for(const rm of store.rooms){
+   rm.castIds=(rm.castIds||[]).filter(x=>x!==id);
+   for(const c of rm.cuts||[]){
+    if(Array.isArray(c.castIds))c.castIds=c.castIds.filter(x=>x!==id);
+   }
   }
-  saveProject(proj);
+  saveStore(store);
  }
 
- /* Apply selected cast sheets into live Studio cast slots (works in BOTH Single & Cut-Manga!) */
+ /* Apply selected cast sheets into live Studio cast slots (works in BOTH Single & Cut-Manga) */
  function applyCastSheetsToStudio(sheets,opts){
   const api=window.rdMb401Codex;
   if(!api)return false;
@@ -83,14 +86,12 @@
   if(!list.length)return false;
   const run=()=>{
    if(typeof api.resetCastSlots==='function')api.resetCastSlots();
-   // Remove default slots so we rebuild cleanly in exact order
    const cur=api.getCastSlots?.()||[];
    while(cur.length>0&&typeof api.removeCastSlot==='function'){
     const before=cur.length;
     api.removeCastSlot(cur.length-1);
     if((api.getCastSlots?.()||[]).length>=before)break;
    }
-   // Ensure slot count and roles match sheets
    list.forEach((sh,idx)=>{
     const isMale=sh.role==='male';
     const slotsNow=api.getCastSlots?.()||[];
@@ -134,12 +135,12 @@
   return true;
  }
 
- /* ---- 2. Cut-Manga Project State & Snapshots ---- */
+ /* ---- 2. Multi-Workroom Cut-Manga Store & Snapshots ---- */
  function makeEmptyCut(num){
   return {
    id:nextId('cut'),
    note:'',
-   castIds:null, // null = inherit all project castIds
+   castIds:null,
    confirmed:false,
    confirmedImg:'',
    confirmedHistId:null,
@@ -147,26 +148,61 @@
    label:num+'컷'
   };
  }
- function loadProject(){
-  const p=readJson(PROJECT_KEY,null);
-  if(p&&Array.isArray(p.cuts)&&p.cuts.length){
-   return p;
+ function makeRoom(title,cutCount,castIds){
+  const cnt=Math.max(1,Math.min(12,Number(cutCount)||3));
+  const cuts=[];
+  for(let i=1;i<=cnt;i++)cuts.push(makeEmptyCut(i));
+  const now=Date.now();
+  return {
+   id:nextId('room'),
+   title:String(title||'').trim()||'작업실 1',
+   createdAt:now,
+   updatedAt:now,
+   castIds:Array.isArray(castIds)?castIds.slice():[],
+   activeCutId:cuts[0].id,
+   cuts
+  };
+ }
+
+ function loadStore(){
+  const st=readJson(STORE_KEY,null);
+  if(st&&Array.isArray(st.rooms)){
+   return st;
+  }
+  const rooms=[];
+  const legacy=readJson(LEGACY_PROJECT_KEY,null);
+  if(legacy&&Array.isArray(legacy.cuts)&&legacy.cuts.length){
+   const now=Date.now();
+   rooms.push({
+    id:nextId('room'),
+    title:(legacy.projectTitle&&legacy.projectTitle!=='새 컷만화')?legacy.projectTitle:'작업실 1',
+    createdAt:now,
+    updatedAt:now,
+    castIds:Array.isArray(legacy.castIds)?legacy.castIds.slice():[],
+    activeCutId:legacy.activeCutId||legacy.cuts[0].id,
+    cuts:legacy.cuts
+   });
   }
   const init={
    active:false,
-   view:'board',
-   activeCutId:'',
-   projectTitle:'새 컷만화',
-   castIds:[],
-   cuts:[makeEmptyCut(1),makeEmptyCut(2),makeEmptyCut(3)]
+   view:'rooms',
+   activeRoomId:rooms[0]?rooms[0].id:'',
+   rooms
   };
-  init.activeCutId=init.cuts[0].id;
-  writeJson(PROJECT_KEY,init);
+  writeJson(STORE_KEY,init);
   return init;
  }
- function saveProject(p){
-  writeJson(PROJECT_KEY,p);
+ function saveStore(st){
+  writeJson(STORE_KEY,st);
   syncHomeCardBadge();
+ }
+ function getActiveRoom(st){
+  if(!st||!Array.isArray(st.rooms)||!st.rooms.length)return null;
+  return st.rooms.find(r=>r.id===st.activeRoomId)||st.rooms[0];
+ }
+ function getActiveCut(room){
+  if(!room||!Array.isArray(room.cuts)||!room.cuts.length)return null;
+  return room.cuts.find(c=>c.id===room.activeCutId)||room.cuts[0];
  }
 
  function captureStudioSnapshot(){
@@ -184,7 +220,6 @@
     else localStorage.setItem(k,snap[k]);
    }catch(_){}
   }
-  // Reload in-memory modules cleanly if reload hooks exist
   window.generate?.();
   window.rdSyncCoordBadges?.();
   window.rdSyncCanvasDock?.();
@@ -209,22 +244,24 @@
   }catch(_){return '';}
  }
 
- /* ---- 3. Mode Transitions (Home -> Cut-Manga Board <-> Cut Scene Editor) ---- */
+ /* ---- 3. Mode Transitions (Home -> Workrooms -> Room Board <-> Cut Editor) ---- */
+ let roomsEl=null;
  let boardEl=null;
- let cutBarEl=null;
- let cutCastRowEl=null;
+ let edgeTabEl=null;
+ let drawerBdEl=null;
+ let drawerEl=null;
  let castModalEl=null;
  let composeModalEl=null;
+ let roomModalEl=null;
+ let pendingDeleteRoomId='';
 
- function getActiveCut(proj){
-  return proj.cuts.find(c=>c.id===proj.activeCutId)||proj.cuts[0];
- }
-
- function saveActiveCutSnapshot(proj){
-  const cut=getActiveCut(proj);
-  if(!cut)return;
+ function saveActiveCutSnapshot(st){
+  const room=getActiveRoom(st);
+  const cut=getActiveCut(room);
+  if(!room||!cut)return;
   cut.snapshot=captureStudioSnapshot();
-  saveProject(proj);
+  room.updatedAt=Date.now();
+  saveStore(st);
  }
 
  function syncStudioHeaderTitle(cutMode){
@@ -238,89 +275,170 @@
   }
  }
 
- function enterCutMangaFromHome(){
-  const proj=loadProject();
-  if(!proj.active){
-   writeJson(SINGLE_BAK_KEY,captureStudioSnapshot());
-   proj.active=true;
+ function syncOverlayTop(){
+  const modal=document.getElementById('rd-nai-modal');
+  const head=modal?.querySelector('.rd-st-head');
+  let topPx=50;
+  if(head){
+   const r=head.getBoundingClientRect();
+   if(r.bottom>24&&r.bottom<120)topPx=Math.round(r.bottom);
   }
-  proj.view='board';
-  saveProject(proj);
+  if(roomsEl)roomsEl.style.top=topPx+'px';
+  if(boardEl)boardEl.style.top=topPx+'px';
+  if(drawerEl)drawerEl.style.top=topPx+'px';
+  if(drawerBdEl)drawerBdEl.style.top=topPx+'px';
+ }
+ function closeQuickSheetIfOpen(){
+  const qs=document.getElementById('mb332-quick-sheet');
+  if(qs&&!qs.hidden){
+   const back=qs.querySelector('.mb332-qs-back, .mb5211-qs-back, button[aria-label*="닫기"], button[aria-label*="뒤로"]');
+   if(back)back.click();
+   else qs.hidden=true;
+  }
+ }
+
+ function closeCutDrawer(){
+  if(drawerEl)drawerEl.hidden=true;
+  if(drawerBdEl)drawerBdEl.hidden=true;
+  if(edgeTabEl)edgeTabEl.classList.remove('is-open');
+ }
+
+ function openCutDrawer(){
+  ensureCutChrome();
+  syncOverlayTop();
+  renderCutDrawer();
+  if(drawerBdEl)drawerBdEl.hidden=false;
+  if(drawerEl)drawerEl.hidden=false;
+  if(edgeTabEl)edgeTabEl.classList.add('is-open');
+ }
+
+ function enterCutMangaFromHome(){
+  const st=loadStore();
+  if(!st.active){
+   writeJson(SINGLE_BAK_KEY,captureStudioSnapshot());
+   st.active=true;
+  }
+  st.view='rooms';
+  saveStore(st);
+  closeQuickSheetIfOpen();
   window.rdOpenDesignTab?.('image');
-  document.body.classList.add('mb524-cut-mode');
-  document.body.classList.add('mb524-cut-board-open');
+  document.body.classList.add('mb524-cut-mode','mb524-cut-board-open');
   syncStudioHeaderTitle(true);
   ensureCutChrome();
+  closeCutDrawer();
+  if(boardEl)boardEl.hidden=true;
+  if(edgeTabEl)edgeTabEl.hidden=true;
+  renderRooms();
+  requestAnimationFrame(syncOverlayTop);
+ }
+
+ function openWorkroomsList(){
+  const st=loadStore();
+  if(st.view==='cut')saveActiveCutSnapshot(st);
+  st.active=true;
+  st.view='rooms';
+  saveStore(st);
+  document.body.classList.add('mb524-cut-mode','mb524-cut-board-open');
+  ensureCutChrome();
+  closeCutDrawer();
+  if(boardEl)boardEl.hidden=true;
+  if(edgeTabEl)edgeTabEl.hidden=true;
+  renderRooms();
+  requestAnimationFrame(syncOverlayTop);
+ }
+
+ function openRoomBoard(roomId){
+  const st=loadStore();
+  if(st.view==='cut')saveActiveCutSnapshot(st);
+  if(roomId)st.activeRoomId=roomId;
+  const room=getActiveRoom(st);
+  if(!room){openWorkroomsList();return;}
+  st.active=true;
+  st.activeRoomId=room.id;
+  st.view='board';
+  saveStore(st);
+  document.body.classList.add('mb524-cut-mode','mb524-cut-board-open');
+  ensureCutChrome();
+  closeCutDrawer();
+  if(roomsEl)roomsEl.hidden=true;
+  if(edgeTabEl)edgeTabEl.hidden=true;
   renderBoard();
+  requestAnimationFrame(syncOverlayTop);
  }
 
  function exitCutMangaToSingle(opts){
-  const proj=loadProject();
-  if(proj.active){
-   if(proj.view==='cut')saveActiveCutSnapshot(proj);
-   proj.active=false;
-   proj.view='board';
-   saveProject(proj);
+  const st=loadStore();
+  if(st.active){
+   if(st.view==='cut')saveActiveCutSnapshot(st);
+   st.active=false;
+   st.view='rooms';
+   saveStore(st);
    const bak=readJson(SINGLE_BAK_KEY,null);
    if(bak)restoreStudioSnapshot(bak);
   }
   syncStudioHeaderTitle(false);
   document.body.classList.remove('mb524-cut-mode','mb524-cut-board-open');
+  closeCutDrawer();
+  if(roomsEl)roomsEl.hidden=true;
   if(boardEl)boardEl.hidden=true;
-  if(cutBarEl)cutBarEl.hidden=true;
-  if(cutCastRowEl)cutCastRowEl.hidden=true;
+  if(edgeTabEl)edgeTabEl.hidden=true;
   if(opts?.goHome&&typeof window.rdV30Route==='function')window.rdV30Route('home');
  }
 
  function openCutScene(cutId){
-  const proj=loadProject();
-  if(proj.view==='cut'&&proj.activeCutId&&proj.activeCutId!==cutId){
-   saveActiveCutSnapshot(proj);
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  if(!room){openWorkroomsList();return;}
+  if(st.view==='cut'&&room.activeCutId&&room.activeCutId!==cutId){
+   saveActiveCutSnapshot(st);
   }
-  proj.active=true;
-  proj.activeCutId=cutId;
-  proj.view='cut';
-  const cut=getActiveCut(proj);
-  saveProject(proj);
+  st.active=true;
+  room.activeCutId=cutId;
+  st.view='cut';
+  room.updatedAt=Date.now();
+  const cut=getActiveCut(room);
+  saveStore(st);
 
   if(cut.snapshot){
    restoreStudioSnapshot(cut.snapshot);
   }else{
-   // Fresh cut inherits project cast sheets cleanly
    const allCast=loadSharedCast();
-   const activeIds=Array.isArray(cut.castIds)?cut.castIds:(proj.castIds||[]);
+   const activeIds=Array.isArray(cut.castIds)?cut.castIds:(room.castIds||[]);
    const chosen=activeIds.map(id=>allCast.find(x=>x.id===id)).filter(Boolean);
    if(chosen.length)applyCastSheetsToStudio(chosen,{silent:true});
   }
 
   document.body.classList.add('mb524-cut-mode');
   document.body.classList.remove('mb524-cut-board-open');
+  closeQuickSheetIfOpen();
   ensureCutChrome();
+  closeCutDrawer();
+  if(roomsEl)roomsEl.hidden=true;
   if(boardEl)boardEl.hidden=true;
-  renderCutBar();
+  renderCutEdgeTab();
  }
 
  function returnToBoard(){
-  const proj=loadProject();
-  if(proj.view==='cut')saveActiveCutSnapshot(proj);
-  proj.view='board';
-  saveProject(proj);
-  document.body.classList.add('mb524-cut-board-open');
-  ensureCutChrome();
-  if(cutBarEl)cutBarEl.hidden=true;
-  if(cutCastRowEl)cutCastRowEl.hidden=true;
-  renderBoard();
+  const st=loadStore();
+  if(st.view==='cut')saveActiveCutSnapshot(st);
+  const room=getActiveRoom(st);
+  if(!room){openWorkroomsList();return;}
+  openRoomBoard(room.id);
  }
 
  function toggleConfirmActiveCut(){
-  const proj=loadProject();
-  const cut=getActiveCut(proj);
-  if(!cut)return;
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  const cut=getActiveCut(room);
+  if(!room||!cut)return;
+  const idx=room.cuts.indexOf(cut);
   if(cut.confirmed){
    cut.confirmed=false;
-   saveProject(proj);
-   renderCutBar();
-   window.rdToast?.((proj.cuts.indexOf(cut)+1)+'컷 확정을 해제했어요','ok');
+   room.updatedAt=Date.now();
+   saveStore(st);
+   renderCutEdgeTab();
+   if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
+   window.rdToast?.((idx+1)+'컷 확정을 해제했어요','ok');
    return;
   }
   const thumb=captureCanvasThumbDataUrl(960);
@@ -329,18 +447,87 @@
   if(thumb)cut.confirmedImg=thumb;
   if(curRec&&curRec.id!=null)cut.confirmedHistId=curRec.id;
   cut.snapshot=captureStudioSnapshot();
-  saveProject(proj);
-  renderCutBar();
-  const idx=proj.cuts.indexOf(cut);
-  const nextUnconfirmed=proj.cuts.find((c,i)=>i>idx&&!c.confirmed)||proj.cuts.find(c=>!c.confirmed);
+  room.updatedAt=Date.now();
+  saveStore(st);
+  renderCutEdgeTab();
+  if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
+  const nextUnconfirmed=room.cuts.find((c,i)=>i>idx&&!c.confirmed)||room.cuts.find(c=>!c.confirmed);
   if(nextUnconfirmed){
-   window.rdToast?.((idx+1)+'컷 확정 완료! 상단에서 '+(proj.cuts.indexOf(nextUnconfirmed)+1)+'컷을 눌러 이어서 작업하세요','ok');
+   window.rdToast?.((idx+1)+'컷 확정 완료! 좌측 컷 메뉴에서 '+(room.cuts.indexOf(nextUnconfirmed)+1)+'컷을 이어서 작업하세요','ok');
   }else{
    window.rdToast?.('모든 컷이 확정되었어요! 보드에서 합본 저장할 수 있어요','ok');
   }
  }
 
- /* ---- 4. Shared Cast Sheet Modal (Female & Male — Single + Cut-Manga) ---- */
+ /* ---- 4. Create / Rename Workroom Modal ---- */
+ function openRoomModal(editRoomId){
+  if(roomModalEl&&roomModalEl.isConnected)roomModalEl.remove();
+  const st=loadStore();
+  const editing=editRoomId?st.rooms.find(r=>r.id===editRoomId):null;
+
+  const ov=el('div','mb524-modal-ov');
+  ov.id='mb524-room-modal';
+  const box=el('div','mb524-modal-box');
+
+  const head=el('div','mb524-modal-head');
+  head.append(el('strong','mb524-modal-title',editing?'작업실 이름 변경':'새 컷만화 작업실 만들기'));
+  head.append(btn('×','mb524-modal-x',()=>ov.remove()));
+  box.append(head);
+
+  const defaultName='작업실 '+(st.rooms.length+1);
+  const nameInp=el('input','mb524-inp');
+  nameInp.type='text';
+  nameInp.placeholder='작업실 제목 (예: 비 오는 날 카페 4컷)';
+  nameInp.value=editing?editing.title:'';
+  box.append(nameInp);
+
+  let initCuts=3;
+  if(!editing){
+   const cutSec=el('div','mb524-form-sec-ttl','초기 컷 수 (나중에 자유롭게 추가·삭제 가능)');
+   const cutSeg=el('div','mb524-cutcnt-seg');
+   [2,3,4,6].forEach(n=>{
+    const b=btn(n+'컷','mb524-role-btn'+(n===initCuts?' is-on':''),()=>{
+     initCuts=n;
+     cutSeg.querySelectorAll('.mb524-role-btn').forEach(x=>x.classList.remove('is-on'));
+     b.classList.add('is-on');
+    });
+    cutSeg.append(b);
+   });
+   box.append(cutSec,cutSeg);
+  }
+
+  const acts=el('div','mb524-form-acts');
+  acts.append(btn('취소','mb524-btn-sec',()=>ov.remove()));
+  acts.append(btn(editing?'이름 저장':'작업실 생성 · 입장','mb524-btn-pri',()=>{
+   const ttl=nameInp.value.trim()||(editing?editing.title:defaultName);
+   if(editing){
+    editing.title=ttl;
+    editing.updatedAt=Date.now();
+    saveStore(st);
+    ov.remove();
+    if(roomsEl&&!roomsEl.hidden)renderRooms();
+    if(boardEl&&!boardEl.hidden)renderBoard();
+    window.rdToast?.('작업실 이름을 변경했어요','ok');
+    return;
+   }
+   const allCast=loadSharedCast().map(x=>x.id);
+   const rm=makeRoom(ttl,initCuts,allCast);
+   st.rooms.unshift(rm);
+   st.activeRoomId=rm.id;
+   saveStore(st);
+   ov.remove();
+   openRoomBoard(rm.id);
+  }));
+  box.append(acts);
+
+  ov.append(box);
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+  document.body.append(ov);
+  roomModalEl=ov;
+  setTimeout(()=>nameInp.focus(),20);
+ }
+
+ /* ---- 5. Shared Cast Sheet Modal (Female & Male — Single + Cut-Manga) ---- */
  function openCastModal(editId,opts){
   if(castModalEl&&castModalEl.isConnected)castModalEl.remove();
   const list=loadSharedCast();
@@ -351,14 +538,13 @@
   const box=el('div','mb524-modal-box');
 
   const head=el('div','mb524-modal-head');
-  head.append(el('strong','mb524-modal-title',editing?'인물 시트 편집':'공용 인물 시트 (여캐 · 남캐)'));
+  head.append(el('strong','mb524-modal-title',editing?'인물 시트 편집':'인물 시트 관리 (여캐 · 남캐)'));
   head.append(btn('×','mb524-modal-x',()=>ov.remove()));
   box.append(head);
 
-  const sub=el('p','mb524-modal-sub','여캐·남캐 외형 묘사를 저장해 두면 컷만화 전 컷과 단일 스튜디오 모두에서 일관되게 불러다 쓸 수 있어요.');
+  const sub=el('p','mb524-modal-sub','여캐·남캐 외형 묘사를 저장해 두면 이미지 스튜디오와 컷만화 작업실 모두에서 일관되게 불러다 쓸 수 있어요.');
   box.append(sub);
 
-  // Saved cast list (for quick single-mode apply or edit)
   const listWrap=el('div','mb524-cast-saved-list');
   const renderSavedList=()=>{
    listWrap.replaceChildren();
@@ -374,8 +560,9 @@
     info.append(el('strong','mb524-cast-saved-name',sh.name));
     info.append(el('div','mb524-cast-saved-tags',sh.tags||'외형 태그 미입력'));
     const acts=el('div','mb524-cast-saved-acts');
-    acts.append(btn('단일 적용','mb524-mini-act is-apply',()=>{
+    acts.append(btn('적용','mb524-mini-act is-apply',()=>{
      applyCastSheetsToStudio([sh]);
+     opts?.onChanged?.();
      ov.remove();
     }));
     acts.append(btn('편집','mb524-mini-act',()=>openCastModal(sh.id,opts)));
@@ -383,7 +570,8 @@
      deleteCastSheet(sh.id);
      renderSavedList();
      if(boardEl&&!boardEl.hidden)renderBoard();
-     if(cutCastRowEl&&!cutCastRowEl.hidden)renderCutBar();
+     if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
+     opts?.onChanged?.();
     }));
     row.append(info,acts);
     listWrap.append(row);
@@ -392,7 +580,6 @@
   renderSavedList();
   box.append(listWrap);
 
-  // Form to create or edit a character sheet
   const form=el('div','mb524-cast-form');
   form.append(el('div','mb524-form-sec-ttl',editing?('선택 인물 수정: '+editing.name):'새 여캐 / 남캐 시트 추가'));
 
@@ -438,16 +625,20 @@
     tags:tagsInp.value.trim(),
     uc:ucInp.value.trim()
    });
-   const proj=loadProject();
-   if(!Array.isArray(proj.castIds))proj.castIds=[];
-   if(!proj.castIds.includes(saved.id))proj.castIds.push(saved.id);
-   saveProject(proj);
-   window.rdToast?.(saved.name+' 시트를 저장했어요 (컷만화·단일 공용)','ok');
+   const st=loadStore();
+   const room=getActiveRoom(st);
+   if(room){
+    if(!Array.isArray(room.castIds))room.castIds=[];
+    if(!room.castIds.includes(saved.id))room.castIds.push(saved.id);
+    saveStore(st);
+   }
+   window.rdToast?.(saved.name+' 시트를 저장했어요','ok');
    if(boardEl&&!boardEl.hidden)renderBoard();
-   if(cutCastRowEl&&!cutCastRowEl.hidden)renderCutBar();
+   if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
+   opts?.onChanged?.();
    ov.remove();
   });
-  const saveAndApplyBtn=btn('저장 + 단일 즉시 적용','mb524-btn-sec',()=>{
+  const saveAndApplyBtn=btn('저장 + 즉시 적용','mb524-btn-sec',()=>{
    const nm=nameInp.value.trim();
    if(!nm){window.rdToast?.('인물 이름을 입력해 주세요','warn');nameInp.focus();return;}
    const saved=upsertCastSheet({
@@ -459,6 +650,8 @@
    });
    applyCastSheetsToStudio([saved]);
    if(boardEl&&!boardEl.hidden)renderBoard();
+   if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
+   opts?.onChanged?.();
    ov.remove();
   });
   formActs.append(saveBtn,saveAndApplyBtn);
@@ -471,10 +664,36 @@
   castModalEl=ov;
  }
 
- /* ---- 5. Cut-Manga Composite Export Modal (Vertical / 2x2 Grid PNG) ---- */
+ /* Inline Cast Sheets strip inside Studio '캐릭터 선택' quick-sheet */
+ function renderInlineCastSheets(container,onApplied){
+  if(!container)return;
+  const list=loadSharedCast();
+  const wrap=el('div','mb524-inline-cast-bar');
+
+  const head=el('div','mb524-inline-cast-head');
+  head.append(el('span','mb524-inline-cast-ttl','인물 시트 (여캐·남캐)'));
+  head.append(btn('관리','mb524-inline-cast-mgr',()=>openCastModal(null,{onChanged:onApplied})));
+  wrap.append(head);
+
+  const row=el('div','mb524-inline-cast-row');
+  for(const sh of list){
+   const b=btn((sh.role==='male'?'남 · ':'여 · ')+sh.name,'mb524-inline-cast-chip '+(sh.role==='male'?'is-m':'is-f'),()=>{
+    applyCastSheetsToStudio([sh]);
+    onApplied?.();
+   });
+   row.append(b);
+  }
+  row.append(btn('+ 인물 추가','mb524-inline-cast-add',()=>openCastModal(null,{onChanged:onApplied})));
+  wrap.append(row);
+  container.append(wrap);
+ }
+
+ /* ---- 6. Cut-Manga Composite Export Modal (Vertical / 2x2 Grid PNG) ---- */
  function openComposeModal(){
-  const proj=loadProject();
-  const ready=proj.cuts.filter(c=>c.confirmed&&c.confirmedImg);
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  if(!room)return;
+  const ready=room.cuts.filter(c=>c.confirmed&&c.confirmedImg);
   if(!ready.length){
    window.rdToast?.('먼저 1개 이상의 컷을 확정해 주세요','warn');
    return;
@@ -485,7 +704,7 @@
   const box=el('div','mb524-modal-box');
 
   const head=el('div','mb524-modal-head');
-  head.append(el('strong','mb524-modal-title','컷만화 합본 미리보기 ('+ready.length+'컷)'));
+  head.append(el('strong','mb524-modal-title',room.title+' 합본 미리보기 ('+ready.length+'컷)'));
   head.append(btn('×','mb524-modal-x',()=>ov.remove()));
   box.append(head);
 
@@ -567,85 +786,202 @@
   drawComposite();
  }
 
- /* ---- 6. Cut Workflow Board & Cut Scene Editor Bar ---- */
+ /* ---- 7. Cut Chrome: Workrooms List, Workflow Board, Left-Edge Tab & Drawer ---- */
  function ensureCutChrome(){
   const modal=document.getElementById('rd-nai-modal');
   if(!modal)return;
   const media=modal.querySelector('.mb313-media');
 
+  if(!roomsEl||!roomsEl.isConnected){
+   roomsEl=el('section','mb524-board-ov mb524-rooms-view');
+   roomsEl.id='mb524-rooms-view';
+   roomsEl.hidden=true;
+   modal.append(roomsEl);
+  }
   if(!boardEl||!boardEl.isConnected){
    boardEl=el('section','mb524-board-ov');
    boardEl.id='mb524-board-ov';
    boardEl.hidden=true;
    modal.append(boardEl);
   }
-  if(!cutBarEl||!cutBarEl.isConnected){
-   cutBarEl=el('div','mb524-cut-bar');
-   cutBarEl.id='mb524-cut-bar';
-   cutBarEl.hidden=true;
-   if(media&&media.parentNode)media.parentNode.insertBefore(cutBarEl,media);
-   else modal.append(cutBarEl);
+  if(!edgeTabEl||!edgeTabEl.isConnected){
+   edgeTabEl=btn('','mb524-cut-edge-tab',()=>{
+    if(drawerEl&&!drawerEl.hidden)closeCutDrawer();
+    else openCutDrawer();
+   });
+   edgeTabEl.id='mb524-cut-edge-tab';
+   edgeTabEl.hidden=true;
+   edgeTabEl.setAttribute('aria-label','컷 메뉴 열기');
+   if(media)media.append(edgeTabEl);
+   else modal.append(edgeTabEl);
   }
-  if(!cutCastRowEl||!cutCastRowEl.isConnected){
-   cutCastRowEl=el('div','mb524-cut-cast-row');
-   cutCastRowEl.id='mb524-cut-cast-row';
-   cutCastRowEl.hidden=true;
-   if(media&&media.parentNode)media.parentNode.insertBefore(cutCastRowEl,media.nextSibling);
-   else modal.append(cutCastRowEl);
+  if(!drawerBdEl||!drawerBdEl.isConnected){
+   drawerBdEl=el('div','mb524-cut-drawer-bd');
+   drawerBdEl.id='mb524-cut-drawer-bd';
+   drawerBdEl.hidden=true;
+   drawerBdEl.addEventListener('click',closeCutDrawer);
+   modal.append(drawerBdEl);
+  }
+  if(!drawerEl||!drawerEl.isConnected){
+   drawerEl=el('aside','mb524-cut-drawer');
+   drawerEl.id='mb524-cut-drawer';
+   drawerEl.hidden=true;
+   modal.append(drawerEl);
   }
  }
 
+ /* Workrooms List View (Entry screen for 컷만화 스튜디오) */
+ function renderRooms(){
+  ensureCutChrome();
+  if(!roomsEl)return;
+  const st=loadStore();
+  const castList=loadSharedCast();
+
+  roomsEl.hidden=false;
+  roomsEl.replaceChildren();
+
+  const top=el('div','mb524-board-top');
+  top.append(btn('‹ 홈','mb524-top-back',()=>exitCutMangaToSingle({goHome:true})));
+  top.append(el('strong','mb524-board-ttl','컷만화 작업실'));
+  top.append(el('span','mb524-board-prog',st.rooms.length+'개'));
+  roomsEl.append(top);
+
+  const scroll=el('div','mb524-board-scroll');
+
+  if(!st.rooms.length){
+   const empty=el('div','mb524-rooms-empty');
+   empty.append(
+    el('strong','mb524-rooms-empty-ttl','개별 작업실을 만들어 시작해 보세요'),
+    el('p','mb524-rooms-empty-sub','작품마다 작업실을 나누어 컷 목록, 출연 인물, 진행 상태를 따로 관리할 수 있어요.'),
+    btn('+ 첫 작업실 만들기','mb524-btn-pri mb524-rooms-empty-btn',()=>openRoomModal(null))
+   );
+   scroll.append(empty);
+  }else{
+   const list=el('div','mb524-rooms-list');
+   for(const rm of st.rooms){
+    const doneCnt=rm.cuts.filter(c=>c.confirmed).length;
+    const card=el('div','mb524-room-card'+(rm.id===st.activeRoomId?' is-last':''));
+
+    const thumbStrip=el('div','mb524-room-thumbs');
+    const previewCuts=rm.cuts.slice(0,4);
+    for(let i=0;i<previewCuts.length;i++){
+     const c=previewCuts[i];
+     const cell=el('div','mb524-room-thumb-cell'+(c.confirmed?' is-ok':''));
+     if(c.confirmedImg){
+      const im=document.createElement('img');
+      im.src=c.confirmedImg;
+      im.alt=(i+1)+'컷';
+      cell.append(im);
+     }else{
+      cell.append(el('span','',String(i+1)));
+     }
+     thumbStrip.append(cell);
+    }
+
+    const meta=el('div','mb524-room-meta');
+    const headRow=el('div','mb524-room-head-row');
+    headRow.append(el('strong','mb524-room-title',rm.title));
+    headRow.append(el('span','mb524-room-prog','확정 '+doneCnt+'/'+rm.cuts.length+'컷'));
+    meta.append(headRow);
+
+    const castNames=(rm.castIds||[]).map(id=>castList.find(x=>x.id===id)?.name).filter(Boolean);
+    meta.append(el('div','mb524-room-sub',castNames.length?('출연: '+castNames.join(' · ')):'탭하여 컷 워크플로우 열기'));
+
+    const acts=el('div','mb524-room-acts');
+    const renBtn=btn('이름 변경','mb524-room-act',e=>{
+     e.stopPropagation();
+     openRoomModal(rm.id);
+    });
+    const isConfirmDel=pendingDeleteRoomId===rm.id;
+    const delBtn=btn(isConfirmDel?'정말 삭제':'삭제','mb524-room-act is-del'+(isConfirmDel?' is-arm':''),e=>{
+     e.stopPropagation();
+     if(pendingDeleteRoomId!==rm.id){
+      pendingDeleteRoomId=rm.id;
+      renderRooms();
+      return;
+     }
+     pendingDeleteRoomId='';
+     st.rooms=st.rooms.filter(x=>x.id!==rm.id);
+     if(st.activeRoomId===rm.id)st.activeRoomId=st.rooms[0]?st.rooms[0].id:'';
+     saveStore(st);
+     renderRooms();
+     window.rdToast?.('작업실을 삭제했어요','ok');
+    });
+    acts.append(renBtn,delBtn);
+
+    const mainRow=el('div','mb524-room-main');
+    mainRow.append(thumbStrip,meta);
+    card.append(mainRow,acts);
+    card.addEventListener('click',()=>{
+     pendingDeleteRoomId='';
+     openRoomBoard(rm.id);
+    });
+    list.append(card);
+   }
+   scroll.append(list);
+  }
+
+  roomsEl.append(scroll);
+
+  const foot=el('div','mb524-board-foot');
+  foot.append(btn('+ 새 작업실 만들기','mb524-btn-pri',()=>openRoomModal(null)));
+  roomsEl.append(foot);
+ }
+
+ /* Room Workflow Board (Tightened spacing, no '단일 모드 공용', no '새 컷만화' chip) */
  function renderBoard(){
   ensureCutChrome();
   if(!boardEl)return;
-  const proj=loadProject();
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  if(!room){openWorkroomsList();return;}
   const castList=loadSharedCast();
   const sum=window.rdGetStudioQuickSummary?.();
   const styleLbl=(sum?.filled?.style&&sum?.labels?.style)?('화풍: '+sum.labels.style):'화풍 선택';
-  const doneCnt=proj.cuts.filter(c=>c.confirmed).length;
+  const doneCnt=room.cuts.filter(c=>c.confirmed).length;
 
   boardEl.hidden=false;
   boardEl.replaceChildren();
 
   const top=el('div','mb524-board-top');
-  top.append(btn('‹ 홈','mb524-top-back',()=>exitCutMangaToSingle({goHome:true})));
-  top.append(el('strong','mb524-board-ttl','컷만화 워크플로우'));
-  top.append(el('span','mb524-board-prog','확정 '+doneCnt+' / '+proj.cuts.length+'컷'));
+  top.append(btn('‹ 작업실','mb524-top-back',openWorkroomsList));
+  const ttlBtn=btn(room.title+' ✎','mb524-board-ttl-btn',()=>openRoomModal(room.id));
+  ttlBtn.title='작업실 이름 변경';
+  top.append(ttlBtn);
+  top.append(el('span','mb524-board-prog','확정 '+doneCnt+'/'+room.cuts.length+'컷'));
   boardEl.append(top);
 
   const scroll=el('div','mb524-board-scroll');
 
-  // Shared Bible Card (Style + Shared Female/Male Cast Sheets)
+  // Bible Card (compact spacing, no '단일 모드 공용' badge)
   const bible=el('div','mb524-bible-card');
   const bHead=el('div','mb524-bible-head');
   bHead.append(el('span','mb524-bible-ttl','공통 바이블 · 화풍 & 등장인물'));
-  bHead.append(el('span','mb524-shared-badge','단일 모드 공용'));
   bible.append(bHead);
 
-  const styleRow=el('div','mb524-bible-row');
+  const castRow=el('div','mb524-bible-cast-row');
   const stylePill=btn(styleLbl,'mb524-style-pill'+(sum?.filled?.style?' is-filled':''),()=>{
-   // Temporarily reveal Studio style picker
    const stBtn=document.querySelector('#mb5237-canvas-seed-bar .mb5222-seed-pill');
    if(stBtn){
     boardEl.hidden=true;
     document.body.classList.remove('mb524-cut-board-open');
+    renderCutEdgeTab();
     stBtn.click();
-    window.rdToast?.('화풍을 선택한 뒤 상단 ‹ 보드로 돌아오세요','ok');
+    window.rdToast?.('화풍을 선택한 뒤 좌측 컷 메뉴에서 보드로 돌아오세요','ok');
    }
   });
-  styleRow.append(stylePill);
-  bible.append(styleRow);
+  castRow.append(stylePill);
 
-  const castRow=el('div','mb524-bible-cast-row');
   for(const sh of castList){
-   const on=(proj.castIds||[]).includes(sh.id);
+   const on=(room.castIds||[]).includes(sh.id);
    const chip=el('div','mb524-cast-chip '+(sh.role==='male'?'is-m':'is-f')+(on?' is-on':''));
-   const selBtn=btn((on?'✓ ':'')+(sh.role==='male'?'남 · ':'여 · ')+sh.name,'mb524-cast-chip-main',()=>{
-    if(!Array.isArray(proj.castIds))proj.castIds=[];
-    const ix=proj.castIds.indexOf(sh.id);
-    if(ix>=0)proj.castIds.splice(ix,1);
-    else proj.castIds.push(sh.id);
-    saveProject(proj);
+   const selBtn=btn((on?'✓ ':'')+(sh.role==='male'?'남·':'여·')+sh.name,'mb524-cast-chip-main',()=>{
+    if(!Array.isArray(room.castIds))room.castIds=[];
+    const ix=room.castIds.indexOf(sh.id);
+    if(ix>=0)room.castIds.splice(ix,1);
+    else room.castIds.push(sh.id);
+    room.updatedAt=Date.now();
+    saveStore(st);
     renderBoard();
    });
    const edBtn=btn('⚙','mb524-cast-chip-ed',()=>openCastModal(sh.id));
@@ -664,8 +1000,8 @@
   scroll.append(gridHead);
 
   const grid=el('div','mb524-cut-grid');
-  proj.cuts.forEach((cut,idx)=>{
-   const isWip=!cut.confirmed&&cut.id===proj.activeCutId&&Boolean(cut.snapshot);
+  room.cuts.forEach((cut,idx)=>{
+   const isWip=!cut.confirmed&&cut.id===room.activeCutId&&Boolean(cut.snapshot);
    const card=el('div','mb524-cut-card'+(cut.confirmed?' is-done':(isWip?' is-wip':'')));
    const thumb=el('div','mb524-cut-thumb');
    if(cut.confirmedImg){
@@ -679,12 +1015,13 @@
    }
    thumb.append(el('span','mb524-cut-num',(idx+1)+'컷'));
    thumb.append(el('span','mb524-cut-st '+(cut.confirmed?'is-ok':(isWip?'is-wip':'is-empty')),cut.confirmed?'✓ 확정':(isWip?'작업 중':'미생성')));
-   if(proj.cuts.length>1){
+   if(room.cuts.length>1){
     const del=btn('×','mb524-cut-del',e=>{
      e.stopPropagation();
-     proj.cuts.splice(idx,1);
-     if(proj.activeCutId===cut.id)proj.activeCutId=proj.cuts[0].id;
-     saveProject(proj);
+     room.cuts.splice(idx,1);
+     if(room.activeCutId===cut.id)room.activeCutId=room.cuts[0].id;
+     room.updatedAt=Date.now();
+     saveStore(st);
      renderBoard();
     });
     del.setAttribute('aria-label',(idx+1)+'컷 삭제');
@@ -692,7 +1029,7 @@
    }
    const body=el('div','mb524-cut-body');
    body.append(el('div','mb524-cut-note',cut.note||'탭해서 씬 묘사·생성 시작'));
-   const activeCastIds=Array.isArray(cut.castIds)?cut.castIds:(proj.castIds||[]);
+   const activeCastIds=Array.isArray(cut.castIds)?cut.castIds:(room.castIds||[]);
    const names=activeCastIds.map(id=>castList.find(x=>x.id===id)?.name).filter(Boolean);
    body.append(el('div','mb524-cut-cast-mini',names.length?names.map(n=>'• '+n).join('  '):'출연진 미지정'));
 
@@ -702,9 +1039,10 @@
   });
 
   const addCard=btn('','mb524-cut-add-card',()=>{
-   const nc=makeEmptyCut(proj.cuts.length+1);
-   proj.cuts.push(nc);
-   saveProject(proj);
+   const nc=makeEmptyCut(room.cuts.length+1);
+   room.cuts.push(nc);
+   room.updatedAt=Date.now();
+   saveStore(st);
    renderBoard();
   });
   addCard.append(el('span','mb524-cut-add-plus','＋'),el('span','mb524-cut-add-lbl','컷 추가'));
@@ -712,111 +1050,140 @@
   scroll.append(grid);
   boardEl.append(scroll);
 
-  // Bottom bar
+  // Bottom bar: full-width Composite CTA only (no '새 컷만화' chip)
   const foot=el('div','mb524-board-foot');
-  foot.append(btn('새 컷만화','mb524-btn-sec',()=>{
-   const fresh={
-    active:true,
-    view:'board',
-    activeCutId:'',
-    projectTitle:'새 컷만화',
-    castIds:proj.castIds||[],
-    cuts:[makeEmptyCut(1),makeEmptyCut(2),makeEmptyCut(3)]
-   };
-   fresh.activeCutId=fresh.cuts[0].id;
-   saveProject(fresh);
-   renderBoard();
-   window.rdToast?.('새 컷만화 보드를 준비했어요','ok');
-  }));
-  foot.append(btn('합본 미리보기·저장 ('+doneCnt+'/'+proj.cuts.length+')','mb524-btn-pri',openComposeModal));
+  foot.append(btn('합본 미리보기·저장 ('+doneCnt+'/'+room.cuts.length+')','mb524-btn-pri',openComposeModal));
   boardEl.append(foot);
  }
 
- function renderCutBar(){
+ /* Left-Edge Vertical Label Tab (mirrors right-edge #mb5234-hist-tab) */
+ function renderCutEdgeTab(){
   ensureCutChrome();
-  if(!cutBarEl||!cutCastRowEl)return;
-  const proj=loadProject();
-  if(!proj.active||proj.view!=='cut'){
-   cutBarEl.hidden=true;
-   cutCastRowEl.hidden=true;
+  if(!edgeTabEl)return;
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  if(!st.active||!room||st.view==='rooms'){
+   edgeTabEl.hidden=true;
    return;
   }
-  const cut=getActiveCut(proj);
-  const cutIdx=proj.cuts.indexOf(cut);
+  const cut=getActiveCut(room);
+  const idx=Math.max(0,room.cuts.indexOf(cut));
+  edgeTabEl.hidden=false;
+  edgeTabEl.classList.toggle('is-done',Boolean(cut?.confirmed));
+  edgeTabEl.replaceChildren(
+   el('span','mb524-edge-chev','›'),
+   el('span','mb524-edge-cnt',(idx+1)+'컷'),
+   cut?.confirmed?el('span','mb524-edge-ok','✓'):el('span','mb524-edge-tot','/'+room.cuts.length)
+  );
+ }
+
+ /* Left Slide-Out Cut Drawer (replaces top horizontal cut bar) */
+ function renderCutDrawer(){
+  ensureCutChrome();
+  if(!drawerEl)return;
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  if(!room)return;
+  const cut=getActiveCut(room);
+  const cutIdx=Math.max(0,room.cuts.indexOf(cut));
   const castList=loadSharedCast();
 
-  cutBarEl.hidden=false;
-  cutBarEl.replaceChildren();
+  drawerEl.replaceChildren();
 
-  cutBarEl.append(btn('‹ 보드','mb524-bar-back',returnToBoard));
+  const head=el('div','mb524-drawer-head');
+  head.append(el('strong','mb524-drawer-ttl',room.title));
+  head.append(btn('×','mb524-drawer-x',closeCutDrawer));
+  drawerEl.append(head);
 
-  const tabs=el('div','mb524-bar-tabs');
-  proj.cuts.forEach((c,i)=>{
-   const b=btn((i+1)+'컷'+(c.confirmed?' ✓':''),'mb524-bar-tab'+(c.id===cut.id?' is-now':'')+(c.confirmed?' is-done':''),()=>{
+  const navRow=el('div','mb524-drawer-nav');
+  navRow.append(btn('‹ 보드','mb524-drawer-nav-btn',returnToBoard));
+  navRow.append(btn('작업실 목록','mb524-drawer-nav-btn',openWorkroomsList));
+  drawerEl.append(navRow);
+
+  const confirmBtn=btn(
+   cut.confirmed?('✓ '+(cutIdx+1)+'컷 확정됨 (해제)'):('✓ '+(cutIdx+1)+'컷 확정'),
+   'mb524-drawer-confirm'+(cut.confirmed?' is-done':''),
+   toggleConfirmActiveCut
+  );
+  drawerEl.append(confirmBtn);
+
+  // Section: Cut selector
+  const cutSec=el('div','mb524-drawer-sec');
+  cutSec.append(el('div','mb524-drawer-sec-ttl','컷 이동 ('+room.cuts.filter(c=>c.confirmed).length+'/'+room.cuts.length+' 확정)'));
+  const cutGrid=el('div','mb524-drawer-cuts');
+  room.cuts.forEach((c,i)=>{
+   const b=btn((i+1)+'컷'+(c.confirmed?' ✓':''),'mb524-drawer-cut'+(c.id===cut.id?' is-now':'')+(c.confirmed?' is-done':''),()=>{
     if(c.id!==cut.id)openCutScene(c.id);
+    else closeCutDrawer();
    });
-   tabs.append(b);
+   cutGrid.append(b);
   });
-  tabs.append(btn('+','mb524-bar-tab is-add',()=>{
-   const nc=makeEmptyCut(proj.cuts.length+1);
-   proj.cuts.push(nc);
-   saveProject(proj);
+  cutGrid.append(btn('+ 추가','mb524-drawer-cut is-add',()=>{
+   const nc=makeEmptyCut(room.cuts.length+1);
+   room.cuts.push(nc);
+   room.updatedAt=Date.now();
+   saveStore(st);
    openCutScene(nc.id);
   }));
-  cutBarEl.append(tabs);
+  cutSec.append(cutGrid);
+  drawerEl.append(cutSec);
 
-  const confirmBtn=btn(cut.confirmed?('✓ '+(cutIdx+1)+'컷 확정됨'):('✓ '+(cutIdx+1)+'컷 확정'),'mb524-confirm-chip'+(cut.confirmed?' is-done':''),toggleConfirmActiveCut);
-  cutBarEl.append(confirmBtn);
+  // Section: Per-cut cast toggles
+  const castSec=el('div','mb524-drawer-sec');
+  const castSecHead=el('div','mb524-drawer-sec-head');
+  castSecHead.append(el('span','mb524-drawer-sec-ttl',(cutIdx+1)+'컷 출연진'));
+  castSecHead.append(btn('+ 시트','mb524-drawer-mini-btn',()=>openCastModal(null)));
+  castSec.append(castSecHead);
 
-  // Keep canvas <-> AI dock layout 1:1 with Single Studio; toggle per-cut cast/memo via compact bar pill
-  cutCastRowEl.hidden=true;
-  cutCastRowEl.replaceChildren();
-  const projCastIds=proj.castIds||[];
-  const effCastIds=Array.isArray(cut.castIds)?cut.castIds:projCastIds.slice();
-  const pool=projCastIds.length?castList.filter(x=>projCastIds.includes(x.id)):castList;
-
-  const optBtn=btn('출연·메모','mb524-bar-tab',()=>{
-   cutCastRowEl.hidden=!cutCastRowEl.hidden;
-   optBtn.classList.toggle('is-now',!cutCastRowEl.hidden);
-  });
-  cutBarEl.insertBefore(optBtn,confirmBtn);
-
-  cutCastRowEl.append(el('span','mb524-cut-cast-lbl',(cutIdx+1)+'컷:'));
-  for(const sh of pool){
-   const on=effCastIds.includes(sh.id);
-   const tg=btn((on?'✓ ':'')+sh.name,'mb524-cut-cast-tg '+(sh.role==='male'?'is-m':'is-f')+(on?' is-on':''),()=>{
-    const next=effCastIds.slice();
-    const ix=next.indexOf(sh.id);
-    if(ix>=0)next.splice(ix,1);
-    else next.push(sh.id);
-    cut.castIds=next;
-    saveProject(proj);
-    const chosen=next.map(id=>castList.find(x=>x.id===id)).filter(Boolean);
-    if(chosen.length)applyCastSheetsToStudio(chosen,{silent:true});
-    renderCutBar();
-    cutCastRowEl.hidden=false;
-   });
-   cutCastRowEl.append(tg);
+  const roomCastIds=room.castIds||[];
+  const effCastIds=Array.isArray(cut.castIds)?cut.castIds:roomCastIds.slice();
+  const pool=roomCastIds.length?castList.filter(x=>roomCastIds.includes(x.id)):castList;
+  const castWrap=el('div','mb524-drawer-cast-wrap');
+  if(!pool.length){
+   castWrap.append(el('span','mb524-drawer-empty','등록된 인물 시트가 없어요'));
+  }else{
+   for(const sh of pool){
+    const on=effCastIds.includes(sh.id);
+    const tg=btn((on?'✓ ':'')+sh.name,'mb524-cut-cast-tg '+(sh.role==='male'?'is-m':'is-f')+(on?' is-on':''),()=>{
+     const next=effCastIds.slice();
+     const ix=next.indexOf(sh.id);
+     if(ix>=0)next.splice(ix,1);
+     else next.push(sh.id);
+     cut.castIds=next;
+     room.updatedAt=Date.now();
+     saveStore(st);
+     const chosen=next.map(id=>castList.find(x=>x.id===id)).filter(Boolean);
+     if(chosen.length)applyCastSheetsToStudio(chosen,{silent:true});
+     renderCutDrawer();
+    });
+    castWrap.append(tg);
+   }
   }
-  const noteInp=el('input','mb524-cut-note-inp');
+  castSec.append(castWrap);
+  drawerEl.append(castSec);
+
+  // Section: Cut memo / dialogue
+  const memoSec=el('div','mb524-drawer-sec');
+  memoSec.append(el('div','mb524-drawer-sec-ttl',(cutIdx+1)+'컷 메모 · 대사'));
+  const noteInp=el('input','mb524-inp');
   noteInp.type='text';
-  noteInp.placeholder='컷 메모·대사…';
+  noteInp.placeholder='예: 창밖 비를 보며 커피를 기다리는 장면';
   noteInp.value=cut.note||'';
   noteInp.addEventListener('input',()=>{
    cut.note=noteInp.value;
-   saveProject(proj);
+   room.updatedAt=Date.now();
+   saveStore(st);
   });
-  cutCastRowEl.append(noteInp);
+  memoSec.append(noteInp);
+  drawerEl.append(memoSec);
  }
 
- /* ---- 7. Home Menu Card & Single Studio Shared-Cast Entry ---- */
+ /* ---- 8. Home Menu Card ---- */
  function syncHomeCardBadge(){
   const badge=document.getElementById('mb524-home-cut-sum');
   if(!badge)return;
-  const proj=loadProject();
-  const doneCnt=proj.cuts.filter(c=>c.confirmed).length;
-  const castCnt=loadSharedCast().length;
-  const nextTxt=proj.cuts.length+'컷 · 확정 '+doneCnt+'/'+proj.cuts.length+(castCnt?(' · 공용 인물 '+castCnt+'명'):'');
+  const st=loadStore();
+  const nextTxt='작업실 '+st.rooms.length+'개';
   if(badge.textContent!==nextTxt)badge.textContent=nextTxt;
  }
 
@@ -828,8 +1195,8 @@
   if(!singleHero.dataset.mb524Hooked){
    singleHero.dataset.mb524Hooked='1';
    singleHero.addEventListener('click',()=>{
-    const proj=loadProject();
-    if(proj.active)exitCutMangaToSingle({goHome:false});
+    const st=loadStore();
+    if(st.active)exitCutMangaToSingle({goHome:false});
    },true);
   }
 
@@ -839,7 +1206,7 @@
   }
   const card=btn('', 'mb524-home-cut-hero', enterCutMangaFromHome);
   card.id='mb524-home-cut-hero';
-  const sumSpan=el('span','mb524-home-cut-sum','3컷 · 확정 0/3');
+  const sumSpan=el('span','mb524-home-cut-sum','작업실 0개');
   sumSpan.id='mb524-home-cut-sum';
   card.append(
    el('span','mb524-cut-eyebrow','AI 컷 워크플로우'),
@@ -851,27 +1218,16 @@
   syncHomeCardBadge();
  }
 
- function mountSingleCastSheetBtn(){
-  const seedBar=document.getElementById('mb5237-canvas-seed-bar');
-  if(!seedBar||document.getElementById('mb524-single-cast-btn'))return;
-  const b=btn('인물시트','mb524-single-cast-pill',()=>openCastModal(null));
-  b.id='mb524-single-cast-btn';
-  b.title='저장된 여캐·남캐 공용 시트 관리 및 단일 스튜디오 적용';
-  seedBar.append(b);
- }
-
  function boot(){
   mountHomeCutCard();
-  mountSingleCastSheetBtn();
   let scheduled=false;
   const obs=new MutationObserver(()=>{
    if(scheduled)return;
-   if(document.getElementById('mb524-home-cut-hero')&&document.getElementById('mb524-single-cast-btn'))return;
+   if(document.getElementById('mb524-home-cut-hero'))return;
    scheduled=true;
    requestAnimationFrame(()=>{
     scheduled=false;
     mountHomeCutCard();
-    mountSingleCastSheetBtn();
    });
   });
   obs.observe(document.body,{childList:true,subtree:true});
@@ -883,14 +1239,21 @@
  window.MB_CUT_MANGA={
   enter:enterCutMangaFromHome,
   exit:exitCutMangaToSingle,
+  openRooms:openWorkroomsList,
+  openRoom:openRoomBoard,
   openBoard:returnToBoard,
   openCut:openCutScene,
+  openDrawer:openCutDrawer,
+  closeDrawer:closeCutDrawer,
   toggleConfirm:toggleConfirmActiveCut,
   openCastModal,
   openComposeModal,
+  openRoomModal,
+  renderInlineCastSheets,
   loadSharedCast,
   upsertCastSheet,
   applyCastSheetsToStudio,
-  loadProject
+  loadStore,
+  loadProject:()=>getActiveRoom(loadStore())
  };
 })();
