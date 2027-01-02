@@ -809,6 +809,234 @@
  }
 
 
+
+ /* Phase 3 (v5.25.2): Danbooru Hierarchical Pruning Matrix, Asymmetric Multi-Char Role Reconciliation & Hybrid Ambiguity UX */
+ const HIER_COLOR_PREFIX_RE=/^(?:red|blue|black|white|pink|green|yellow|purple|violet|orange|brown|grey|gray|silver|gold|beige|navy|crimson|dark|light|pale|pastel|plaid|striped|checkered|denim|leather|silk|lace|knit|sheer|cropped|long|short|oversized|sleeveless|open)\s+/i;
+ const HIER_PROTECTED_FRAMING_RE=/\b(?:cowboy shot|upper body|close-up|extreme close-up|full body|dutch angle|from below|from above|from behind|from side|wide shot|portrait|pov|foreshortening|perspective|backlighting|sidelighting|rim lighting|cinematic lighting|dramatic shadows)\b/i;
+ const HIER_ATTIRE_SLOTS={
+  full_outfit:/\b(?:dress|sundress|wedding dress|evening gown|gown|swimsuit|bikini|one-piece swimsuit|bodysuit|school uniform|serafuku|sailor uniform|maid|kimono|yukata|jumpsuit|leotard|cheongsam|china dress|qipao|overalls|hanbok|robe|tunic)\b/i,
+  outerwear:/\b(?:jacket|coat|trench coat|cardigan|blazer|hoodie|cape|cloak|vest|parka|windbreaker|bolero|shrug|haori|poncho|sweater vest|varsity jacket)\b/i,
+  topwear:/\b(?:shirt|t-shirt|blouse|sweater|tank top|crop top|camisole|turtleneck|pullover|polo shirt|collared shirt|dress shirt|tube top|halter top|jersey)\b/i,
+  bottomwear:/\b(?:skirt|miniskirt|pleated skirt|pencil skirt|pants|jeans|shorts|denim shorts|trousers|slacks|leggings|sweatpants|cargo pants|hotpants)\b/i,
+  legwear:/\b(?:stockings|thighhighs|pantyhose|socks|kneehighs|tights|fishnets|ankle socks|loose socks|garter straps)\b/i,
+  footwear:/\b(?:shoes|boots|sneakers|high heels|heels|sandals|loafers|mary janes|slippers|pumps|thigh boots|ankle boots)\b/i,
+  headwear:/\b(?:hat|cap|beret|beanie|straw hat|witch hat|sun hat|crown|tiara|headband|hairband|helmet|hood|veil|fedora|bonnet)\b/i
+ };
+ const HIER_TIME_GROUPS={
+  day:/\b(?:day|daylight|morning|noon|sunlight|blue sky|bright sunlight)\b/i,
+  night:/\b(?:night|midnight|moonlight|starry sky|night sky|full moon)\b/i,
+  sunset:/\b(?:sunset|twilight|dusk|sunrise|golden hour|orange sky)\b/i
+ };
+ const HIER_SETTING_GROUPS={
+  indoors:/\b(?:indoors|bedroom|classroom|cafe|kitchen|library|office|living room|bathroom|hallway|hotel room|corridor|dormitory|locker room|hospital room)\b/i,
+  outdoors:/\b(?:outdoors|beach|forest|street|park|city|rooftop|mountain|garden|field|alley|sidewalk|bridge|river|lake|meadow|woods|plaza)\b/i
+ };
+
+ function classifyHierarchicalSlot(rawTag){
+  const clean=stripWeightWrapper(rawTag).toLowerCase().replace(/_/g,' ').trim();
+  if(!clean||HIER_PROTECTED_FRAMING_RE.test(clean))return null;
+  const bare=clean.replace(HIER_COLOR_PREFIX_RE,'').replace(HIER_COLOR_PREFIX_RE,'').trim();
+  for(const [slot,re] of Object.entries(HIER_ATTIRE_SLOTS)){
+   if(re.test(bare))return {domain:'attire',slot};
+  }
+  for(const [grp,re] of Object.entries(HIER_TIME_GROUPS)){
+   if(re.test(clean))return {domain:'time',slot:grp};
+  }
+  for(const [grp,re] of Object.entries(HIER_SETTING_GROUPS)){
+   if(re.test(clean))return {domain:'setting',slot:grp};
+  }
+  return null;
+ }
+
+ function computeHierarchicalPruneTargets(addedTags,existingTags){
+  const norm=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
+  const addedList=(Array.isArray(addedTags)?addedTags:[]).map(x=>typeof x==='string'?x:x?.tag).filter(Boolean);
+  const existingList=(Array.isArray(existingTags)?existingTags:[]).map(x=>typeof x==='string'?{tag:x}:x).filter(x=>x&&x.tag);
+  const addedSet=new Set(addedList.map(norm));
+  const addedMeta=addedList.map(t=>({raw:t,nk:norm(t),cls:classifyHierarchicalSlot(t)})).filter(x=>x.cls);
+  const toPrune=[];
+  const seen=new Set();
+  for(const ex of existingList){
+   const enk=norm(ex.tag);
+   if(!enk||addedSet.has(enk)||seen.has(enk)||HIER_PROTECTED_FRAMING_RE.test(enk))continue;
+   const exCls=classifyHierarchicalSlot(enk);
+   if(!exCls)continue;
+   let conflict=false;
+   for(const a of addedMeta){
+    if(a.cls.domain!==exCls.domain)continue;
+    if(a.cls.domain==='attire'){
+     if(a.cls.slot==='full_outfit'&&(exCls.slot==='full_outfit'||exCls.slot==='topwear'||exCls.slot==='bottomwear'))conflict=true;
+     else if(a.cls.slot===exCls.slot)conflict=true;
+    }else if(a.cls.domain==='time'&&a.cls.slot!==exCls.slot){
+     conflict=true;
+    }else if(a.cls.domain==='setting'&&a.cls.slot!==exCls.slot){
+     conflict=true;
+    }
+    if(conflict)break;
+   }
+   if(conflict){seen.add(enk);toPrune.push(ex);}
+  }
+  return toPrune;
+ }
+
+ const ASYMMETRIC_VERB_TO_TARGET={
+  'pointing at another':'pointing',
+  'looking at another':'being looked at',
+  'feeding':'being fed',
+  'hugging':'being hugged',
+  'carrying':'being carried',
+  'kissing':'being kissed'
+ };
+ const ASYMMETRIC_TARGET_TO_SOURCE=Object.fromEntries(Object.entries(ASYMMETRIC_VERB_TO_TARGET).map(([k,v])=>[v,k]));
+
+ function getAsymmetricPartnerTag(baseTag,fromRole){
+  const nk=String(baseTag||'').toLowerCase().replace(/_/g,' ').trim();
+  if(fromRole==='source'&&ASYMMETRIC_VERB_TO_TARGET[nk])return ASYMMETRIC_VERB_TO_TARGET[nk];
+  if(fromRole==='target'&&ASYMMETRIC_TARGET_TO_SOURCE[nk])return ASYMMETRIC_TARGET_TO_SOURCE[nk];
+  return nk;
+ }
+
+ function reconcileMultiCharRoles(charPatches,existingChars,charCount,clearSceneFirst){
+  const warnings=[];
+  const norm=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
+  const patchBySlot=new Map((charPatches||[]).map(cp=>[cp.slot,cp]));
+  const ensureSlotPatch=(sl)=>{
+   let cp=patchBySlot.get(sl);
+   if(!cp){
+    const ch=(existingChars||[])[sl-1];
+    cp={slot:sl,label:ch?.label||('슬롯 '+sl),addTags:[],removeTags:[],addUc:[],removeUc:[]};
+    charPatches.push(cp);
+    patchBySlot.set(sl,cp);
+   }
+   return cp;
+  };
+  const slotHasRoleTag=(sl,role,tagNorm)=>{
+   const cp=patchBySlot.get(sl);
+   if(cp&&cp.addTags.some(t=>t.role===role&&norm(t.tag)===tagNorm))return true;
+   if(!clearSceneFirst){
+    const ch=(existingChars||[])[sl-1];
+    const rmSet=new Set((cp?.removeTags||[]).map(x=>norm(x.tag)));
+    if(Array.isArray(ch?.targetTags)&&ch.targetTags.some(t=>String(t?.role||'').replace(/#$/,'').toLowerCase()===role&&norm(t?.tag)===tagNorm&&!rmSet.has(tagNorm)))return true;
+   }
+   return false;
+  };
+
+  if(charCount<2){
+   for(const cp of charPatches){
+    for(const nt of cp.addTags){if(nt.role)nt.role='';}
+   }
+   return {warnings,autoPaired:0};
+  }
+
+  let autoPaired=0;
+  if(charCount===2){
+   for(const sl of [1,2]){
+    const other=sl===1?2:1;
+    const cp=patchBySlot.get(sl);
+    if(!cp)continue;
+    for(const nt of cp.addTags.slice()){
+     const bk=norm(nt.tag);
+     if(!bk||!nt.role)continue;
+     if(nt.role==='source'){
+      const partnerTag=getAsymmetricPartnerTag(bk,'source');
+      if(!slotHasRoleTag(other,'target',partnerTag)&&!slotHasRoleTag(other,'target',bk)){
+       ensureSlotPatch(other).addTags.push({tag:partnerTag,ko:'',tab:nt.tab||'action',tabLabel:'',role:'target',known:false,on:true,autoPaired:true});
+       autoPaired++;
+      }
+     }else if(nt.role==='target'){
+      const partnerTag=getAsymmetricPartnerTag(bk,'target');
+      if(!slotHasRoleTag(other,'source',partnerTag)&&!slotHasRoleTag(other,'source',bk)){
+       ensureSlotPatch(other).addTags.push({tag:partnerTag,ko:'',tab:nt.tab||'action',tabLabel:'',role:'source',known:false,on:true,autoPaired:true});
+       autoPaired++;
+      }
+     }else if(nt.role==='mutual'){
+      if(!slotHasRoleTag(other,'mutual',bk)){
+       ensureSlotPatch(other).addTags.push({tag:bk,ko:nt.ko||'',tab:nt.tab||'action',tabLabel:'',role:'mutual',known:nt.known||false,on:true,autoPaired:true});
+       autoPaired++;
+      }
+     }
+    }
+   }
+   return {warnings,autoPaired};
+  }
+
+  /* charCount >= 3: Warn-only for ambiguous/incomplete source#/target# or solo mutual#, NEVER blindly assign target */
+  const roleSrc=new Map(),roleTgt=new Map(),roleMut=new Map();
+  const addSlot=(m,k,sl)=>{if(!m.has(k))m.set(k,new Set());m.get(k).add(sl);};
+  for(let si=1;si<=charCount;si++){
+   const ch=(existingChars||[])[si-1];
+   const cp=patchBySlot.get(si);
+   const rmSet=new Set((cp?.removeTags||[]).map(x=>norm(x.tag)));
+   if(!clearSceneFirst&&Array.isArray(ch?.targetTags)){
+    for(const et of ch.targetTags){
+     const bk=norm(et?.tag),er=String(et?.role||'').replace(/#$/,'').toLowerCase();
+     if(!bk||!er||rmSet.has(bk))continue;
+     const canon=er==='target'?getAsymmetricPartnerTag(bk,'target'):bk;
+     if(er==='source')addSlot(roleSrc,canon,si);
+     else if(er==='target')addSlot(roleTgt,canon,si);
+     else if(er==='mutual')addSlot(roleMut,bk,si);
+    }
+   }
+   if(cp){
+    for(const nt of cp.addTags){
+     const bk=norm(nt.tag);
+     if(!bk||!nt.role)continue;
+     const canon=nt.role==='target'?getAsymmetricPartnerTag(bk,'target'):bk;
+     if(nt.role==='source')addSlot(roleSrc,canon,si);
+     else if(nt.role==='target')addSlot(roleTgt,canon,si);
+     else if(nt.role==='mutual')addSlot(roleMut,bk,si);
+    }
+   }
+  }
+  const invalidCanon=new Set();
+  for(const canon of new Set([...roleSrc.keys(),...roleTgt.keys()])){
+   const sCnt=roleSrc.get(canon)?.size||0;
+   const tCnt=roleTgt.get(canon)?.size||0;
+   if(sCnt===0||tCnt===0||sCnt>1||tCnt>1){
+    invalidCanon.add(canon);
+    warnings.push({code:'MULTI_CHAR_AMBIGUOUS_PAIR',tag:canon,message:`3인 이상 씬에서 "${canon}" 상호작용의 대상 슬롯이 모호해 자동 배정을 생략했어요. 대상 캐릭터를 지정해 주세요.`});
+   }
+  }
+  const invalidMut=new Set();
+  for(const [base,slSet] of roleMut.entries()){
+   if(slSet.size<2){
+    invalidMut.add(base);
+    warnings.push({code:'MULTI_CHAR_SOLO_MUTUAL',tag:base,message:`mutual#${base}는 2명 이상 슬롯이 필요해요.`});
+   }
+  }
+  if(invalidCanon.size||invalidMut.size){
+   for(const cp of charPatches){
+    for(const nt of cp.addTags){
+     const bk=norm(nt.tag);
+     const canon=nt.role==='target'?getAsymmetricPartnerTag(bk,'target'):bk;
+     if((nt.role==='source'||nt.role==='target')&&invalidCanon.has(canon))nt.role='';
+     else if(nt.role==='mutual'&&invalidMut.has(bk))nt.role='';
+    }
+   }
+  }
+  return {warnings,autoPaired:0};
+ }
+
+ const VAGUE_MODIFIER_RE=/(?:분위기\s*(?:있게|좋게|바꿔|살려)|예쁘게|멋지게|느낌\s*(?:있게|좋게|살려)|더\s*좋게|감성적|고퀄|자연스럽게|어울리게|살짝\s*바꿔|좀\s*더\s*(?:낫게|좋게)|vibe|better|nicer|cooler|more\s+aesthetic)/i;
+ const CONCRETE_AXIS_RE=/(?:밤|낮|노을|달빛|햇빛|역광|림라이트|조명|실내|실외|교실|해변|침실|카페|옥상|비|눈|배경|구도|카메라|앵글|클로즈업|상반신|전신|로우앵글|하이앵글|뒷모습|정면|측면|시선|표정|미소|웃|울|홍조|윙크|화난|놀란|포즈|앉|서|누워|안아|키스|포옹|의상|옷|교복|드레스|자켓|코트|치마|바지|수영복|안경|모자|슬롯|가중치|UC|네거티브|빼줘|지워|추가|[a-z]{3,}_[a-z]{2,}|\b(?:night|day|sunset|moonlight|close-up|upper body|cowboy shot|from below|from above|smile|blush|dress|jacket|skirt|indoors|outdoors)\b)/i;
+
+ function detectAmbiguityLevel(userText,llmLevel=''){
+  const t=String(userText||'').trim();
+  const llm=String(llmLevel||'').trim().toLowerCase();
+  const detVague=Boolean(t)&&!CONCRETE_AXIS_RE.test(t)&&VAGUE_MODIFIER_RE.test(t);
+  if(detVague||llm==='vague')return 'vague';
+  if(llm==='partial')return 'partial';
+  return 'clear';
+ }
+
+ function buildOrthogonalAmbiguityChips(){
+  return [
+   {axis:'lighting',label:'조명·색감 보정',prompt:'시네마틱 역광 림라이트와 부드러운 색감 대비로 조명만 보정해 줘'},
+   {axis:'camera',label:'구도·카메라 강조',prompt:'피사체 집중도가 살도록 상반신/카우보이 샷과 자연스러운 카메라 앵글로 구도만 보정해 줘'},
+   {axis:'expression',label:'표정·디테일 살리기',prompt:'표정과 시선 디테일이 또렷하게 살아나도록 얼굴 표현만 섬세하게 보정해 줘'}
+  ];
+ }
+
  /* Phase 2 (v5.25.1): V5 No-Quotes Sanitizer & Slot/Axis-Anchored Delta Patcher */
  function sanitizeV5ProseQuotes(rawProse,wantsTextRender=false){
   const s=String(rawProse||'');
@@ -996,6 +1224,15 @@
        removeMainTags.push({tag:ex.tag,ko:ex.ko||'',tabLabel:ex.tabLabel||'',on:true,autoReplaced:true});
       }
      }
+    }
+   }
+   /* Phase 3 (v5.25.2): Danbooru hierarchical attire/time/setting pruning (preserves framing, style & accessories) */
+   const hierPruneMain=computeHierarchicalPruneTargets(addMainTags,existingMainList);
+   for(const ex of hierPruneMain){
+    const enk=normK(ex.tag);
+    if(enk&&!seenRm.has(enk)&&!seenAdd.has(enk)){
+     seenRm.add(enk);
+     removeMainTags.push({tag:ex.tag,ko:ex.ko||'',tabLabel:ex.tabLabel||'',on:true,autoReplaced:true});
     }
    }
   }
@@ -1211,6 +1448,15 @@
     }
    }
    if(addTags.length||removeTags.length||addUc.length||removeUc.length){
+    const chCur=projectedChars[slot-1]||curChars[slot-1];
+    if(!clearSceneFirst&&Array.isArray(chCur?.targetTags)&&addTags.length){
+     const rmC=new Set(removeTags.map(x=>normK(x.tag)));
+     const addC=new Set(addTags.map(x=>normK(x.tag)));
+     for(const ex of computeHierarchicalPruneTargets(addTags,chCur.targetTags)){
+      const enk=normK(ex.tag);
+      if(enk&&!rmC.has(enk)&&!addC.has(enk)){rmC.add(enk);removeTags.push({tag:ex.tag,on:true,autoReplaced:true});}
+     }
+    }
     charPatches.push({slot,label:slotLabel,addTags,removeTags,addUc,removeUc});
    }
   }
@@ -1259,56 +1505,11 @@
    }
   }
 
-  /* v5.23.18: source#/target#/mutual# pair integrity & 3+ char multi-target ambiguity guard */
+  /* v5.25.2 (Phase 3): source#/target#/mutual# asymmetric verb reconciliation (2-char auto-pair / 3+ char warn-only) */
+  let multiCharWarnings=[];
   if(charPatches.length>=1){
-   const roleSrc=new Map(),roleTgt=new Map(),roleMut=new Map();
-   const patchBySlot=new Map(charPatches.map(cp=>[cp.slot,cp]));
-   const addRoleSlot=(map,base,sl)=>{if(!map.has(base))map.set(base,new Set());map.get(base).add(sl);};
-   for(let si=1;si<=charCount;si++){
-    const ch=projectedChars[si-1]||curChars[si-1];
-    const cp=patchBySlot.get(si);
-    const rmSet=new Set((cp?.removeTags||[]).map(x=>normK(x.tag)));
-    if(!clearSceneFirst&&Array.isArray(ch?.targetTags)){
-     for(const et of ch.targetTags){
-      const bk=normK(et?.tag);
-      const er=String(et?.role||'').replace(/#$/,'').toLowerCase();
-      if(!bk||rmSet.has(bk)||!er)continue;
-      if(er==='source')addRoleSlot(roleSrc,bk,si);
-      else if(er==='target')addRoleSlot(roleTgt,bk,si);
-      else if(er==='mutual')addRoleSlot(roleMut,bk,si);
-     }
-    }
-    if(cp){
-     for(const nt of cp.addTags){
-      const bk=normK(nt.tag);
-      if(!bk||!nt.role)continue;
-      if(nt.role==='source')addRoleSlot(roleSrc,bk,si);
-      else if(nt.role==='target')addRoleSlot(roleTgt,bk,si);
-      else if(nt.role==='mutual')addRoleSlot(roleMut,bk,si);
-     }
-    }
-   }
-   const invalidPairBases=new Set();
-   for(const base of new Set([...roleSrc.keys(),...roleTgt.keys()])){
-    const sCnt=roleSrc.get(base)?.size||0;
-    const tCnt=roleTgt.get(base)?.size||0;
-    if(charCount<2||sCnt===0||tCnt===0||(charCount>=3&&(sCnt>1||tCnt>1))){
-     invalidPairBases.add(base);
-    }
-   }
-   const invalidMutBases=new Set();
-   for(const [base,slSet] of roleMut.entries()){
-    if(charCount<2||slSet.size<2)invalidMutBases.add(base);
-   }
-   if(invalidPairBases.size||invalidMutBases.size){
-    for(const cp of charPatches){
-     for(const nt of cp.addTags){
-      const bk=normK(nt.tag);
-      if((nt.role==='source'||nt.role==='target')&&invalidPairBases.has(bk))nt.role='';
-      else if(nt.role==='mutual'&&invalidMutBases.has(bk))nt.role='';
-     }
-    }
-   }
+   const rec=reconcileMultiCharRoles(charPatches,projectedChars.length?projectedChars:curChars,charCount,clearSceneFirst);
+   multiCharWarnings=rec.warnings||[];
   }
 
   /* v5.23.18: V5 camera & visibility conflict auto-pruning */
@@ -1444,7 +1645,7 @@
   return {
    intent,confidence,summary,reply,en,ko,clearSceneFirst,setCast,
    addMainTags,removeMainTags,adjustWeights,ucAdd,ucRemove,charPatches,coords,
-   followUpChips,pendingOptions,
+   followUpChips,pendingOptions,multiCharWarnings,ambiguityLevel:String(raw?.ambiguity_level||'').toLowerCase()||'',
    droppedCount,totalAttemptedTags,guardDropped,coordOrderWarning,weightInflationWarning
   };
  }
@@ -1849,6 +2050,7 @@
     mode:{type:'string',enum:['patch','full']},
     ops:{type:'array',items:{type:'object',additionalProperties:false,required:['target','op'],properties:{target:{type:'string'},op:{type:'string',enum:['add','remove','replace','set_weight']},axis:{type:'string'},tag:{type:'string'},oldTag:{type:'string'},value:{type:'number'},role:{type:'string'}}}},
     confidence:{type:'number'},
+    ambiguity_level:{type:'string',enum:['clear','partial','vague']},
     summary:{type:'string'},
     reply:{type:'string'},
     clearSceneFirst:{type:'boolean'},
@@ -1939,6 +2141,17 @@
    clearSceneFirst:isRebuild
   });
   if(preset==='uc'||preset==='coords'){plan.en='';plan.ko='';plan.reply='';plan.clearSceneFirst=false;}
+  const effAmbiguity=!preset?detectAmbiguityLevel(text,plan.ambiguityLevel):'clear';
+  plan.ambiguityLevel=effAmbiguity;
+  if(effAmbiguity==='vague'&&!store.boldAutoApply&&plan.intent==='edit'&&!opts.fromOrthogonalChip){
+   plan.mode='propose';
+   plan.orthogonalChips=buildOrthogonalAmbiguityChips();
+   plan.preVagueSnapshot={mainTags:(studio.mainTags||[]).map(x=>x.tag),customText:String(store.customText||'')};
+   plan.hint='💡 요청이 포괄적이어서 생성 전 프리뷰로 띄웠어요. 아래 3축 칩으로 방향을 고르거나 바로 적용해 보세요.';
+  }
+  if(Array.isArray(plan.multiCharWarnings)&&plan.multiCharWarnings.length&&!plan.hint){
+   plan.hint='⚠ '+plan.multiCharWarnings[0].message;
+  }
   if(!preset&&intents.speechActHint==='QUESTION'&&plan.intent==='reply'){
    plan.clearSceneFirst=false;plan.setCast=null;plan.en='';plan.ko='';
    plan.addMainTags=[];plan.removeMainTags=[];plan.adjustWeights=[];
@@ -2144,6 +2357,9 @@
     conflicts:[],
     guardDropped:(plan.guardDropped||[]).slice(0,8),
     proposedPatch:{...plan,mode:'edit'},
+    ambiguityLevel:plan.ambiguityLevel||'clear',
+    orthogonalChips:Array.isArray(plan.orthogonalChips)?plan.orthogonalChips.slice(0,3):[],
+    preVagueSnapshot:plan.preVagueSnapshot||null,
     proposeApplied:false,
     reverted:false,
     deltaText:'PROPOSE '+buildCompactDeltaText(plan),
@@ -3567,7 +3783,26 @@
       }
      });
      pWrap.append(pBtn);
+     if(turn.ambiguityLevel==='vague'){
+      const boldBtn=mkBtn(store.boldAutoApply?'⚡ 즉시 과감히 반영: ON':'⚡ 즉시 과감히 반영: OFF','mb522-propose-bold-btn',()=>{
+       store.boldAutoApply=!store.boldAutoApply;
+       saveStore();
+       paintAssistDock();
+       window.rdToast?.(store.boldAutoApply?'모호한 요청도 즉시 과감히 반영할게요':'모호한 요청은 생성 전 프리뷰로 먼저 보여드릴게요','ok');
+      });
+      pWrap.append(boldBtn);
+     }
      aBub.append(pWrap);
+     if(Array.isArray(turn.orthogonalChips)&&turn.orthogonalChips.length){
+      const oRow=mkEl('div','mb5221-followup-row');
+      for(const oc of turn.orthogonalChips){
+       const oBtn=mkBtn('✦ '+oc.label,'mb5221-followup-chip',()=>{
+        runAssistRequest(oc.prompt,{fromOrthogonalChip:true,preVagueSnapshot:turn.preVagueSnapshot||null});
+       });
+       oRow.append(oBtn);
+      }
+      aBub.append(oRow);
+     }
     }
     if(Array.isArray(turn.guardDropped)&&turn.guardDropped.length){
      const gWrap=mkEl('div','mb522-guard-wrap');
@@ -4035,6 +4270,13 @@
   extractPinnedConstraints,
   buildUnifiedUserMessage,
   sanitizeV5ProseQuotes,
+  computeHierarchicalPruneTargets,
+  reconcileMultiCharRoles,
+  getAsymmetricPartnerTag,
+  detectAmbiguityLevel,
+  buildOrthogonalAmbiguityChips,
+  isBoldAutoApply:()=>Boolean(store.boldAutoApply),
+  setBoldAutoApply:(v)=>{store.boldAutoApply=Boolean(v);saveStore();},
   getLastCacheStats:()=>lastTurnCacheStats,
   getLearnedStats:()=>({recipes:readLearnList(LEARN_RECIPES_KEY).length,avoids:readLearnList(LEARN_AVOID_KEY).length}),
   exportLearnedData:()=>({recipes:readLearnList(LEARN_RECIPES_KEY),avoids:readLearnList(LEARN_AVOID_KEY)}),
