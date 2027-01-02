@@ -2357,7 +2357,7 @@
   }
   async function clearAllHistoryCuts(){
     if(busy||histDeletePending)return;
-    const idbAll=await galList();
+    const idbAll=filterHistByScope(await galList());
     const all=idbAll.length?idbAll:histItems.slice();
     if(!all.length){toast("삭제할 히스토리가 없어요");return;}
     const unpinned=all.filter(r=>!r.pinned);
@@ -2374,7 +2374,7 @@
     histDeletePending=true;syncHistBar();
     try{
       await galDelete(unpinned.map(r=>r.id),{keepPinned:true});
-      const remaining=await galList();
+      const remaining=filterHistByScope(await galList());
       histItems=remaining;
       if(remaining.length){
         const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
@@ -2801,11 +2801,22 @@
     }
     return true;
   }
+  function getActiveCutHistScope(){
+    try{return window.MB_CUT_MANGA?.getActiveHistoryScope?.()||null;}catch(_){return null;}
+  }
+  function filterHistByScope(rawList){
+    const scope=getActiveCutHistScope();
+    if(!scope||!scope.roomId)return rawList;
+    return rawList.filter(r=>r?.meta?.cutRoomId===scope.roomId);
+  }
   async function paintHist(){
-    const box=$("rd-nai-hist");if(!box)return;const list=await galList();if(window.rdV30Current&&window.rdV30Current()!=="studio")return;
+    const box=$("rd-nai-hist");if(!box)return;const rawList=await galList();if(window.rdV30Current&&window.rdV30Current()!=="studio")return;
+    const scope=getActiveCutHistScope();
+    const list=scope&&scope.roomId?rawList.filter(r=>r?.meta?.cutRoomId===scope.roomId):rawList;
     histItems=list;
     const total=list.length;
     box.dataset.totalHist=String(total);
+    box.dataset.histScope=scope&&scope.roomId?(scope.roomTitle||"작업실"):"";
     if(document.body.classList.contains("mb5234-hist-open")&&total>histLimit)histLimit=total;
     const items=list.slice(0,histLimit);
     box.hidden=!items.length;
@@ -2850,9 +2861,10 @@
     pruneThumbUrls();
   }
   window.rdNaiLoadAllHist=async()=>{
-    const list=histItems.length?histItems:(await galList());
+    const list=histItems.length?histItems:filterHistByScope(await galList());
     if(list.length>histLimit){histLimit=list.length;await paintHist();}
   };
+  window.rdNaiRefreshHist=()=>paintHist();
   window.rdNaiDeleteCurrentCut=()=>deleteCurrentHistoryCut();
   window.rdNaiClearAllHistory=()=>clearAllHistoryCuts();
   window.rdNaiDeleteHistoryIds=(ids)=>deleteSelectedHistoryCuts(ids);
@@ -3237,7 +3249,7 @@
         const metaShotId=stepState?.shot||document.querySelector("#group-shot .chip.active")?.dataset?.val||"";
         const metaShotLabel=prompt._shotLabel||document.querySelector("#group-shot .chip.active")?.textContent?.trim()||"";
         const chatSnap=window.MB_PROSE_V5?.exportHistorySnapshot?.()||null;
-        const meta={...frozen,...sentPromptMeta(frozen.body),model:body.model,width:body.parameters.width,height:body.parameters.height,steps:body.parameters.steps,scale:body.parameters.scale,sampler:body.parameters.sampler,noise:body.parameters.noise_schedule,rescale:body.parameters.cfg_rescale,seed:requestSeed,refineGroupId:activeGroupId,seedLocked:Boolean(seedLocked),isRefine:Boolean(isRefine),charName:activeCharName,shotId:metaShotId,shotLabel:metaShotLabel,chatSnapshot:chatSnap};
+        const _cutScope=getActiveCutHistScope();const meta={...frozen,...sentPromptMeta(frozen.body),...(_cutScope?{cutRoomId:_cutScope.roomId,cutRoomTitle:_cutScope.roomTitle,cutId:_cutScope.cutId}:{}),model:body.model,width:body.parameters.width,height:body.parameters.height,steps:body.parameters.steps,scale:body.parameters.scale,sampler:body.parameters.sampler,noise:body.parameters.noise_schedule,rescale:body.parameters.cfg_rescale,seed:requestSeed,refineGroupId:activeGroupId,seedLocked:Boolean(seedLocked),isRefine:Boolean(isRefine),charName:activeCharName,shotId:metaShotId,shotLabel:metaShotLabel,chatSnapshot:chatSnap};
         if(plan.projectId)meta.projectId=plan.projectId;
         meta.lineage=plan.lineage||{kind:"root"};
         if(pair)meta.poseShotAB="AB"[index];
@@ -5482,7 +5494,7 @@
         ...(projectId?{projectId}:{}),source:"inpaint",
         ...sentPromptMeta(body),
         model:inpaintModel,width:normW,height:normH,steps:body.parameters.steps,scale:body.parameters.scale,sampler:body.parameters.sampler,noise:body.parameters.noise_schedule,rescale:body.parameters.cfg_rescale,seed,
-        lineage,refineGroupId:refineGroupId||newRefineGroup(),seedLocked:false,isRefine:true,isInpaint:true,
+        lineage,refineGroupId:refineGroupId||newRefineGroup(),seedLocked:false,isRefine:true,isInpaint:true,...(getActiveCutHistScope()?{cutRoomId:getActiveCutHistScope().roomId,cutRoomTitle:getActiveCutHistScope().roomTitle,cutId:getActiveCutHistScope().cutId}:{}),
         charName:cur?.meta?.charName||"",shotId:cur?.meta?.shotId||"",shotLabel:cur?.meta?.shotLabel||""
       };
       let rec;try{rec=await galAdd(blob,meta);rec.saved=true;}catch(e){rec={id:Date.now(),ts:Date.now(),meta,saved:false};toast(e.message,"warn");}

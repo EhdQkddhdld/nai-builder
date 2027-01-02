@@ -701,6 +701,7 @@
   if(roomsEl)roomsEl.hidden=true;
   if(edgeTabEl)edgeTabEl.hidden=true;
   renderBoard();
+  window.rdNaiRefreshHist?.();
   requestAnimationFrame(syncOverlayTop);
  }
 
@@ -721,6 +722,7 @@
   if(roomsEl)roomsEl.hidden=true;
   if(boardEl)boardEl.hidden=true;
   if(edgeTabEl)edgeTabEl.hidden=true;
+  window.rdNaiRefreshHist?.();
   if(opts?.goHome&&typeof window.rdV30Route==='function')window.rdV30Route('home');
  }
 
@@ -781,6 +783,7 @@
   if(roomsEl)roomsEl.hidden=true;
   if(boardEl)boardEl.hidden=true;
   renderCutEdgeTab();
+  window.rdNaiRefreshHist?.();
  }
 
  function returnToBoard(){
@@ -1033,16 +1036,22 @@
   let rawContent='';
   const sharedCall=window.rdCallOpenRouterChat||window.MB_PROSE_V5?.callOpenRouterChat;
   if(typeof sharedCall==='function'){
-   const resp=await sharedCall({
-    cfg,
-    messages,
+   const histLines=(history||[])
+    .filter(m=>m&&!m.isError&&String(m.content||'').trim())
+    .slice(-6)
+    .map(m=>(m.role==='assistant'?'Assistant: ':'User: ')+String(m.content).trim());
+   const userPayload=[ctxLine,...histLines,'User: '+String(userText||'').trim()].join('\n');
+   const resp=await sharedCall(cfg,{
+    system:sys,
+    user:userPayload,
     temperature:0.35,
     maxTokens:520,
     timeoutMs:30000,
-    jsonSchema:CAST_CUSTOM_JSON_SCHEMA,
+    jsonMode:'json',
+    jsonSchema:CAST_CUSTOM_JSON_SCHEMA.schema,
     signal
    });
-   rawContent=String(resp?.text||resp?.content||'').trim();
+   rawContent=String(typeof resp==='string'?resp:(resp?.text||resp?.content||'')).trim();
   }else{
    const ac=new AbortController();
    const onAbort=()=>ac.abort();
@@ -1146,6 +1155,26 @@
   return [];
  }
 
+ function makeSendIcon(){
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('width','17');
+  svg.setAttribute('height','17');
+  svg.setAttribute('fill','none');
+  svg.setAttribute('stroke','currentColor');
+  svg.setAttribute('stroke-width','2.2');
+  svg.setAttribute('stroke-linecap','round');
+  svg.setAttribute('stroke-linejoin','round');
+  svg.setAttribute('aria-hidden','true');
+  const p1=document.createElementNS(NS,'path');
+  p1.setAttribute('d','M22 2L11 13');
+  const p2=document.createElementNS(NS,'path');
+  p2.setAttribute('d','M22 2L15 22L11 13L2 9L22 2Z');
+  svg.append(p1,p2);
+  return svg;
+ }
+
  function openCastModal(editId,opts){
   if(castModalEl&&castModalEl.isConnected)castModalEl.remove();
   const list=loadSharedCast();
@@ -1247,7 +1276,7 @@
   const aiInp=el('input','mb524-inp mb524-inp-sm mb524-ai-inp');
   aiInp.type='text';
   aiInp.placeholder='예: 흑발 뿔테안경 흰 셔츠 남캐 / 검은 코트 단발로 변경';
-  const aiSendBtn=btn('커마 요청','mb524-ai-send',async()=>{
+  const aiSendBtn=btn('','mb524-ai-send',async()=>{
    const txt=aiInp.value.trim();
    if(!txt){aiInp.focus();return;}
    const selObj=selectedCharId?catalog.find(c=>c.id===selectedCharId):null;
@@ -1255,7 +1284,7 @@
    try{aiAbortCtrl?.abort();}catch(_){}
    aiAbortCtrl=new AbortController();
    aiSendBtn.disabled=true;
-   aiSendBtn.textContent='생성 중…';
+   aiSendBtn.textContent='…';
    const histSnapshot=chatHistory.filter(m=>!m.isError&&String(m.content||'').trim());
    chatHistory.push({role:'user',content:txt,display:txt});
    aiInp.value='';
@@ -1285,13 +1314,16 @@
    }finally{
     if(mySeq===aiReqSeq&&ov.isConnected){
      aiSendBtn.disabled=false;
-     aiSendBtn.textContent='커마 요청';
+     aiSendBtn.replaceChildren(makeSendIcon());
     }
    }
   });
   aiInp.addEventListener('keydown',e=>{
    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSendBtn.click();}
   });
+  aiSendBtn.replaceChildren(makeSendIcon());
+  aiSendBtn.setAttribute('aria-label','커마 요청 전송');
+  aiSendBtn.title='커마 요청 전송';
   aiInpRow.append(aiInp,aiSendBtn);
   aiSec.append(aiLog,aiInpRow);
   form.append(aiSec);
@@ -1506,14 +1538,14 @@
   const aiInp=el('input','mb524-inp mb524-inp-sm mb524-ai-inp');
   aiInp.type='text';
   aiInp.placeholder='예: 검은 트렌치코트에 단발로 바꿔줘, 안경 추가';
-  const aiSendBtn=btn('커마 요청','mb524-ai-send',async()=>{
+  const aiSendBtn=btn('','mb524-ai-send',async()=>{
    const txt=aiInp.value.trim();
    if(!txt){aiInp.focus();return;}
    const mySeq=++aiReqSeq;
    try{aiAbortCtrl?.abort();}catch(_){}
    aiAbortCtrl=new AbortController();
    aiSendBtn.disabled=true;
-   aiSendBtn.textContent='생성 중…';
+   aiSendBtn.textContent='…';
    const histSnapshot=chatHistory.filter(m=>!m.isError&&String(m.content||'').trim());
    chatHistory.push({role:'user',content:txt,display:txt});
    aiInp.value='';
@@ -1543,13 +1575,16 @@
    }finally{
     if(mySeq===aiReqSeq&&ov.isConnected){
      aiSendBtn.disabled=false;
-     aiSendBtn.textContent='커마 요청';
+     aiSendBtn.replaceChildren(makeSendIcon());
     }
    }
   });
   aiInp.addEventListener('keydown',e=>{
    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSendBtn.click();}
   });
+  aiSendBtn.replaceChildren(makeSendIcon());
+  aiSendBtn.setAttribute('aria-label','커마 요청 전송');
+  aiSendBtn.title='커마 요청 전송';
   aiInpRow.append(aiInp,aiSendBtn);
   aiSec.append(aiLog,aiInpRow);
   form.append(aiSec);
@@ -2262,8 +2297,7 @@
   edgeTabEl.classList.toggle('is-done',Boolean(cut?.confirmed));
   edgeTabEl.replaceChildren(
    el('span','mb524-edge-chev','›'),
-   el('span','mb524-edge-cnt',(idx+1)+'컷'),
-   cut?.confirmed?el('span','mb524-edge-ok','✓'):el('span','mb524-edge-tot','/'+room.cuts.length)
+   el('span','mb524-edge-cnt',cut?.confirmed?((idx+1)+'✓'):((idx+1)+'/'+room.cuts.length))
   );
  }
 
@@ -2523,6 +2557,12 @@
   inferCastSheetMale,
   loadStore,
   loadProject:()=>getActiveRoom(loadStore()),
+  getActiveHistoryScope:()=>{
+   const st=loadStore();
+   if(!st.active||st.view!=='cut')return null;
+   const rm=getActiveRoom(st);
+   return rm?{roomId:rm.id,roomTitle:rm.title||'',cutId:rm.activeCutId||''}:null;
+  },
   handleModalBack,
   handleViewBack,
   prepareForSave,

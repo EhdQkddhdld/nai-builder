@@ -305,9 +305,19 @@ test('14. Batch 2 & 3 Cut-Manga, ARIA, 2-tap cut delete, observer disconnect, an
   assert(codexSrc.includes("SHARED_CAST_BACKUP_KEY='mb_shared_cast_sheets_v1'"), 'backup must include mb_shared_cast_sheets_v1');
 });
 
+test('15. v5.24.8 Cut-Manga AI 2-arg call, icon send button, mirror edge tab, and per-room history scope', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const galSrc = fs.readFileSync('src/modules/nai-gallery.js', 'utf8');
+  assert(cutSrc.includes('await sharedCall(cfg,{'), 'requestAiCastCustomize must call sharedCall(cfg, opts) with 2 args');
+  assert(cutSrc.includes('function makeSendIcon'), 'AI cast customizer send button must use SVG icon');
+  assert(cutSrc.includes('getActiveHistoryScope:'), 'MB_CUT_MANGA must expose getActiveHistoryScope');
+  assert(galSrc.includes('function filterHistByScope'), 'nai-gallery must scope history per Cut-Manga workroom');
+  assert(galSrc.includes('window.rdNaiRefreshHist=()=>paintHist()'), 'nai-gallery must expose rdNaiRefreshHist');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 14 v5.24.7 regression tests PASSED.`);
+console.log(`All 15 v5.24.8 regression tests PASSED.`);
