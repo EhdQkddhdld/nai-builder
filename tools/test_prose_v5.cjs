@@ -1059,6 +1059,13 @@ test('59. [P2-2 & P2-3] 12-tab aiQuery hygiene & Cut-Manga cast customizer stric
   assert(cmSrc.includes('STRICT CHARACTER-ONLY SCOPE:') && cmSrc.includes("if(/^1girl$/i.test(t))t='girl';") && cmSrc.includes('if(cleanUc.length>=5)break;'), 'cut-manga cast customizer must enforce character-only scope, normalize 1girl/1boy, and cap UC at 5');
 });
 
+test('60. v5.25.13 Inline cast sheet keeps all active catalog slot characters visible across slot switches', () => {
+  const cmSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  assert(cmSrc.includes('const activeChars=Array.isArray(opts?.activeChars)') && cmSrc.includes('for(const ac of visibleActiveChars){'), 'renderInlineCastSheets must render all visibleActiveChars across slots');
+  assert(wsSrc.includes('const liveSlots=api401?.getCastSlots?.()||slots;') && wsSrc.includes('activeChars.push({') && wsSrc.includes('activeChars\n          }'), 'workspace syncActiveBar must pass all catalog-selected slots as activeChars');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {

@@ -7451,36 +7451,48 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
        const unifiedCard=node('div',null,'mb524-char-unified-card mb524-single-cast-card');
        const syncActiveBar=()=>{
         unifiedCard.replaceChildren();
-        const cid=codexSlot.charId||'';
-        const ch=cid?catalog[cid]:null;
-        const rawName=ch?.name||(cid?allChars.find(c=>c.dataset.val===cid)?.textContent?.trim()?.split('\n')[0]:'');
-        const cName=String(rawName||'').replace(/\s*\([^)]*\)/,'').trim();
+        const liveSlots=api401?.getCastSlots?.()||slots;
+        const activeChars=[];
+        const seenAc=new Set();
+        for(let sIdx=0;sIdx<liveSlots.length;sIdx++){
+         const sl=liveSlots[sIdx];
+         const cid=sl?.charId||'';
+         if(!cid)continue;
+         const ch=catalog[cid]||null;
+         const rawName=ch?.name||(allChars.find(c=>c.dataset.val===cid)?.textContent?.trim()?.split('\n')[0]||'');
+         const cName=String(rawName||'').replace(/\s*\([^)]*\)/,'').trim();
+         if(!cName||seenAc.has(cid+':'+sIdx))continue;
+         seenAc.add(cid+':'+sIdx);
+         const capIdx=sIdx;
+         activeChars.push({
+          charId:cid,
+          slotIdx:capIdx,
+          name:cName,
+          hasCustom:Boolean(
+           (typeof api401?.getCastSlotTagStrings==='function'&&api401.getCastSlotTagStrings(capIdx)?.length)||
+           (typeof api401?.getCastSlotUcStrings==='function'&&api401.getCastSlotUcStrings(capIdx)?.length)
+          ),
+          onAiCustom:()=>{
+           window.MB_CUT_MANGA?.openSlotAiCustomModal?.(capIdx,{
+            charId:cid||'',
+            charName:cName||'',
+            onApplied:()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});}
+           });
+          },
+          onClear:()=>{
+           if(batch()||busy())return;
+           api401?.setCastSlotChar?.(capIdx,'');
+           queueMicrotask(()=>{mb332AfterSelect();refreshSlotLabels();syncActiveBar();syncSkinBar();paintCharGrid();});
+          }
+         });
+        }
         if(typeof window.MB_CUT_MANGA?.renderInlineCastSheets==='function'){
          window.MB_CUT_MANGA.renderInlineCastSheets(
           unifiedCard,
           ()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});},
           {
            singleBar:true,
-           activeChar:cName?{
-            charId:cid,
-            name:cName,
-            hasCustom:Boolean(
-             (typeof api401?.getCastSlotTagStrings==='function'&&api401.getCastSlotTagStrings(codexIdx)?.length)||
-             (typeof api401?.getCastSlotUcStrings==='function'&&api401.getCastSlotUcStrings(codexIdx)?.length)
-            ),
-            onAiCustom:()=>{
-             window.MB_CUT_MANGA?.openSlotAiCustomModal?.(codexIdx,{
-              charId:cid||'',
-              charName:cName||'',
-              onApplied:()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});}
-             });
-            },
-            onClear:()=>{
-             if(batch()||busy())return;
-             api401?.setCastSlotChar?.(codexIdx,'');
-             queueMicrotask(()=>{mb332AfterSelect();refreshSlotLabels();syncActiveBar();syncSkinBar();paintCharGrid();});
-            }
-           }:null
+           activeChars
           }
          );
         }
