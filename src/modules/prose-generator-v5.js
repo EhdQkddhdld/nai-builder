@@ -3449,7 +3449,8 @@
    const hasScene=Boolean((stState.mainTags&&stState.mainTags.length)||String(store.customText||'').trim());
    const hasChat=Boolean(store.chatLog?.length||store.chatHistory?.length||String(store.dirInput||'').trim());
    const hasImage=Boolean(window.rdNai?.getCurUrl?.()||hasRenderedStageImg());
-   if(!hasStyle&&!hasChar&&!hasScene&&!hasChat&&!hasImage&&!undoneBubbleStack.length){
+   const hasCastSheets=Boolean((window.MB_CUT_MANGA?.loadSharedCast?.()||[]).length);
+   if(!hasStyle&&!hasChar&&!hasScene&&!hasChat&&!hasImage&&!hasCastSheets&&!undoneBubbleStack.length){
     window.rdToast?.('이미 새 작업 상태예요','warn');
     return;
    }
@@ -3457,12 +3458,13 @@
    pendingTurn=null;
    undoneBubbleStack=[];
    clearSelectedFollowups();
-   const undoBefore=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot(['mb_tab_tags_v1','mb_cast_slots_v1','mb_custom_chips_active_v1','rd_v5_prose_studio_v1']):null;
+   const undoBefore=typeof window.captureUndoSnapshot==='function'?window.captureUndoSnapshot(['mb_tab_tags_v1','mb_cast_slots_v1','mb_custom_chips_active_v1','rd_v5_prose_studio_v1','mb_shared_cast_sheets_v1']):null;
    const doReset=()=>{
     window.resetAllSelections?.();
     window.rdMb401Codex?.clearActiveCustom?.();
     window.rdMb401Codex?.clearTabTags?.();
     window.rdMb401Codex?.resetCastSlots?.();
+    window.MB_CUT_MANGA?.clearSharedCast?.();
    };
    if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(doReset);
    else doReset();

@@ -3566,6 +3566,7 @@
   openRoomModal,
   renderInlineCastSheets,
   loadSharedCast,
+  clearSharedCast:()=>{saveSharedCast([]);if(boardEl&&!boardEl.hidden)renderBoard();if(drawerEl&&!drawerEl.hidden)renderCutDrawer();},
   upsertCastSheet,
   applyCastSheetToSlot,
   applyCastSheetsToStudio,

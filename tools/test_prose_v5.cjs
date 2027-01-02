@@ -1066,6 +1066,17 @@ test('60. v5.25.13 Inline cast sheet keeps all active catalog slot characters vi
   assert(wsSrc.includes('const liveSlots=api401?.getCastSlots?.()||slots;') && wsSrc.includes('activeChars.push({') && wsSrc.includes('activeChars\n          }'), 'workspace syncActiveBar must pass all catalog-selected slots as activeChars');
 });
 
+test('61. v5.25.14 Legacy top cast bar hidden in aiQuickOnly & catalog pills multi-toggle into 인물 시트', () => {
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  assert(wsSrc.includes('const hideCastBar=Boolean(aiQuickOnly);'), 'Legacy top cast bar must stay hidden in aiQuickOnly even with 2+ characters');
+  assert(wsSrc.includes('const hitIdx=live.findIndex(sl=>sl&&sl.charId===cid);') && wsSrc.includes("if(api401?.addCastSlot?.('female')){"), 'Catalog pills in aiQuickOnly must multi-toggle add/remove slots directly');
+  assert(wsSrc.includes('const isCharSelected=id=>aiQuickOnly?selectedCharIds.has(id):(id===activeSlot.charId);'), 'Catalog grid sorting must highlight all selected slot characters');
+  const cmSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  assert(cmSrc.includes('clearSharedCast:()=>{saveSharedCast([]);'), 'MB_CUT_MANGA must expose clearSharedCast');
+  assert(wsSrc.includes('window.MB_CUT_MANGA?.clearSharedCast?.();') && pgSrc.includes('window.MB_CUT_MANGA?.clearSharedCast?.();'), 'Both scene reset and 새 작업 reset must clear custom cast sheets');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
