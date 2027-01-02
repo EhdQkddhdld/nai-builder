@@ -323,9 +323,17 @@ test('16. v5.24.9 Cast pill tap-name-to-customize and corner sparkle badge', () 
   assert(wsSrc.includes("hasCustom:Boolean("), 'workspace-v30 must pass hasCustom to activeChar');
 });
 
+test('17. v5.24.10 bright Cut-Manga hero & zero-glitch overlay entry sync', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(cssSrc.includes('#5B43D6'), 'Cut-Manga home hero must use brightened violet-indigo gradient');
+  assert(cssSrc.includes('body.rd-v30.mb524-cut-board-open #rd-nai-modal .mb313-media'), 'Studio canvas must be hidden while Workrooms/Board overlay is open');
+  assert(cutSrc.includes('mb524TopObs') && cutSrc.includes('ResizeObserver'), 'appbar ResizeObserver must keep overlay top synchronized');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 16 v5.24.9 regression tests PASSED.`);
+console.log(`All 17 v5.24.10 regression tests PASSED.`);
