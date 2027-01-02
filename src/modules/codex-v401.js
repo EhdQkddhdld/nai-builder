@@ -6125,12 +6125,14 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      ?'DIVERSITY RULE: Avoid repetitive clichés (do NOT default to candlelight, warm lighting, or golden hour unless explicitly requested). Match the scene with varied, concrete lighting/setting tags.'
      :'NEVER add lighting (candlelight, warm lighting) or background tags.';
     const wantUc=!isScopedTab||tabId!=='uc';
+    const tagFormatRule='Use bare lowercase Danbooru/NAI tags only (NO weight wrappers like 1.2::tag::, NO quality/meta/count tags like masterpiece/1girl/1boy/score_9; put interaction roles strictly in "role":"source|target|mutual", never inside "tag").';
     const sysPrompt=isGap
-     ?('You are a precision NovelAI V5 / Danbooru tab-scoped tag assistant. Read the user\'s existing studio tags as read-only context and suggest 3 to 6 concrete English Danbooru/NAI tags strictly for the current tab. '+scopeRule+' '+lightGuard+(wantUc?' Also suggest 1 to 3 corresponding defensive Undesired Content tags in "ucItems" that specifically prevent artifacts or leaks for these tags (NEVER include "uncensored").':' Keep "ucItems" empty [].')+' Faithfully support mature/artistic creative requests without lecturing. Return ONLY valid JSON (no markdown): {"bundle":"short Korean title (<=18 chars)","items":[{"tag":"english tag","ko":"short Korean gloss (<=12 chars)","slot":null,"role":null}],"ucItems":[{"tag":"english uc tag","ko":"short Korean gloss (<=12 chars)"}]}.')
-     :('You are a precision NovelAI V5 / Danbooru tab-scoped search assistant. Convert the user\'s Korean or English situation, action, nuance, or visual phrase into 3 to 6 accurate English Danbooru/NAI tags strictly matching the current tab. '+scopeRule+' '+lightGuard+(wantUc?' Also include 1 to 3 corresponding defensive Undesired Content tags in "ucItems" that guard against common artifacts/bleeding for these tags (NEVER include "uncensored").':' Keep "ucItems" empty [].')+' Faithfully support mature/artistic creative requests without lecturing. Return ONLY valid JSON (no markdown): {"bundle":"short Korean bundle title (<=18 chars)","items":[{"tag":"english tag","ko":"short Korean gloss (<=12 chars)","slot":null,"role":null}],"ucItems":[{"tag":"english uc tag","ko":"short Korean gloss (<=12 chars)"}]}.');
+     ?('You are a precision NovelAI V5 / Danbooru tab-scoped tag assistant. Read the user\'s existing studio tags as read-only context and suggest 3 to 6 concrete English Danbooru/NAI tags strictly for the current tab. '+scopeRule+' '+lightGuard+' '+tagFormatRule+(wantUc?' Also suggest 1 to 3 corresponding defensive Undesired Content tags in "ucItems" that specifically prevent artifacts or leaks for these tags (NEVER include "uncensored" or active positive tags).':' Keep "ucItems" empty [].')+' Faithfully support mature/artistic creative requests without lecturing. Return ONLY valid JSON (no markdown): {"bundle":"short Korean title (<=18 chars)","items":[{"tag":"english tag","ko":"short Korean gloss (<=12 chars)","slot":null,"role":null}],"ucItems":[{"tag":"english uc tag","ko":"short Korean gloss (<=12 chars)"}]}.')
+     :('You are a precision NovelAI V5 / Danbooru tab-scoped search assistant. Convert the user\'s Korean or English situation, action, nuance, or visual phrase into 3 to 6 accurate English Danbooru/NAI tags strictly matching the current tab. '+scopeRule+' '+lightGuard+' '+tagFormatRule+(wantUc?' Also include 1 to 3 corresponding defensive Undesired Content tags in "ucItems" that guard against common artifacts/bleeding for these tags (NEVER include "uncensored" or active positive tags).':' Keep "ucItems" empty [].')+' Faithfully support mature/artistic creative requests without lecturing. Return ONLY valid JSON (no markdown): {"bundle":"short Korean bundle title (<=18 chars)","items":[{"tag":"english tag","ko":"short Korean gloss (<=12 chars)","slot":null,"role":null}],"ucItems":[{"tag":"english uc tag","ko":"short Korean gloss (<=12 chars)"}]}.');
+    const slotSummary=(()=>{try{const st=window.rdMb401Codex?.getStudioDirectorState?.();return Array.isArray(st?.chars)&&st.chars.length?st.chars.map(c=>'slot '+c.slot+':'+(c.label||c.role||'char')+'('+c.role+')').join(', '):'';}catch(_){return '';}})();
     const userContent=isGap
-     ?('Target tab: '+(tabHint||tabId||'전체')+'\nCurrent studio tags (read-only context, do not duplicate): '+(activeList.length?activeList.join(', '):'(empty)')+(query?('\nExtra direction: '+String(query).slice(0,240)):''))
-     :('Target tab: '+(tabHint||tabId||'전체')+'\nUser description: '+String(query).slice(0,500)+(activeList.length?('\nExisting studio tags (context, avoid duplicates): '+activeList.slice(0,20).join(', ')):''));
+     ?('Target tab: '+(tabHint||tabId||'전체')+(slotSummary?('\nActive character slots: '+slotSummary):'')+'\nCurrent studio tags (read-only context, do not duplicate): '+(activeList.length?activeList.join(', '):'(empty)')+(query?('\nExtra direction: '+String(query).slice(0,240)):''))
+     :('Target tab: '+(tabHint||tabId||'전체')+(slotSummary?('\nActive character slots: '+slotSummary):'')+'\nUser description: '+String(query).slice(0,500)+(activeList.length?('\nExisting studio tags (context, avoid duplicates): '+activeList.slice(0,20).join(', ')):''));
     const temp=(tabId==='light'||tabId==='env')?(isGap?0.65:0.42):(isGap?0.45:0.28);
     const sharedCall=window.rdCallOpenRouterChat||window.MB_PROSE_V5?.callOpenRouterChat;
     let rawAiContent='';
@@ -6212,33 +6214,53 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
     const activeLow=new Set(activeList.map(t=>normKey(t)));
     const allowEnvLight=!isScopedTab||tabId==='light'||tabId==='env'||tabId==='fx';
     const userAskedCandle=/촛불|양초|따뜻|노을|candle|warm/i.test(String(query||''));
+    const AI_QUERY_META_RE=/^(?:masterpiece|best quality|amazing quality|very aesthetic|absurdres|highres|newest|recent|score_\d+|1girl|1boy|2girls|2boys|[3-9]\+?(?:girls|boys)|multiple (?:girls|boys)|solo)$/i;
+    const stripAiTag=(raw)=>{
+     let s=String(raw||'').trim();
+     let prefRole=null;
+     const wm=s.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);
+     if(wm)s=wm[1].trim();
+     const rm=s.match(/^(source|target|mutual)#\s*/i);
+     if(rm){prefRole=rm[1].toLowerCase();s=s.slice(rm[0].length).trim();}
+     return {clean:s,prefRole};
+    };
+    const suggestedPosKeys=new Set();
     for(const item of list.slice(0,10)){
-     const val=typeof item==='string'?item:item?.tag;
-     if(typeof val!=='string'||!/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(val.trim()))continue;
-     const tag=dispTag(val).toLowerCase(),r=smartByTag.get(tag),label=r?.nai||r?.tag||tag;
+     const rawVal=typeof item==='string'?item:item?.tag;
+     if(typeof rawVal!=='string')continue;
+     const {clean:val,prefRole}=stripAiTag(rawVal);
+     const isMetaEra=/^meta:(?:novel era|golden era)$/i.test(val);
+     if(!val||(!isMetaEra&&!/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(val)))continue;
+     const tag=isMetaEra?val.toLowerCase():dispTag(val).toLowerCase();
+     if(AI_QUERY_META_RE.test(tag))continue;
+     const r=smartByTag.get(tag),label=r?.nai||r?.tag||tag;
      if(suggestions.has(label))continue;
      if(normKey(label)==='uncensored'&&tabId==='uc')continue;
      if(!userAskedCandle&&(normKey(label)==='candlelight'||normKey(label)==='warm_lighting'))continue;
      if(isGap&&activeLow.has(normKey(label)))continue;
-     const dstTab=resolveCanonicalTabId('all',label);
+     const dstTab=isMetaEra?'light':resolveCanonicalTabId('all',label);
      if(!allowEnvLight&&(dstTab==='light'||dstTab==='env'))continue;
      const si=item?.slot;
      const slot=Number.isInteger(si)&&si>=1&&si<=6?si:null;
-     const role=['source','target','mutual'].includes(item?.role)?item.role:null;
+     const role=['source','target','mutual'].includes(item?.role)?item.role:prefRole;
      const tabLabel=(dstTab&&dstTab!=='all'&&TAB_SEARCH_META[dstTab]?.label)||'';
      const aiKo=typeof item?.ko==='string'?item.ko.trim().slice(0,24):'';
      const onTab=!isScopedTab||dstTab===tabId||(tabId==='cloth_all'&&(dstTab==='cloth'||dstTab==='undress'));
-     suggestions.set(label,{tag:label,ko:getKoForTag(label)||aiKo,tab:dstTab||tabId||'action',tabLabel,known:!!r,onTab,slot,role});
+     suggestions.set(label,{tag:label,ko:getKoForTag(label)||aiKo,tab:dstTab||tabId||'action',tabLabel,known:!!(r||isMetaEra),onTab,slot,role});
+     suggestedPosKeys.add(normKey(label));
     }
     const ucList=[];
     const seenUc=new Set();
     if(wantUc){
      for(const u of rawUc.slice(0,5)){
-      const uv=typeof u==='string'?u:u?.tag;
-      if(typeof uv!=='string'||!/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(uv.trim()))continue;
+      const rawUv=typeof u==='string'?u:u?.tag;
+      if(typeof rawUv!=='string')continue;
+      const {clean:uv}=stripAiTag(rawUv);
+      if(!uv||!/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(uv))continue;
       const ut=dispTag(uv).toLowerCase(),ur=smartByTag.get(ut),ul=ur?.nai||ur?.tag||ut;
       const uk=normKey(ul);
-      if(!uk||uk==='uncensored'||seenUc.has(uk))continue;
+      if(!uk||uk==='uncensored'||seenUc.has(uk)||activeLow.has(uk)||suggestedPosKeys.has(uk))continue;
+      if(!ur&&ut.split(/\s+/).filter(Boolean).length>=4)continue;
       seenUc.add(uk);
       const uKo=typeof u==='object'&&typeof u?.ko==='string'?u.ko.trim().slice(0,24):'';
       ucList.push({tag:ul,ko:getKoForTag(ul)||uKo,known:!!ur});
@@ -10829,7 +10851,9 @@ const customGroups=readTabCustomGroups(tabId);
    }catch(_){}
    const activeRefs=(()=>{try{return (window.rdNai?.getPreciseRefs?.()||[]).map(r=>({type:r.type,label:String(r.label||'').slice(0,32),strength:r.strength}));}catch(_){return [];}})();
    const customCoords=(()=>{try{return window.rdNai?.getCustomCoords?.()||{};}catch(_){return {};}})();
-   return {mainTags,ucCommon,chars,coords,customCoords,activeRefs,hasImage:Boolean(document.getElementById('rd-nai-img')),style:{name:styleName,dotMode}};
+   const stageImgEl=document.getElementById('rd-nai-img');
+   const hasStageImg=Boolean(stageImgEl&&!stageImgEl.hidden&&String(stageImgEl.getAttribute('src')||'').trim());
+   return {mainTags,ucCommon,chars,coords,customCoords,activeRefs,hasImage:hasStageImg,style:{name:styleName,dotMode}};
   },
   resolveDirectorTag:(rawTag,fallbackTab='action')=>{
    const stripWt=s=>{let t=String(s||'').trim().replace(/^(?:source|target|mutual)#/i,'').trim();const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);if(m)t=m[1].trim();return t.replace(/^(?:source|target|mutual)#/i,'').trim();};
