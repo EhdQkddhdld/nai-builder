@@ -79,7 +79,7 @@ function createProseHarness() {
   };
   const instrumented = proseSrc.replace(
     /const api=\{/,
-    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary };\n const api={'
+    'window.__testProseInternals = { normalizeUnifiedPlan, classifyRequestIntents, sanitizeChatLog, buildSlimStudioContext, parseAiReplyBlocks, trimProseSentenceBoundary, STATIC_UNIFIED_SYSTEM_PROMPT, inferStaticModelProfile, applyUnifiedDeltaPatch, extractPinnedConstraints, buildUnifiedUserMessage, sanitizeV5ProseQuotes };\n const api={'
   );
   vm.runInNewContext(instrumented, sandbox, { filename: 'prose-generator-v5.js' });
   return {
@@ -340,9 +340,92 @@ test('18. v5.25.0 Cut-Manga speech-bubble & narration drag editor + composite re
   assert(cssSrc.includes('.mb524-bub-canvas'), 'Speech-bubble canvas CSS must exist');
 });
 
+
+test('19. v5.25.1 STATIC_UNIFIED_SYSTEM_PROMPT byte-immutability & OpenRouter cache_control/session_id', () => {
+  const crypto = require('crypto');
+  const sys = h.STATIC_UNIFIED_SYSTEM_PROMPT;
+  assert(typeof sys === 'string' && sys.length >= 1000, 'STATIC_UNIFIED_SYSTEM_PROMPT must be non-empty static string');
+  assert(!/\$\{/.test(sys), 'STATIC_UNIFIED_SYSTEM_PROMPT must contain zero dynamic interpolation');
+  const h1 = crypto.createHash('sha256').update(sys, 'utf8').digest('hex');
+  const h2 = crypto.createHash('sha256').update(h.STATIC_UNIFIED_SYSTEM_PROMPT, 'utf8').digest('hex');
+  assert.strictEqual(h1, h2, 'STATIC_UNIFIED_SYSTEM_PROMPT SHA-256 must be byte-immutable');
+  assert(proseSrc.includes('cache_control:{type:\'ephemeral\'}'), 'OpenRouter cache_control ephemeral breakpoint must exist');
+  assert(proseSrc.includes('bodyObj.session_id=sid'), 'OpenRouter Sticky Routing session_id must exist');
+  assert(proseSrc.includes('cache_read_input_tokens'), 'usage tracker must capture cache_read_input_tokens');
+  assert(h.inferStaticModelProfile('google/gemini-2.5-flash').explicitCacheControl === true, 'Gemini profile must enable explicitCacheControl');
+});
+
+test('20. v5.25.1 Data-first XML user message ordering (<studio_state>.. before <user_request>)', () => {
+  const msg = h.buildUnifiedUserMessage({
+    activeModeTag: 'EDIT',
+    proseModeHint: '[PROSE_MODE]: ON',
+    intents: { allowEnvLight: false, allowCandle: false, allowCloth: false, wantsTextRender: false },
+    speechActHint: 'DIRECTIVE',
+    slimState: { mainTags: [{ tag: 'night' }] },
+    cutContinuity: { cutIndex: 2, scene_bible: { cast: [] } },
+    pinnedConstraints: ['LOCK_STYLE: Anime', 'USER_RULE: 머리카락 색은 유지해줘'],
+    compressedHist: 'T1 [EDIT] U:"밤으로" -> night',
+    userRequest: '시선만 정면으로 바꿔줘'
+  });
+  const iMode = msg.indexOf('<mode_constraints>');
+  const iState = msg.indexOf('<studio_state>');
+  const iCut = msg.indexOf('<cut_continuity>');
+  const iPin = msg.indexOf('<pinned_constraints>');
+  const iHist = msg.indexOf('<session_history>');
+  const iReq = msg.indexOf('<user_request>');
+  assert(iMode >= 0 && iState > iMode && iCut > iState && iPin > iCut && iHist > iPin && iReq > iHist, 'XML blocks must be ordered data-first, <user_request> last');
+});
+
+test('21. v5.25.1 Slot/axis-anchored delta patch preserves untouched slots 100%', () => {
+  const patched = h.applyUnifiedDeltaPatch({
+    intent: 'edit',
+    mode: 'patch',
+    summary: '슬롯2 표정만 변경',
+    reply: '슬롯 2 표정만 바꿨어요.',
+    ops: [
+      { target: 'slot:2', op: 'replace', axis: 'expression', oldTag: 'serious', tag: 'smile' },
+      { target: 'main', op: 'set_weight', axis: 'lighting', tag: 'moonlight', value: 1.25 },
+      { target: 'slot:2:uc', op: 'add', tag: 'angry' }
+    ]
+  }, { chars: [{ slot: 1 }, { slot: 2 }] });
+  assert(patched.chars.length === 1 && patched.chars[0].slot === 2, 'Untouched slot 1 must not be modified');
+  assert(patched.chars[0].removeTags.includes('serious'), 'slot 2 oldTag must be in removeTags');
+  assert(patched.chars[0].addTags.some(x => x.tag === 'smile'), 'slot 2 new tag must be in addTags');
+  assert(patched.chars[0].ucAdd.includes('angry'), 'slot:2:uc must populate chars[].ucAdd');
+  assert(patched.adjustWeights.some(w => w.tag === 'moonlight' && w.value === 1.25), 'main set_weight must populate adjustWeights');
+});
+
+test('22. v5.25.1 22-turn compaction preserves <pinned_constraints> from early turns', () => {
+  const logs = [];
+  logs.push({ u: '화풍과 은발 머리는 절대 바꾸지 마', mode: 'edit', s: 'locked' });
+  logs.push({ u: '배경에 안개는 넣지 마', mode: 'edit', s: 'no fog' });
+  for (let i = 0; i < 25; i++) logs.push({ u: `일반 포즈 수정 ${i}`, mode: 'edit', s: `edit ${i}` });
+  const pinned = h.extractPinnedConstraints(logs, { style: { name: 'Blue Archive' }, activeRefs: [{ id: 'r1' }] });
+  assert(pinned.some(x => x.includes('Blue Archive')), 'style lock must be pinned');
+  assert(pinned.some(x => x.includes('reference image')), 'activeRefs suppression must be pinned');
+  assert(pinned.some(x => x.includes('절대 바꾸지 마')), 'Turn-1 user lock must survive 22-turn compaction');
+  assert(pinned.some(x => x.includes('넣지 마')), 'Turn-2 negative ban must survive 22-turn compaction');
+});
+
+test('23. v5.25.1 V5 no-quotes prose sanitizer strips raw quotes unless wantsTextRender=true', () => {
+  const cleaned = h.sanitizeV5ProseQuotes('A girl says "Hello!" while smiling softly.', false);
+  assert(!/["“”]/.test(cleaned) && cleaned.includes('Hello!'), 'Raw double quotes must be stripped when wantsTextRender=false');
+  const kept = h.sanitizeV5ProseQuotes('A neon sign reading "OPEN" glows in the rain.', true);
+  assert(kept.includes('"OPEN"'), 'Quotes must be preserved when wantsTextRender=true');
+});
+
+test('24. v5.25.1 Cut-Manga 2-tier continuity (Scene Bible + Prev Cut Delta), V4.5 512 T5 guard & targeted bubble UC', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  assert(cutSrc.includes('function buildCutContinuityContext('), 'buildCutContinuityContext must exist');
+  assert(cutSrc.includes('function analyzeCutPromptGuards('), 'analyzeCutPromptGuards must exist');
+  assert(cutSrc.includes("const TARGETED_BUBBLE_UC=['speech bubble','dialogue','comic text','thought bubble']"), 'Targeted bubble UC array must be defined');
+  assert(cutSrc.includes("const TARGETED_BUBBLE_NEG_EMPHASIS='-1::speech bubble::'"), 'Targeted negative emphasis must be defined');
+  assert(cutSrc.includes('V45_T5_OVERFLOW') && cutSrc.includes('UC_PRESET_CONFLICT'), 'V4.5 T5 overflow and UC preset conflict warnings must exist');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 18 v5.25.0 regression tests PASSED.`);
+console.log(`All 24 v5.25.1 regression tests PASSED.`);
