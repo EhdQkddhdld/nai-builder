@@ -882,6 +882,12 @@ test('49. v5.25.10 Prompt pipeline fixes: role filter, UC dedupe/cleanup, framin
   assert(plan2.ucRemove.some(x=>x.tag==='against wall') && plan2.ucRemove.some(x=>x.tag==='pillar'), 'Stale env UCs must be pruned when switching environments');
 });
 
+test('50. v5.25.11 Custom category + 추가 button stays visible after adding custom groups/items', () => {
+  const cxSrc = fs.readFileSync('src/modules/codex-v401.js', 'utf8');
+  assert(!cxSrc.includes('if(!hasInlineTarget&&!hasCustom){'), 'Custom + 추가 button must not hide when hasCustom becomes true');
+  assert(cxSrc.includes("if(!hasInlineTarget){\n     const addRow=node('div',null,'mb518-custom-bar');"), 'Custom + 추가 button must always render when !hasInlineTarget');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
@@ -898,5 +904,5 @@ test('49. v5.25.10 Prompt pipeline fixes: role filter, UC dedupe/cleanup, framin
     console.error('Regression tests FAILED.');
     process.exit(1);
   }
-  console.log(`All ${passed} v5.25.10 regression tests PASSED.`);
+  console.log(`All ${passed} v5.25.11 regression tests PASSED.`);
 })();
