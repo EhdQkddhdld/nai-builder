@@ -8160,7 +8160,7 @@ function installIcons() {
    legacy = [...control.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.data.trim());
    const text = legacy?.data.trim() || '';
    prefix = [...glyphIcons.keys()].find(glyph => text.startsWith(glyph));
-   if (prefix && /[‹›⋮⋯×]/u.test(prefix) && text !== prefix) prefix = undefined;
+   if (prefix && /[‹›⋮⋯×↗]/u.test(prefix) && text !== prefix) prefix = undefined;
    name = glyphIcons.get(prefix) || labelIcons.find(([pattern]) => pattern.test(text))?.[1];
    if (control.matches('#rd-nai-go')) name = 'generate';
    if (control.matches('.rd-st-head > b')) name = 'studio';

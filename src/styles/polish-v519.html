@@ -8998,12 +8998,13 @@ html[data-ob-reduced="1"] #mb332-quick-sheet{
  background:#4F46E5!important;border-color:#818CF8!important;color:#FFFFFF!important;
 }
 .mb524-bub-box{max-width:480px!important;}
+.mb524-bub-box>*{flex-shrink:0!important;}
 .mb524-bub-stage{
- width:100%!important;display:flex!important;justify-content:center!important;align-items:center!important;
+ width:100%!important;flex:0 0 auto!important;display:flex!important;justify-content:center!important;align-items:center!important;
  background:#0B0E17!important;border:1px solid rgba(148,163,184,0.20)!important;border-radius:12px!important;overflow:hidden!important;
 }
 .mb524-bub-canvas{
- display:block!important;width:100%!important;max-height:42dvh!important;object-fit:contain!important;
+ display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:min(32dvh,240px)!important;
  touch-action:none!important;cursor:grab!important;user-select:none!important;
 }
 .mb524-bub-canvas:active{cursor:grabbing!important;}

@@ -1933,10 +1933,14 @@
    const ny=Math.min(0.92,Math.max(0.08,Number.isFinite(b.y)?b.y:0.22));
    let cx=cellX+nx*cellW;
    let cy=cellY+ny*cellH;
-   cx=Math.min(cellX+cellW-bw/2-8,Math.max(cellX+bw/2+8,cx));
-   cy=Math.min(cellY+cellH-bh/2-8,Math.max(cellY+bh/2+8,cy));
-   const bx=cx-bw/2,by=cy-bh/2;
    const tail=type==='narration'?'none':(b.tail||'bl');
+   const edgePad=Math.max(12,Math.round(fontPx*0.55));
+   const tailPad=tail==='none'?0:Math.max(12,Math.round(fontPx*0.92));
+   const topPad=edgePad+(tail==='tl'||tail==='tr'?tailPad:0);
+   const botPad=edgePad+(tail==='bl'||tail==='br'?tailPad:0);
+   cx=Math.min(cellX+cellW-bw/2-edgePad,Math.max(cellX+bw/2+edgePad,cx));
+   cy=Math.min(cellY+cellH-bh/2-botPad,Math.max(cellY+bh/2+topPad,cy));
+   const bx=cx-bw/2,by=cy-bh/2;
 
    ctx.lineWidth=strokeW;
    ctx.strokeStyle='#111827';
@@ -2158,7 +2162,7 @@
      type:'speech',
      text:'대사를 입력하세요',
      x:Math.min(0.75,0.28+(draft.length%3)*0.22),
-     y:Math.min(0.78,0.18+Math.floor(draft.length/3)*0.24),
+     y:Math.min(0.78,0.20+Math.floor(draft.length/3)*0.24),
      tail:'bl',
      size:'md'
     };
