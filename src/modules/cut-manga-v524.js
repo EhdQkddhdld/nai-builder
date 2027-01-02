@@ -1760,11 +1760,16 @@
       clrBtn.setAttribute('aria-label',activeChar.name+' 해제');
       pill.append(edB,clrBtn);
      }else{
-      const nameEl=el('span','mb524-cast-pill-nm',activeChar.name);
-      const aiBtn=btn('✨','mb524-cast-pill-ai',()=>activeChar.onAiCustom?.());
-      aiBtn.title='AI 커마';
-      aiBtn.setAttribute('aria-label',activeChar.name+' AI 커마');
-      pill.append(nameEl,aiBtn);
+      const openBtn=btn(activeChar.name,'mb524-cast-pill-main',()=>activeChar.onAiCustom?.());
+      openBtn.title='AI 커마 열기';
+      openBtn.setAttribute('aria-label',activeChar.name+' AI 커마 열기');
+      pill.append(openBtn);
+      if(activeChar.hasCustom){
+       pill.classList.add('has-custom');
+       const badge=el('span','mb524-cast-pill-badge','✨');
+       badge.setAttribute('aria-hidden','true');
+       pill.append(badge);
+      }
      }
      row.append(pill);
     }
@@ -1790,13 +1795,14 @@
        applyCastSheetToSlot(sh,actIdx);
        onApplied?.();
       });
-      const aiB=btn('✨','mb524-cast-pill-ai',e=>{
-       e.stopPropagation();
-       openCastModal(sh.id,{onChanged:onApplied});
-      });
-      aiB.title='AI 커마 편집';
-      aiB.setAttribute('aria-label',sh.name+' AI 커마 편집');
-      pill.append(selB,aiB);
+      selB.title=sh.name+' 적용';
+      pill.append(selB);
+      if(String(sh.tags||'').trim()||String(sh.uc||'').trim()){
+       pill.classList.add('has-custom');
+       const badge=el('span','mb524-cast-pill-badge','✨');
+       badge.setAttribute('aria-hidden','true');
+       pill.append(badge);
+      }
      }
      row.append(pill);
     }

@@ -7444,6 +7444,10 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
            activeChar:cName?{
             charId:cid,
             name:cName,
+            hasCustom:Boolean(
+             (typeof api401?.getCastSlotTagStrings==='function'&&api401.getCastSlotTagStrings(activeIdx)?.length)||
+             (typeof api401?.getCastSlotUcStrings==='function'&&api401.getCastSlotUcStrings(activeIdx)?.length)
+            ),
             onAiCustom:()=>{
              window.MB_CUT_MANGA?.openSlotAiCustomModal?.(activeIdx,{
               charId:cid||'',

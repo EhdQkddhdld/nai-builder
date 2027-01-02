@@ -8883,10 +8883,24 @@ body.rd-v30.rd-theme-light .mb524-inline-cast-ttl.is-compact{color:#4F46E5;}
 .mb524-inline-cast-head.is-single{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0!important;}
 .mb524-inline-cast-head-l{display:flex;align-items:center;gap:7px;min-width:0;}
 .mb524-inline-cast-sub{font-size:11px;color:#94A3B8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.mb524-inline-cast-chips.is-single{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.mb524-inline-cast-chips.is-single{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:4px;overflow:visible!important;}
 .mb524-cast-pill-grp{
- display:inline-flex;align-items:center;border-radius:999px;overflow:hidden;
+ position:relative;display:inline-flex;align-items:center;border-radius:999px;overflow:visible;
  border:1px solid rgba(129,140,248,0.44);background:rgba(30,38,66,0.9);
+}
+.mb524-cast-pill-grp:not(.is-mgr) .mb524-cast-pill-main{padding:0 12px!important;border-radius:999px!important;}
+.mb524-cast-pill-grp.is-mgr .mb524-cast-pill-main{border-radius:999px 0 0 999px!important;}
+.mb524-cast-pill-grp.is-mgr .mb524-cast-pill-x{border-radius:0 999px 999px 0!important;}
+.mb524-cast-pill-badge{
+ position:absolute;top:-5px;right:-5px;
+ width:16px;height:16px;border-radius:999px;
+ display:inline-flex;align-items:center;justify-content:center;
+ font-size:9.5px;line-height:1;pointer-events:none;
+ background:linear-gradient(135deg,#6366F1,#4F46E5);color:#FEF08A;
+ border:1.5px solid #0F172A;box-shadow:0 1px 4px rgba(0,0,0,0.45);
+}
+body.rd-v30.rd-theme-light .mb524-cast-pill-badge{
+ border-color:#FFFFFF;box-shadow:0 1px 4px rgba(79,70,229,0.28);
 }
 .mb524-cast-pill-grp.is-active-char{
  border-color:#818CF8;background:rgba(79,70,229,0.28);
