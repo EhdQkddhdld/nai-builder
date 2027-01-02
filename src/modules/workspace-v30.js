@@ -1267,6 +1267,7 @@ async function newScene(opts){
   window.rdMb401Codex?.clearActiveCustom?.();
   window.rdMb401Codex?.clearTabTags?.();
   window.rdMb401Codex?.resetCastSlots?.();
+  window.MB_CUT_MANGA?.clearSharedCast?.();
   window.MB_PROSE_V5?.clearChatForNewScene?.();
  });
  if(undoBefore)pushUndoSnapshot(undoBefore);
@@ -7270,7 +7271,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       }
       const activeSlot=slots[activeIdx]||slots[0];
       const charOnlySlots=slots.filter(s=>s.role!=='partner');
-      const hideCastBar=Boolean(aiQuickOnly&&charOnlySlots.length<=1);
+      const hideCastBar=Boolean(aiQuickOnly);
 
       const castBar=node('div',null,'mb530-cast-bar mb5207-cast-shell');
       castBar.setAttribute('role','group');castBar.setAttribute('aria-label','등장인물 슬롯');
@@ -7481,7 +7482,9 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
           },
           onClear:()=>{
            if(batch()||busy())return;
-           api401?.setCastSlotChar?.(capIdx,'');
+           const curSlots=api401?.getCastSlots?.()||[];
+           if(curSlots.length>1&&typeof api401?.removeCastSlot==='function')api401.removeCastSlot(capIdx);
+           else api401?.setCastSlotChar?.(capIdx,'');
            queueMicrotask(()=>{mb332AfterSelect();refreshSlotLabels();syncActiveBar();syncSkinBar();paintCharGrid();});
           }
          });
@@ -7585,14 +7588,39 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         const ko=src.querySelector('.ko')?.textContent?.trim();
         const lbl=(ko||src.textContent||'').trim().split('\n')[0].trim();
         const cid=src.dataset.val||'';
-        const isOn=codexSlot.charId===cid;
+        const curLiveSlots=api401?.getCastSlots?.()||slots;
+        const isOn=aiQuickOnly?curLiveSlots.some(sl=>sl&&sl.charId===cid):(codexSlot.charId===cid);
         const editInfo=()=>api401?.buildCharSpec?.(cid,lbl);
         const p=button('',()=>{
          if(batch()||busy())return;
          if(mb563ManagingChars){openChipPromptModal(editInfo(),p);return;}
-         const wasOn=codexSlot.charId===cid;
-         api401?.setCastSlotChar?.(codexIdx,cid);
-         if(!wasOn)mb332PushRecentChar(cid||lbl);
+         if(aiQuickOnly){
+          const live=api401?.getCastSlots?.()||[];
+          const hitIdx=live.findIndex(sl=>sl&&sl.charId===cid);
+          if(hitIdx>=0){
+           if(live.length>1&&typeof api401?.removeCastSlot==='function')api401.removeCastSlot(hitIdx);
+           else api401?.setCastSlotChar?.(hitIdx,'');
+          }else{
+           const emptyIdx=live.findIndex(sl=>sl&&!sl.charId&&!String(sl.customName||'').trim()&&!(Array.isArray(sl.tags)&&sl.tags.length));
+           if(emptyIdx>=0){
+            api401?.setCastSlotChar?.(emptyIdx,cid);
+           }else if(live.length<6){
+            if(api401?.addCastSlot?.('female')){
+             const after=api401?.getCastSlots?.()||[];
+             const newIdx=after.length-1;
+             if(newIdx>=0)api401?.setCastSlotChar?.(newIdx,cid);
+            }
+           }else{
+            window.rdToast?.('최대 6명까지 선택할 수 있어요','warn');
+            return;
+           }
+           mb332PushRecentChar(cid||lbl);
+          }
+         }else{
+          const wasOn=codexSlot.charId===cid;
+          api401?.setCastSlotChar?.(codexIdx,cid);
+          if(!wasOn)mb332PushRecentChar(cid||lbl);
+         }
          queueMicrotask(()=>{
           mb332AfterSelect();
           refreshSlotLabels();
@@ -7638,9 +7666,11 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
          gridWrap.append(empty);
          return;
         }
+        const selectedCharIds=new Set((api401?.getCastSlots?.()||slots).map(sl=>sl?.charId||'').filter(Boolean));
+        const isCharSelected=id=>aiQuickOnly?selectedCharIds.has(id):(id===activeSlot.charId);
         if(searching){
          matched.sort((a,b)=>charAlphabetical?a.textContent.trim().localeCompare(b.textContent.trim(),'ko'):
-          Number(b.dataset.val===activeSlot.charId)-Number(a.dataset.val===activeSlot.charId));
+          Number(isCharSelected(b.dataset.val))-Number(isCharSelected(a.dataset.val)));
          const flatGrid=node('div',null,'mb332-qgrid wave-char-grid');
          for(const src of matched){
           const row=node('div',null,'mb344-char');
@@ -7658,7 +7688,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
         const frag=document.createDocumentFragment();
         for(const [gm,items] of byGame){
          items.sort((a,b)=>charAlphabetical?a.textContent.trim().localeCompare(b.textContent.trim(),'ko'):
-          Number(b.dataset.val===activeSlot.charId)-Number(a.dataset.val===activeSlot.charId));
+          Number(isCharSelected(b.dataset.val))-Number(isCharSelected(a.dataset.val)));
          const sLabel=charFolderLabels.get(gm)||gm.toUpperCase();
          const isExpanded=(charSecLimits.get(gm)||0)>CHAR_VSEC_INIT;
          const needMore=!isExpanded&&items.length>CHAR_VSEC_INIT;
