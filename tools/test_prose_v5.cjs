@@ -482,9 +482,17 @@ test('30. v5.25.2 Bold auto-apply toggle & pre-vague snapshot wiring exist', () 
   assert(proseSrc.includes('fromOrthogonalChip:true'), 'Orthogonal chip click must pass fromOrthogonalChip flag');
 });
 
+test('31. v5.25.3 Speech-bubble editor hotfix — non-shrinking stage/children, 1:1 canvas aspect, and ↗ 우상 icon guard', () => {
+  const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(cssSrc.includes('.mb524-bub-box>*{flex-shrink:0!important;}') && cssSrc.includes('.mb524-bub-stage{\n width:100%!important;flex:0 0 auto!important;'), '.mb524-bub-box children and stage must prevent flex shrinking');
+  assert(cssSrc.includes('.mb524-bub-canvas{\n display:block!important;width:auto!important;height:auto!important;max-width:100%!important;'), '.mb524-bub-canvas must preserve intrinsic aspect ratio');
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  assert(wsSrc.includes('/[‹›⋮⋯×↗]/u.test(prefix) && text !== prefix'), '↗ prefix must not hijack multi-char labels like ↗ 우상');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 30 v5.25.2 regression tests PASSED.`);
+console.log(`All 31 v5.25.3 regression tests PASSED.`);
