@@ -3023,7 +3023,7 @@
    for(const d of paths){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);s.append(p);}
    return s;
   };
-  const closeBtn=[...ui.d.querySelectorAll('button')].find(b=>b.textContent.trim()==='닫기');
+  const closeBtn=ui.d.querySelector('.mb313-close')||[...ui.d.querySelectorAll('button')].find(b=>b.textContent.trim()==='닫기'||b.textContent.trim()==='✕');
   if(closeBtn){
    closeBtn.textContent='‹';
    closeBtn.classList.add('mb5205-codex-close','mb5257-codex-back');
