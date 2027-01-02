@@ -8368,6 +8368,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      if(clause&&!text.includes(clause)){
       const atoms=scanFlatGroups(text);
       if(!atoms.some(t=>t.type==='malformed')){
+       const txtM=clause.match(/(?:^|[.\s,])(Text:\s*\S[\s\S]*)$/);
+       const trailingText=txtM?txtM[1].trim():'';
+       const bodyClause=txtM?clause.slice(0,txtM.index).replace(/[\s,]+$/,'').trim():clause;
        let pos=0,at=-1;
        for(const token of atoms){
         if(token.type==='plain'){
@@ -8376,7 +8379,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         }
         pos+=token.raw.length;
        }
-       text=at>=0?text.slice(0,at)+clause+', '+text.slice(at):text+', '+clause;
+       if(bodyClause){
+        text=at>=0?text.slice(0,at)+bodyClause+', '+text.slice(at):text+', '+bodyClause;
+       }
+       if(trailingText&&!text.includes(trailingText)){
+        text=text.replace(/[\s,]+$/,'')+', '+trailingText;
+       }
       }
      }
     }else if(!raw&&!after&&!shot?.hideHip&&pose?.id==='1v1-dildo-use'){

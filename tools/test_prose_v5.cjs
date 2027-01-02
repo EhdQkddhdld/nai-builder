@@ -888,6 +888,177 @@ test('50. v5.25.11 Custom category + 추가 button stays visible after adding cu
   assert(cxSrc.includes("if(!hasInlineTarget){\n     const addRow=node('div',null,'mb518-custom-bar');"), 'Custom + 추가 button must always render when !hasInlineTarget');
 });
 
+test('51. v5.25.12 AI Customizer character sheet auto-naming from description', () => {
+  const cmSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  assert(cmSrc.includes("required:['name','reply','tags','uc']"), 'CAST_CUSTOM_JSON_SCHEMA must require name field');
+  assert(cmSrc.includes('function fallbackAutoCastName(userText,tags)'), 'fallbackAutoCastName helper must exist');
+  assert(cmSrc.includes('if(!nameEditedManually&&res.name){') && cmSrc.includes('nameInp.value=res.name;'), 'openCastModal must auto-fill nameInp from AI response unless manually edited');
+});
+
+test('52. [P0-1] 3-tier weight system: positive attenuation 0.50~0.95, conditional overheated cap & ops add_weight', () => {
+  const studioNormal = {
+    mainTags: [{tag:'smile',weight:1.0},{tag:'rim lighting',weight:1.0}],
+    chars: [{slot:1,role:'female',label:'벨',baseTags:['1girl'],targetTags:[{tag:'blush',weight:1.0}],ucTags:[]}]
+  };
+  const planSoft = h.normalizeUnifiedPlan({
+    intent:'edit',
+    ops:[
+      {target:'main',op:'set_weight',tag:'smile',value:0.7},
+      {target:'main',op:'add_weight',tag:'rim lighting',value:0.25},
+      {target:'slot:1',op:'set_weight',tag:'blush',value:0.3}
+    ]
+  }, studioNormal, {userText:'미소는 살짝 약하게, 림라이트 조금 올려줘'});
+  const wSmile = planSoft.adjustWeights.find(x=>x.tag==='smile');
+  const wRim = planSoft.adjustWeights.find(x=>x.tag==='rim lighting');
+  const wBlush = planSoft.adjustWeights.find(x=>x.tag==='blush'&&x.slot===1);
+  assert(wSmile && wSmile.op==='set' && Math.abs(wSmile.value - 0.7) < 0.01, 'Soft attenuation 0.70 must NOT be dropped or clamped to 1.0');
+  assert(wRim && wRim.op==='add' && Math.abs(wRim.value - 0.25) < 0.01, 'ops add_weight must map to op:add');
+  assert(wBlush && wBlush.op==='add' && Math.abs(wBlush.value - 0.3) < 0.01, 'set_weight with 0 < val <= 0.45 must auto-correct to op:add');
+
+  const planStrong = h.normalizeUnifiedPlan({
+    intent:'edit',
+    adjustWeights:[{tag:'smile',op:'set',value:1.45},{tag:'rim lighting',op:'set',value:1.75}]
+  }, studioNormal, {userText:'미소랑 림라이트 강하게'});
+  const wSmile2 = planStrong.adjustWeights.find(x=>x.tag==='smile');
+  const wRim2 = planStrong.adjustWeights.find(x=>x.tag==='rim lighting');
+  assert(wSmile2 && Math.abs(wSmile2.value - 1.45) < 0.01, 'Non-overheated face tag up to 1.50 must be allowed');
+  assert(wRim2 && Math.abs(wRim2.value - 1.75) < 0.01, 'Non-overheated general tag up to 1.85 must be allowed');
+  assert.strictEqual(planStrong.weightInflationWarning, false, 'Non-overheated within cap must not warn');
+
+  const studioHot = {
+    mainTags: [{tag:'a',weight:1.6},{tag:'b',weight:1.6},{tag:'c',weight:1.6},{tag:'rim lighting',weight:1.0}],
+    chars: [{slot:1,role:'female',label:'벨',baseTags:['1girl'],targetTags:[],ucTags:[]}]
+  };
+  const planHot = h.normalizeUnifiedPlan({
+    intent:'edit',
+    adjustWeights:[{tag:'rim lighting',op:'set',value:1.75}]
+  }, studioHot, {userText:'림라이트 1.75로'});
+  const wHot = planHot.adjustWeights.find(x=>x.tag==='rim lighting');
+  assert(wHot && Math.abs(wHot.value - 1.55) < 0.01 && planHot.weightInflationWarning === true, 'Overheated scene (3+ tags >= 1.5) must clamp general tag to 1.55 with warning');
+});
+
+test('53. [P0-2 & P0-3] Sparse JSON jsonMode!==unified guard, 400 retry protection & renderBlock trailing Text: separation', () => {
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  assert(pgSrc.includes("const initStrict=Boolean(isOR&&jsonMode&&jsonMode!=='unified'&&jsonSchema&&profile.supportsStrictSchema);"), 'unified mode must skip strict schema and go directly to json_object');
+  assert(pgSrc.includes("const nextUseJsonObj=isSchemaErr?(initStrict?Boolean(profile.supportsJsonObject):false):Boolean(profile.supportsJsonObject);"), '400 schema retry from initStrict must preserve supportsJsonObject');
+  assert(pgSrc.includes('Embed rendered text inside double quotes directly in "en"'), 'STATIC_UNIFIED_SYSTEM_PROMPT must instruct inline quotes instead of trailing Text: suffix');
+  assert(wsSrc.includes("const txtM=clause.match(/(?:^|[.\\s,])(Text:\\s*\\S[\\s\\S]*)$/);") && wsSrc.includes("if(trailingText&&!text.includes(trailingText)){"), 'workspace renderBlock must separate trailing Text: after quality tags');
+});
+
+test('54. [P1-1] Slot exclusive replacement, 1-char cross-bucket pruning & slot-aware detectPromptConflicts', () => {
+  const studio1 = {
+    mainTags: [{tag:'standing',tab:'action'},{tag:'looking at viewer',tab:'expr'}],
+    chars: [{slot:1,role:'female',label:'벨',baseTags:['1girl'],targetTags:[{tag:'sitting',tab:'action'},{tag:'closed eyes',tab:'expr'}],ucTags:[]}]
+  };
+  const plan = h.normalizeUnifiedPlan({
+    intent:'edit',
+    chars:[{slot:1,addTags:[{tag:'lying'},{tag:'looking away'}]}]
+  }, studio1, {userText:'누워서 시선 돌리게'});
+  const cp1 = plan.charPatches.find(c=>c.slot===1);
+  assert(cp1 && cp1.removeTags.some(x=>x.tag==='sitting'), 'Slot EXCLUSIVE_SLOT_GROUPS must auto-remove sitting when adding lying');
+  assert(plan.removeMainTags.some(x=>x.tag==='standing') && plan.removeMainTags.some(x=>x.tag==='looking at viewer'), '1-char slot addTags must cross-prune conflicting mainTags');
+
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  assert(pgSrc.includes('function detectPromptConflicts(studioState,newlyAddedTags=[],charPatches=[]){'), 'detectPromptConflicts must accept charPatches');
+  assert(pgSrc.includes('applyDirectorPatch?.({removeMainTags:rmMain,charPatches:slotPatches})'), 'Conflict cleanup button must send both removeMainTags and slot charPatches');
+});
+
+test('55. [P1-2] 3+ char explicit source#/target# preservation, futanari direction guard & PASSIVE_TO_ACTIVE_VERB', () => {
+  const studio3 = {
+    mainTags: [],
+    chars: [
+      {slot:1,role:'female',label:'벨',baseTags:['1girl'],targetTags:[],ucTags:[]},
+      {slot:2,role:'male',label:'남1',baseTags:['1boy'],targetTags:[],ucTags:[]},
+      {slot:3,role:'male',label:'남2',baseTags:['1boy'],targetTags:[],ucTags:[]}
+    ]
+  };
+  const plan3 = h.normalizeUnifiedPlan({
+    intent:'edit',
+    chars:[
+      {slot:1,addTags:[{tag:'hugged',role:'target'}]},
+      {slot:2,addTags:[{tag:'hugging',role:'source'}]},
+      {slot:3,addTags:[{tag:'hugging',role:'source'}]}
+    ]
+  }, studio3, {userText:'남1, 남2가 벨을 안고 있어'});
+  const c1 = plan3.charPatches.find(c=>c.slot===1);
+  const c2 = plan3.charPatches.find(c=>c.slot===2);
+  assert.strictEqual(plan3.multiCharWarnings.length, 0, '3+ char explicit N:1 source#/target# pair must NOT trigger ambiguity warning');
+  assert(c1 && c1.addTags.some(t=>t.tag==='hugging'&&t.role==='target'), 'Passive "hugged" must normalize to canonical active "hugging" with target role preserved');
+  assert(c2 && c2.addTags.some(t=>t.tag==='hugging'&&t.role==='source'), 'Source role must be preserved in 3+ char explicit pair');
+
+  const studioFuta = {
+    mainTags: [{tag:'futanari',tab:'body'}],
+    chars: [
+      {slot:1,role:'female',label:'벨',baseTags:['1girl','futanari'],targetTags:[],ucTags:[]},
+      {slot:2,role:'male',label:'남1',baseTags:['1boy'],targetTags:[],ucTags:[]}
+    ]
+  };
+  const planFuta = h.normalizeUnifiedPlan({
+    intent:'edit',
+    chars:[
+      {slot:1,addTags:[{tag:'penetration',role:'source'}]},
+      {slot:2,addTags:[{tag:'penetration',role:'target'}]}
+    ]
+  }, studioFuta, {userText:'역할 유지'});
+  const cf1 = planFuta.charPatches.find(c=>c.slot===1);
+  assert(cf1 && cf1.addTags.some(t=>t.tag==='penetration'&&t.role==='source'), 'Futanari female slot source#penetration must NOT be auto-inverted to target#');
+});
+
+test('56. [P1-3] isPartialDeltaWipe guard, omitCurrentProse on resync & quote sanitization', () => {
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  assert(pgSrc.includes('const isPartialDeltaWipe=!plan.clearSceneFirst&&!hasAnyRemove&&!plan.setCast&&planEnWords<10&&prevEnTxt.length>=320&&plan.en.length<Math.floor(prevEnTxt.length*0.42);'), 'isPartialDeltaWipe must not trigger when removes/setCast exist or plan.en has >= 10 words');
+  assert(pgSrc.includes('const slim=buildSlimStudioContext(studio,{omitCurrentProse:true});'), 'synthesizeStudioProseWithAi must pass omitCurrentProse:true');
+  assert(pgSrc.includes('enOut=sanitizeV5ProseQuotes(enOut,Boolean(opts.wantsTextRender));'), 'translateWithAi must sanitize double quotes unless wantsTextRender=true');
+});
+
+test('57. [P1-4] dotMode prose suppression, V4.5 engineModel v5Official drop & hasRenderedStageImg()', () => {
+  const studioDotV45 = {
+    style: {name:'도트 스타일',dotMode:true},
+    engineModel: {id:'nai-diffusion-4-5-full',family:'v4.5',t5Limit:512},
+    mainTags: [],
+    chars: [{slot:1,role:'female',label:'벨',baseTags:['1girl'],targetTags:[],ucTags:[]}]
+  };
+  const planDot = h.normalizeUnifiedPlan({
+    intent:'edit',
+    en:'A pixel art girl smiling in the rain.',
+    ko:'빗속에서 미소 짓는 도트 소녀.',
+    addMainTags:['rain','depthness']
+  }, studioDotV45, {userText:'비 내리게 해줘'});
+  assert.strictEqual(planDot.en, '', 'dotMode must suppress en prose');
+  assert.strictEqual(planDot.ko, '', 'dotMode must suppress ko prose');
+
+  const cxSrc = fs.readFileSync('src/modules/codex-v401.js', 'utf8');
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  assert(cxSrc.includes("const hasStageImg=Boolean(stageImgEl&&!stageImgEl.hidden&&String(stageImgEl.getAttribute('src')||'').trim());"), 'codex getStudioDirectorState must verify non-hidden stage img with src');
+  assert(pgSrc.includes('function hasRenderedStageImg(){') && pgSrc.includes('function getActiveEngineModel(){'), 'prose-generator-v5 must expose hasRenderedStageImg and getActiveEngineModel');
+  assert(pgSrc.includes('if(isV45Engine&&r.v5Official){droppedCount++;continue;}'), 'V4.5 engine must drop v5Official-only tags');
+});
+
+test('58. [P2-1 & P2-4] Refusal fallback fbSys schema expansion & applyUnifiedDeltaPatch ops[].axis -> tab', () => {
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  assert(pgSrc.includes('adjustWeights:Array.isArray(fbParsed.adjustWeights)?fbParsed.adjustWeights:[]') && pgSrc.includes('ucRemove:Array.isArray(fbParsed.ucRemove)?fbParsed.ucRemove:[]') && pgSrc.includes('setCast:fbParsed.setCast||undefined'), 'Refusal fallback must map setCast, adjustWeights, and ucRemove');
+  assert(pgSrc.includes("const AXIS_TO_TAB={pose:'action',action:'action',expression:'expr',expr:'expr',gaze:'expr',outfit:'cloth'"), 'applyUnifiedDeltaPatch must map ops[].axis to canonical tab');
+
+  const planAxis = h.normalizeUnifiedPlan({
+    intent:'edit',
+    ops:[
+      {target:'main',op:'add',axis:'lighting',tag:'moonlight'},
+      {target:'slot:1',op:'add',axis:'expression',tag:'smile'}
+    ]
+  }, {mainTags:[],chars:[{slot:1,role:'female',label:'벨',baseTags:['1girl'],targetTags:[],ucTags:[]}]}, {userText:'달빛과 미소'});
+  assert(planAxis.addMainTags.some(x=>x.tag==='moonlight'), 'ops main add with axis must succeed');
+  const cp1 = planAxis.charPatches.find(c=>c.slot===1);
+  assert(cp1 && cp1.addTags.some(x=>x.tag==='smile'), 'ops slot:1 add with axis must succeed');
+});
+
+test('59. [P2-2 & P2-3] 12-tab aiQuery hygiene & Cut-Manga cast customizer strict character scope', () => {
+  const cxSrc = fs.readFileSync('src/modules/codex-v401.js', 'utf8');
+  const cmSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  assert(cxSrc.includes('const AI_QUERY_META_RE=') && cxSrc.includes("const isMetaEra=/^meta:(?:novel era|golden era)$/i.test(val);") && cxSrc.includes('activeLow.has(uk)||suggestedPosKeys.has(uk)'), 'codex aiQuery must strip weights/roles, allow meta:novel/golden era, block meta/count tags and positive UC leaks');
+  assert(cmSrc.includes('STRICT CHARACTER-ONLY SCOPE:') && cmSrc.includes("if(/^1girl$/i.test(t))t='girl';") && cmSrc.includes('if(cleanUc.length>=5)break;'), 'cut-manga cast customizer must enforce character-only scope, normalize 1girl/1boy, and cap UC at 5');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
@@ -904,5 +1075,5 @@ test('50. v5.25.11 Custom category + 추가 button stays visible after adding cu
     console.error('Regression tests FAILED.');
     process.exit(1);
   }
-  console.log(`All ${passed} v5.25.11 regression tests PASSED.`);
+  console.log(`All ${passed} v5.25.12 regression tests PASSED.`);
 })();

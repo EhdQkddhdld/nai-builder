@@ -80,7 +80,7 @@
    mode:['draft','rebuild','info','reply','propose'].includes(x.mode)?x.mode:'edit',
    diff:Array.isArray(x.diff)?x.diff.filter(d=>d&&typeof d.text==='string').slice(0,16).map(d=>({kind:String(d.kind||'add').slice(0,12),text:String(d.text).slice(0,80)})):[],
    blocks:Array.isArray(x.blocks)?x.blocks.filter(b=>b&&typeof b.text==='string').slice(0,10).map(b=>({label:String(b.label||'').slice(0,48),text:String(b.text||'').slice(0,2200),sub:typeof b.sub==='string'?b.sub.slice(0,800):''})):[],
-   conflicts:Array.isArray(x.conflicts)?x.conflicts.filter(c=>c&&typeof c.label==='string'&&Array.isArray(c.removeTags)&&c.removeTags.length).slice(0,6).map(c=>({label:String(c.label).slice(0,48),removeTags:c.removeTags.filter(t=>typeof t==='string'&&t.trim()).slice(0,8).map(t=>t.trim().slice(0,60))})):[],
+   conflicts:Array.isArray(x.conflicts)?x.conflicts.filter(c=>c&&typeof c.label==='string'&&Array.isArray(c.removeTags)&&c.removeTags.length).slice(0,6).map(c=>({label:String(c.label).slice(0,48),removeTags:c.removeTags.filter(t=>typeof t==='string'&&t.trim()).slice(0,8).map(t=>t.trim().slice(0,60)),slot:(Number.isInteger(Number(c.slot))&&Number(c.slot)>=1&&Number(c.slot)<=6)?Number(c.slot):null})):[],
    guardDropped:Array.isArray(x.guardDropped)?x.guardDropped.filter(g=>g&&typeof g.tag==='string'&&g.tag.trim()).slice(0,8).map(g=>({tag:String(g.tag).trim().slice(0,60),ko:String(g.ko||'').slice(0,32),tab:String(g.tab||'action').slice(0,16),reason:String(g.reason||'guard').slice(0,16)})):[],
    proposedPatch:(x.proposedPatch&&typeof x.proposedPatch==='object')?x.proposedPatch:null,
    ambiguityLevel:['clear','partial','vague'].includes(x.ambiguityLevel)?x.ambiguityLevel:'',
@@ -519,7 +519,7 @@
    ?null
    :(precision?{effort:'medium'}:(profile.reasoningMandatory?{effort:'low'}:{enabled:false}));
   const initMaxTok=(isOR&&(profile.reasoningMandatory||(precision&&profile.supportsReasoning)))?Math.max(4096,maxTokens):maxTokens;
-  const initStrict=Boolean(isOR&&jsonMode&&jsonSchema&&profile.supportsStrictSchema);
+  const initStrict=Boolean(isOR&&jsonMode&&jsonMode!=='unified'&&jsonSchema&&profile.supportsStrictSchema);
   const initJsonObj=Boolean(isOR&&jsonMode&&!initStrict&&profile.supportsJsonObject);
 
   try{
@@ -533,7 +533,8 @@
      if(isReasoningErr||isSchemaErr){
       const nextR=isReasoningErr?(profile.supportsReasoning?{effort:'low'}:null):initReasoning;
       const nextMax=isReasoningErr?Math.max(4096,maxTokens):initMaxTok;
-      res=await postOnce({maxTokens:nextMax,reasoning:nextR,useStrict:false,useJsonObj:!isSchemaErr&&profile.supportsJsonObject});
+      const nextUseJsonObj=isSchemaErr?(initStrict?Boolean(profile.supportsJsonObject):false):Boolean(profile.supportsJsonObject);
+      res=await postOnce({maxTokens:nextMax,reasoning:nextR,useStrict:false,useJsonObj:nextUseJsonObj});
       if(res.ok&&cfg.model){
        const learned={...profile};
        if(isSchemaErr)learned.supportsStrictSchema=false;
@@ -639,7 +640,29 @@
   return {kept:merged,omitted:arr.length-merged.length};
  }
 
- function buildSlimStudioContext(studio){
+ function hasRenderedStageImg(){
+  const im=document.getElementById('rd-nai-img');
+  return Boolean(im&&!im.hidden&&String(im.getAttribute('src')||'').trim());
+ }
+
+ function getActiveEngineModel(){
+  try{
+   const o=window.rdNai?.getOpts?.()||{};
+   const id=String(o.model||'nai-diffusion-5-full').trim()||'nai-diffusion-5-full';
+   const isV45=/4[-.]5/i.test(id);
+   return {
+    id,
+    family:isV45?'v4.5':'v5',
+    curated:/curated/i.test(id),
+    mediumEffort:Boolean(o.mediumEffort||o.effort==='medium'),
+    t5Limit:isV45?512:1024
+   };
+  }catch(_){
+   return {id:'nai-diffusion-5-full',family:'v5',curated:false,mediumEffort:false,t5Limit:1024};
+  }
+ }
+
+ function buildSlimStudioContext(studio,ctxOpts={}){
   const rawMain=Array.isArray(studio.mainTags)?studio.mainTags:[];
   const mainSel=selectPriorityTags(rawMain,40,x=>x?.weight);
   const rawChars=Array.isArray(studio.chars)?studio.chars:[];
@@ -668,11 +691,13 @@
   });
   const highWeightCount=rawMain.filter(x=>Number(x?.weight)>=1.5).length;
   const matureBaseEnabled=(()=>{try{return localStorage.getItem('mb_nsfw_base_v1')!=='0';}catch(_){return true;}})();
+  const isDotMode=Boolean(studio?.style?.dotMode);
   const out={
-   hasImage:Boolean(studio.hasImage||document.getElementById('rd-nai-img')),
+   hasImage:Boolean(studio.hasImage||hasRenderedStageImg()),
    matureBaseEnabled,
-   proseEnabled:Boolean(store.enabled),
-   currentProse:store.enabled?trimProseSentenceBoundary(store.customText||'',2000):'',
+   engineModel:studio.engineModel||getActiveEngineModel(),
+   proseEnabled:Boolean(store.enabled&&!isDotMode),
+   currentProse:(store.enabled&&!isDotMode&&!ctxOpts?.omitCurrentProse)?trimProseSentenceBoundary(store.customText||'',2000):'',
    style:studio.style||{name:'',dotMode:false},
    mainTags:mainSel.kept.map(x=>x.weight&&Math.abs(x.weight-1)>=0.01?(Number(x.weight).toFixed(2)+'::'+x.tag+'::'):x.tag),
    ucCommon:(studio.ucCommon||[]).slice(0,24),
@@ -790,37 +815,82 @@
   {label:'맑음 ↔ 비/눈',a:['sunny','clear sky','blue sky','sunlight'],b:['rain','raining','rainy','snow','snowing','snowy','storm','thunderstorm']}
  ];
 
- function detectPromptConflicts(studioState,newlyAddedTags=[]){
+ function detectPromptConflicts(studioState,newlyAddedTags=[],charPatches=[]){
   const normK=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
-  const active=(Array.isArray(studioState?.mainTags)?studioState.mainTags:[])
-   .map((x,idx)=>({tag:String(x?.tag||'').trim(),nk:normK(x?.tag||''),idx}))
+  const mainActive=(Array.isArray(studioState?.mainTags)?studioState.mainTags:[])
+   .map((x,idx)=>({tag:String(x?.tag||'').trim(),nk:normK(x?.tag||''),idx,slot:null}))
    .filter(x=>x.nk);
-  if(active.length<2)return [];
-  const newSet=new Set((Array.isArray(newlyAddedTags)?newlyAddedTags:[]).map(t=>normK(typeof t==='string'?t:t?.tag)).filter(Boolean));
+  const newMainSet=new Set((Array.isArray(newlyAddedTags)?newlyAddedTags:[]).map(t=>normK(typeof t==='string'?t:t?.tag)).filter(Boolean));
+  const newBySlot=new Map();
+  for(const cp of (Array.isArray(charPatches)?charPatches:[])){
+   const sl=Number(cp?.slot);
+   if(!Number.isInteger(sl)||sl<1)continue;
+   const s=newBySlot.get(sl)||new Set();
+   for(const a of (Array.isArray(cp?.addTags)?cp.addTags:[])){
+    const k=normK(typeof a==='string'?a:a?.tag);
+    if(k)s.add(k);
+   }
+   newBySlot.set(sl,s);
+  }
   const found=[];
-  for(const pair of CONFLICT_PAIRS){
-   const setA=new Set(pair.a);
-   const setB=new Set(pair.b);
-   const hitsA=active.filter(x=>setA.has(x.nk));
-   const hitsB=active.filter(x=>setB.has(x.nk));
-   if(!hitsA.length||!hitsB.length)continue;
-   const aHasNew=hitsA.some(x=>newSet.has(x.nk));
-   const bHasNew=hitsB.some(x=>newSet.has(x.nk));
-   let oldSide;
-   if(aHasNew&&!bHasNew)oldSide=hitsB;
-   else if(bHasNew&&!aHasNew)oldSide=hitsA;
-   else{
-    const maxA=Math.max(...hitsA.map(x=>x.idx));
-    const maxB=Math.max(...hitsB.map(x=>x.idx));
-    oldSide=maxA>=maxB?hitsB:hitsA;
+  const dedupeKey=new Set();
+  const scanBucket=(items,newSet,slotNum,labelPrefix)=>{
+   if(items.length<2||found.length>=6)return;
+   for(const pair of CONFLICT_PAIRS){
+    if(found.length>=6)break;
+    const setA=new Set(pair.a);
+    const setB=new Set(pair.b);
+    const hitsA=items.filter(x=>setA.has(x.nk));
+    const hitsB=items.filter(x=>setB.has(x.nk));
+    if(!hitsA.length||!hitsB.length)continue;
+    const aHasNew=hitsA.some(x=>newSet.has(x.nk));
+    const bHasNew=hitsB.some(x=>newSet.has(x.nk));
+    let oldSide;
+    if(aHasNew&&!bHasNew)oldSide=hitsB;
+    else if(bHasNew&&!aHasNew)oldSide=hitsA;
+    else{
+     const maxA=Math.max(...hitsA.map(x=>x.idx));
+     const maxB=Math.max(...hitsB.map(x=>x.idx));
+     oldSide=maxA>=maxB?hitsB:hitsA;
+    }
+    const bySlot=new Map();
+    for(const h of oldSide){
+     const sl=h.slot??slotNum??null;
+     if(!bySlot.has(sl))bySlot.set(sl,[]);
+     const arr=bySlot.get(sl);
+     if(!arr.some(t=>normK(t)===h.nk))arr.push(h.tag);
+    }
+    for(const [sl,rm] of bySlot.entries()){
+     if(!rm.length||found.length>=6)continue;
+     const lbl=labelPrefix?(labelPrefix+': '+pair.label):pair.label;
+     const dk=(sl??'m')+'|'+pair.label+'|'+rm.map(normK).sort().join(',');
+     if(dedupeKey.has(dk))continue;
+     dedupeKey.add(dk);
+     found.push({label:lbl,removeTags:rm,slot:sl});
+    }
    }
-   const rm=[];
-   const seen=new Set();
-   for(const h of oldSide){
-    if(!seen.has(h.nk)){seen.add(h.nk);rm.push(h.tag);}
+  };
+  scanBucket(mainActive,newMainSet,null,'');
+  const chars=Array.isArray(studioState?.chars)?studioState.chars:[];
+  for(const ch of chars){
+   const sl=Number(ch?.slot);
+   if(!Number.isInteger(sl)||sl<1)continue;
+   const slotActive=(Array.isArray(ch?.targetTags)?ch.targetTags:[])
+    .map((x,idx)=>({tag:String(x?.tag||'').trim(),nk:normK(x?.tag||''),idx,slot:sl}))
+    .filter(x=>x.nk);
+   const slotNew=newBySlot.get(sl)||new Set();
+   scanBucket(slotActive,slotNew,sl,ch?.label||('캐릭'+sl));
+  }
+  if(chars.length===1){
+   const ch0=chars[0];
+   const sl0=Number(ch0?.slot)||1;
+   const slot0Active=(Array.isArray(ch0?.targetTags)?ch0.targetTags:[])
+    .map((x,idx)=>({tag:String(x?.tag||'').trim(),nk:normK(x?.tag||''),idx:mainActive.length+idx,slot:sl0}))
+    .filter(x=>x.nk);
+   if(mainActive.length&&slot0Active.length){
+    const combinedNew=new Set([...newMainSet,...(newBySlot.get(sl0)||[])]);
+    scanBucket([...mainActive,...slot0Active],combinedNew,null,'');
    }
-   if(rm.length)found.push({label:pair.label,removeTags:rm});
-   if(found.length>=6)break;
   }
   return found;
  }
@@ -899,10 +969,30 @@
  /* v5.25.4: NAI V5 & codex roleMap require identical canonical active base verb on source# & target# */
  const PASSIVE_TO_ACTIVE_VERB={
   'being hugged':'hugging',
+  'hugged':'hugging',
   'being kissed':'kissing',
+  'kissed':'kissing',
   'being carried':'carrying',
+  'carried':'carrying',
   'being fed':'feeding',
-  'being looked at':'looking at another'
+  'fed':'feeding',
+  'being looked at':'looking at another',
+  'being grabbed':'grabbing',
+  'grabbed':'grabbing',
+  'being groped':'groping',
+  'groped':'groping',
+  'being penetrated':'penetration',
+  'penetrated':'penetration',
+  'being restrained':'restraining',
+  'restrained':'restraining',
+  'being licked':'licking',
+  'licked':'licking',
+  'being bitten':'biting',
+  'biting':'biting',
+  'being spanked':'spanking',
+  'spanked':'spanking',
+  'being patted':'patting',
+  'patted':'patting'
  };
 
  function getAsymmetricPartnerTag(baseTag,fromRole){
@@ -1031,7 +1121,7 @@
   for(const canon of new Set([...roleSrc.keys(),...roleTgt.keys()])){
    const sCnt=roleSrc.get(canon)?.size||0;
    const tCnt=roleTgt.get(canon)?.size||0;
-   if(sCnt===0||tCnt===0||sCnt>1||tCnt>1){
+   if(sCnt===0||tCnt===0){
     invalidCanon.add(canon);
     warnings.push({code:'MULTI_CHAR_AMBIGUOUS_PAIR',tag:canon,message:`3인 이상 씬에서 "${canon}" 상호작용의 대상 슬롯이 모호해 자동 배정을 생략했어요. 대상 캐릭터를 지정해 주세요.`});
    }
@@ -1102,6 +1192,7 @@
    }
    return entry;
   };
+  const AXIS_TO_TAB={pose:'action',action:'action',expression:'expr',expr:'expr',gaze:'expr',outfit:'cloth',cloth:'cloth',clothing:'cloth',setting:'env',env:'env',background:'env',lighting:'light',light:'light',framing:'shot',camera:'shot',shot:'shot',body:'body',fx:'fx'};
   for(const item of raw.ops){
    if(!item||typeof item!=='object')continue;
    const target=String(item.target||'main').trim().toLowerCase();
@@ -1109,17 +1200,22 @@
    const tag=String(item.tag||'').trim();
    const oldTag=String(item.oldTag||'').trim();
    const role=String(item.role||'').trim().toLowerCase();
+   const axisKey=String(item.axis||'').trim().toLowerCase();
+   const mappedTab=AXIS_TO_TAB[axisKey]||'';
    const val=Number(item.value);
    const slotUcM=target.match(/^slot:(\d+):uc$/);
    const slotM=target.match(/^slot:(\d+)$/);
    if(target==='main'){
-    if(op==='add'&&tag)out.addMainTags.push(tag);
+    if(op==='add'&&tag)out.addMainTags.push(mappedTab?{tag,tab:mappedTab}:tag);
     else if(op==='remove'&&(tag||oldTag))out.removeMainTags.push(tag||oldTag);
     else if(op==='replace'){
      if(oldTag)out.removeMainTags.push(oldTag);
-     if(tag)out.addMainTags.push(tag);
+     if(tag)out.addMainTags.push(mappedTab?{tag,tab:mappedTab}:tag);
+    }else if(op==='add_weight'&&tag&&Number.isFinite(val)){
+     out.adjustWeights.push({tag,op:'add',value:val});
     }else if(op==='set_weight'&&tag&&Number.isFinite(val)){
-     out.adjustWeights.push({tag,op:'set',value:val});
+     const effOp=(val>0&&val<=0.45)?'add':'set';
+     out.adjustWeights.push({tag,op:effOp,value:val});
     }
    }else if(target==='uc'||target==='common_uc'){
     if(op==='add'&&tag)out.ucAdd.push(tag);
@@ -1143,13 +1239,17 @@
     const sNum=Number(slotM[1]);
     if(sNum>=1&&sNum<=6){
      const ch=getOrMakeChar(sNum);
-     if(op==='add'&&tag)ch.addTags.push(role?{tag,role}:{tag});
+     const mkSlotTag=()=>{const o={tag};if(role)o.role=role;if(mappedTab)o.tab=mappedTab;return o;};
+     if(op==='add'&&tag)ch.addTags.push(mkSlotTag());
      else if(op==='remove'&&(tag||oldTag))ch.removeTags.push(tag||oldTag);
      else if(op==='replace'){
       if(oldTag)ch.removeTags.push(oldTag);
-      if(tag)ch.addTags.push(role?{tag,role}:{tag});
+      if(tag)ch.addTags.push(mkSlotTag());
+     }else if(op==='add_weight'&&tag&&Number.isFinite(val)){
+      out.adjustWeights.push({tag,op:'add',value:val,slot:sNum});
      }else if(op==='set_weight'&&tag&&Number.isFinite(val)){
-      out.adjustWeights.push({tag,op:'set',value:val,slot:sNum});
+      const effOp=(val>0&&val<=0.45)?'add':'set';
+      out.adjustWeights.push({tag,op:effOp,value:val,slot:sNum});
      }
     }
    }
@@ -1208,8 +1308,10 @@
   const rawConf=Number(raw?.confidence);
   const confidence=Number.isFinite(rawConf)?Math.max(0,Math.min(1,rawConf)):0.9;
 
-  const en=sanitizeV5ProseQuotes(trimProseSentenceBoundary(raw?.en||'',2000),Boolean(opts.wantsTextRender));
-  const ko=String(raw?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim().slice(0,900);
+  const isDotMode=Boolean(studioState?.style?.dotMode);
+  const isV45Engine=Boolean(opts.engineFamily==='v4.5'||/4[-.]5/i.test(String(studioState?.engineModel?.id||window.rdNai?.getOpts?.()?.model||'')));
+  const en=isDotMode?'':sanitizeV5ProseQuotes(trimProseSentenceBoundary(raw?.en||'',2000),Boolean(opts.wantsTextRender));
+  const ko=isDotMode?'':String(raw?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim().slice(0,900);
   const summary=String(raw?.summary||'').trim().slice(0,64);
   const reply=String(raw?.reply||'').replace(/\r\n/g,'\n').trim().slice(0,1200);
 
@@ -1236,6 +1338,7 @@
     const hint=typeof item==='object'&&item?item.tab:'action';
     const r=resolveTag(rawT,hint);
     if(!r.valid||r.isUncensored){droppedCount++;continue;}
+    if(isV45Engine&&r.v5Official){droppedCount++;continue;}
     if(hasResolver&&!r.known){droppedCount++;continue;}
     const nk=normK(r.tag);
     if(META_COUNT_TAG_RE.test(nk)){droppedCount++;continue;}
@@ -1329,14 +1432,19 @@
      clampedTarget=Math.max(negFloor,Math.min(negCeil,Math.round(rawNeg*20)/20));
      clampedDelta=Math.round((clampedTarget-curW)*20)/20;
     }else{
-     const inflationCap=(nk==='transparent background')?2.1:(ARTIST_STYLE_WT_RE.test(nk)?1.30:(FACE_EYE_WT_RE.test(nk)?1.20:1.55));
-     clampedTarget=Number.isFinite(targetW)?Math.max(1.0,Math.min(2.5,Math.round(targetW*20)/20)):null;
-     if(clampedTarget===null&&(curW+clampedDelta)<1.0){
-      clampedTarget=1.0;
-      clampedDelta=Math.round((1.0-curW)*20)/20;
+     const isOverheated=highWeightMainCount>=3;
+     const inflationCap=(nk==='transparent background')
+      ?2.1
+      :(isOverheated
+        ?(ARTIST_STYLE_WT_RE.test(nk)?1.30:(FACE_EYE_WT_RE.test(nk)?1.20:1.55))
+        :(ARTIST_STYLE_WT_RE.test(nk)?1.35:(FACE_EYE_WT_RE.test(nk)?1.50:1.85)));
+     clampedTarget=Number.isFinite(targetW)?Math.max(0.50,Math.min(2.5,Math.round(targetW*20)/20)):null;
+     if(clampedTarget===null&&(curW+clampedDelta)<0.50){
+      clampedTarget=0.50;
+      clampedDelta=Math.round((0.50-curW)*20)/20;
      }
-     if(clampedTarget!==null&&clampedTarget<1.0){
-      clampedTarget=1.0;
+     if(clampedTarget!==null&&clampedTarget<0.50){
+      clampedTarget=0.50;
      }
      if(clampedTarget!==null&&clampedTarget>inflationCap){
       clampedTarget=inflationCap;
@@ -1484,6 +1592,7 @@
      const role=['source','target','mutual'].includes(normRole)?normRole:'';
      const r=resolveTag(rawT,item?.tab||'action');
      if(!r.valid||r.isUncensored){droppedCount++;continue;}
+     if(isV45Engine&&r.v5Official){droppedCount++;continue;}
      if(hasResolver&&!r.known){droppedCount++;continue;}
      const nk=normK(r.tag);
      if(META_COUNT_TAG_RE.test(nk)){droppedCount++;continue;}
@@ -1527,9 +1636,37 @@
     if(!clearSceneFirst&&Array.isArray(chCur?.targetTags)&&addTags.length){
      const rmC=new Set(removeTags.map(x=>normK(x.tag)));
      const addC=new Set(addTags.map(x=>normK(x.tag)));
+     for(const added of addTags){
+      const ank=normK(added.tag);
+      for(const grp of EXCLUSIVE_SLOT_GROUPS){
+       if(!grp.tags.includes(ank))continue;
+       for(const ex of chCur.targetTags){
+        const enk=normK(ex?.tag);
+        if(!enk||enk===ank||rmC.has(enk)||addC.has(enk))continue;
+        if(grp.tags.includes(enk)){rmC.add(enk);removeTags.push({tag:ex.tag,on:true,autoReplaced:true});}
+       }
+      }
+     }
      for(const ex of computeHierarchicalPruneTargets(addTags,chCur.targetTags)){
       const enk=normK(ex.tag);
       if(enk&&!rmC.has(enk)&&!addC.has(enk)){rmC.add(enk);removeTags.push({tag:ex.tag,on:true,autoReplaced:true});}
+     }
+    }
+    if(!clearSceneFirst&&charCount===1&&slot===1&&addTags.length&&existingMainList.length){
+     for(const added of addTags){
+      const ank=normK(added.tag);
+      for(const grp of EXCLUSIVE_SLOT_GROUPS){
+       if(!grp.tags.includes(ank))continue;
+       for(const ex of existingMainList){
+        const enk=normK(ex?.tag);
+        if(!enk||enk===ank||seenRm.has(enk)||seenAdd.has(enk))continue;
+        if(grp.tags.includes(enk)){seenRm.add(enk);removeMainTags.push({tag:ex.tag,ko:ex.ko||'',tabLabel:ex.tabLabel||'',on:true,autoReplaced:true});}
+       }
+      }
+     }
+     for(const ex of computeHierarchicalPruneTargets(addTags,existingMainList)){
+      const enk=normK(ex.tag);
+      if(enk&&!seenRm.has(enk)&&!seenAdd.has(enk)){seenRm.add(enk);removeMainTags.push({tag:ex.tag,ko:ex.ko||'',tabLabel:ex.tabLabel||'',on:true,autoReplaced:true});}
      }
     }
     charPatches.push({slot,label:slotLabel,addTags,removeTags,addUc,removeUc});
@@ -1551,9 +1688,15 @@
     for(const t of fOralTarget.addTags){if(t.role==='target'&&ORAL_RE.test(normK(t.tag)))t.role='source';}
     for(const t of mOralSource.addTags){if(t.role==='source'&&ORAL_RE.test(normK(t.tag)))t.role='target';}
    }
+   const hasGlobalFutaDir=addMainTags.some(x=>normK(x.tag)==='futanari')||(!clearSceneFirst&&existingMainList.some(x=>normK(x?.tag)==='futanari'));
+   const isSlotFutaDir=cp=>{
+    if(hasGlobalFutaDir)return true;
+    const ch=projectedChars[cp.slot-1]||curChars[cp.slot-1];
+    return cp.addTags.some(t=>normK(t.tag)==='futanari')||(!clearSceneFirst&&(ch?.targetTags||[]).some(t=>normK(t?.tag)==='futanari'))||(ch?.baseTags||[]).some(t=>normK(t)==='futanari');
+   };
    const fVagSource=charPatches.find(cp=>slotRole(cp.slot)==='female'&&hasRoleTag(cp,'source',VAG_RE));
    const mVagTarget=charPatches.find(cp=>slotRole(cp.slot)==='male'&&hasRoleTag(cp,'target',VAG_RE));
-   if(fVagSource&&mVagTarget){
+   if(fVagSource&&mVagTarget&&!isSlotFutaDir(fVagSource)){
     for(const t of fVagSource.addTags){if(t.role==='source'&&VAG_RE.test(normK(t.tag)))t.role='target';}
     for(const t of mVagTarget.addTags){if(t.role==='target'&&VAG_RE.test(normK(t.tag)))t.role='source';}
    }
@@ -1935,7 +2078,7 @@
   '- allowEnvLight=false: Do NOT invent unrequested background/location/lighting shifts.',
   '- allowCandle=false: Do NOT add candlelight/warm-glow clichés unless requested.',
   '- allowCloth=false: Preserve character default outfit; do NOT change or remove clothes.',
-  '- wantsTextRender=true: Include visible quoted text or trailing Text: block in "en" and list "no text" in ucRemove.',
+  '- wantsTextRender=true: Embed rendered text inside double quotes directly in "en" (e.g. a neon sign reading "OPEN" — do NOT append a trailing "Text: ..." suffix that swallows following tags) and list "no text" in ucRemove.',
   '- singleSlotWarning=true: User hints at 2+ people while only 1 slot exists; set "setCast" when appropriate.',
   'MODES:',
   '- DRAFT: Only style/character exist. Assemble 6-10 high-impact Danbooru/NAI tags (pose, action, expression, gaze, framing, fitting setting/natural lighting) + multi-char roles/coords/anti-bleed UC + crisp V5 "en" & "ko".',
@@ -1948,18 +2091,18 @@
   'Schema keys: {"intent":"edit|reply|propose","confidence":0.95,"ambiguity_level":"clear|partial|vague","mode":"patch|full","ops":[...],"summary":"Korean <=42ch","reply":"polite Korean 해요체 (1 short sentence <=90ch for edit/draft/rebuild; 1-3 sentences <=260ch for reply/propose)","clearSceneFirst":true,"setCast":{"girls":1,"boys":2},"en":"concise V5 English prose ONLY when needed","ko":"Korean translation whenever en is non-empty","addMainTags":["tag"],"removeMainTags":["old tag"],"adjustWeights":[{"tag":"bare tag","op":"add|set","value":0.3,"slot":1}],"ucAdd":["common UC"],"ucRemove":["old UC"],"chars":[{"slot":1,"cell":"B3","x":0.3,"y":0.5,"addTags":[{"tag":"tag","role":"source|target|mutual"}],"removeTags":[],"ucAdd":["anti-bleed UC"],"ucRemove":[]}],"pendingOptions":[{"id":1,"title":"label","tags":["tag"]}],"followUpChips":["8-10 concise Korean tweaks (5-10 chars each, scene-specific; NO generic filler)"]}.',
   'KO TRANSLATION: Whenever "en" is non-empty, include its tight Korean translation in "ko" using official Korean series names ("Honkai: Star Rail"->"붕괴: 스타레일", "Zenless Zone Zero"->"젠레스 존 제로", "Blue Archive"->"블루 아카이브", "Arknights"->"명일방주").',
   'NOVELAI V5 CORE RULES:',
-  '1) IMMUTABILITY & CLEAN TAGS: Art style tags are 100% immutable (never add/remove/reweight/UC them). Never emit quality/meta/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) or overwrite activeRefs-locked appearance.',
+  '1) IMMUTABILITY & CLEAN TAGS: Art style tags are 100% immutable (never add/remove/reweight/UC them). Never emit quality/meta/count tags (masterpiece, best quality, 1girl, 2girls, 1boy, score_9) or overwrite activeRefs-locked appearance. Check <studio_state>.engineModel: when family="v4.5", avoid V5-only official/meta tags and stay within 512 T5 tokens.',
   '2) UC HYGIENE: Never put "uncensored" in ucAdd or chars[].ucAdd. Never UC-suppress an active positive tag (remove it from positive first). Use canonical short Danbooru tags only (<=3 per slot). Remove contradicted earlier UC tags when gaze/visibility flips.',
   '2b) CLEANUP REQUESTS: Remove only directly contradictory/unrelated tags; if removing 2+ tags, set intent:"propose" and briefly explain why in "reply".',
   '2c) CAST COUNT: Map ratio A:B to setCast:{"girls":A,"boys":B} (solo->{"girls":1,"boys":0}). For bare headcount ("2인","3인","4인"), default extra slots to boys (girls:1, boys:total-1); set girls>=2 only when multiple females are explicitly requested. For camera focus/close-up on one character without removing others, prefer solo focus/face focus/close-up over shrinking setCast.',
-  '3) WEIGHTS & NEGATIVE EMPHASIS: Bare English tag in "tag" (no "1.25::...::" wrapper). Keep 1.0 on Turn 1; max 2-3 weighted spans/scene (face/eye <=1.20, pose/camera 1.15-1.50, ceiling 1.55). Use negative emphasis op:"set" value:-0.8~-2.0 (color -0.2~-0.5) for pinpoint prop removal or viewer-magnet gaze fix (-1.2::looking at viewer::).',
+  '3) WEIGHTS (3-TIER SYSTEM): Bare English tag in "tag" (no "1.25::...::" wrapper). Keep 1.0 by default (max 2-3 weighted tags/scene). (a) Boost: 1.15-1.55 default (face/eye <=1.25; explicit strong single-tag boost: face <=1.50, general <=1.85). (b) Soft Attenuate ("살짝 약하게"/"은은하게"/"힘 빼줘"): positive 0.50-0.90 (op:"set", value:0.7 or op:"add", value:-0.25) — never use negative weights just to soften. (c) Negative Suppression (full removal or viewer-magnet gaze break): op:"set" value:-0.8~-2.0 (color -0.2~-0.5, e.g. -1.2::looking at viewer::). In ops[], op:"set_weight" takes an absolute target weight (1.25, 0.75, -1.2) while op:"add_weight" (or adjustWeights op:"add") takes a delta (+0.25, -0.25).',
   '4) PROSE, CAMERA & COMPLAINT POLARITY:',
   '   - "en" budget: 1-2 factual sentences solo (25-45 words), 2-3 max multi-char (<=60 words). Concrete visual facts only (subject, pose/action, gaze/layout, lighting); zero purple prose or negative wording ("no inset"). Always return COMPLETE updated "en" when changed.',
   '   - CAMERA SYNC & REPOSITIONING: Always update BOTH tags and "en" when camera/gaze changes. Purge contradictory spatial clauses from sentence 1 of "en" when flipping angle/side. Boost new angle tag to 1.25-1.35 (+ "perspective"/"foreshortening"), lower competing "dutch angle" if >1.20, and add the stuck opposite angle (e.g. "from above", "high angle") to "ucAdd".',
   '   - COMPLAINT POLARITY: Korean complaints ("이건 X잖아", "왜 X야", "X로 고정됐네") describe what is WRONG—NEVER add X; REMOVE X, purge X from "en", add X to "ucAdd" if needed, and reinforce the opposite.',
   '   - ANGLE vs GAZE: "looking down" is CHARACTER GAZE, never a camera angle (use "from above"/"high angle"/"overhead"). Under "from below" use "cowboy shot"/"upper body"/"close-up". Under "from behind" (no "looking back") omit eyes/expression/"looking at viewer". Under non-viewer gaze, remove "looking at viewer", add "looking at another"/"looking away", and state head turn + target in "en".',
   '4b) BASE vs CHAR SEPARATION: Put scene-global tags (setting, time, lighting, weather, framing/angle, VFX) in addMainTags/removeMainTags. When chars.length >= 1, put ALL per-character tags (pose, expression, gaze, outfit, body/state, interaction roles) into chars[].addTags/removeTags—never duplicate across both.',
-  '5) MULTI-CHAR, ROLES & COORDS: Disambiguate same-gender chars in "en" via chars[].identity traits. Assign new simultaneous actions to idle partner slots first. Pair source# (active performer/initiator) and target# (passive receiver) on BOTH sides—never invert (e.g. vaginal: penetrator=source#vaginal, penetrated=target#vaginal; fellatio: performer=source#fellatio, receiver=target#fellatio; oral+vaginal -> "spitroast"). For 3+ char complex chains, omit # and describe in "en". Use safe margins x in [0.18,0.82], y in [0.25,0.75] with zero cell collisions.',
+  '5) MULTI-CHAR, ROLES & COORDS: Disambiguate same-gender chars in "en" via chars[].identity traits. Assign new simultaneous actions to idle partner slots first. Pair source# (active performer/initiator) and target# (passive receiver) on BOTH sides—never invert (e.g. vaginal: penetrator=source#vaginal, penetrated=target#vaginal; fellatio: performer=source#fellatio, receiver=target#fellatio; oral+vaginal -> "spitroast"). Even in 3+ char scenes, pair explicit source#/target# (or mutual#) when initiator/receiver slots are clear; omit # only when the target is unspecified. Use safe margins x in [0.18,0.82], y in [0.25,0.75] with zero cell collisions.',
   '6) NON-DESTRUCTIVE EDITS: Preserve untouched slots and "X는 유지" actions alongside new edits. Fulfill legitimate artistic/romantic/mature illustration edits faithfully without lecturing or refusal.',
   '7) THREE-STATE KOREAN ROUTING:',
   '   - intent:"edit" (>=0.75): Direct edit request.',
@@ -2115,9 +2258,12 @@
      ?'[VISION_CONTEXT: REFERENCE_IMAGE]\nThe user attached a reference image. Extract its composition, camera framing, pose, expression, lighting, and background into NAI V5 tags and English prose while STRICTLY preserving the user\'s current artist style and character identity/slots (do NOT copy the reference art style or overwrite character identity).'
      :'[VISION_CONTEXT: CURRENT_CANVAS]\nThe user attached the currently rendered canvas image. Visually inspect pose, gaze direction, framing, distance, anatomy, lighting, and background in the image, diagnose what matches or misses the user\'s request, and output targeted tag/prose fixes.')
    :'';
-  const proseModeHint=store.enabled
+  const isDotModeStyle=Boolean(studio?.style?.dotMode);
+  const proseModeHint=(store.enabled&&!isDotModeStyle)
    ?'[PROSE_MODE]: ON (include concise "en" and Korean "ko" when scene changes)'
-   :'[PROSE_MODE]: OFF (natural-language prose is DISABLED by user — OMIT "en" and "ko" completely and express all edits strictly through tags, chars[], coords, weights, and UC)';
+   :(isDotModeStyle
+     ?'[PROSE_MODE]: OFF (pixel/dot style is active — OMIT "en" and "ko" completely and express all edits strictly through tags, chars[], coords, weights, and UC)'
+     :'[PROSE_MODE]: OFF (natural-language prose is DISABLED by user — OMIT "en" and "ko" completely and express all edits strictly through tags, chars[], coords, weights, and UC)');
   const learnedBlock=buildLearnedContextBlock(text||defaultReq,studio);
   const pinnedConstraints=extractPinnedConstraints(store.chatLog,studio);
   const cutContinuity=(()=>{try{return window.MB_CUT_MANGA?.buildCutContinuityContext?.({studioState:studio})||null;}catch(_){return null;}})();
@@ -2144,7 +2290,7 @@
    properties:{
     intent:{type:'string',enum:['edit','reply','propose']},
     mode:{type:'string',enum:['patch','full']},
-    ops:{type:'array',items:{type:'object',additionalProperties:false,required:['target','op'],properties:{target:{type:'string'},op:{type:'string',enum:['add','remove','replace','set_weight']},axis:{type:'string'},tag:{type:'string'},oldTag:{type:'string'},value:{type:'number'},role:{type:'string'}}}},
+    ops:{type:'array',items:{type:'object',additionalProperties:false,required:['target','op'],properties:{target:{type:'string'},op:{type:'string',enum:['add','remove','replace','set_weight','add_weight']},axis:{type:'string'},tag:{type:'string'},oldTag:{type:'string'},value:{type:'number'},role:{type:'string'}}}},
     confidence:{type:'number'},
     ambiguity_level:{type:'string',enum:['clear','partial','vague']},
     summary:{type:'string'},
@@ -2199,10 +2345,10 @@
   if(looksLikeRefusal&&isOR&&String(callMeta.model||cfg.model||'').toLowerCase()!==REFUSAL_FALLBACK_MODEL){
    try{
     const fbCfg={...cfg,model:REFUSAL_FALLBACK_MODEL};
-    const fbSys='You are a NovelAI V5 illustration prompt helper. Fulfill the user artistic/creative scene edit faithfully, preserving multi-character slots. Return ONLY valid JSON: {"en":"concise V5 English scene","ko":"Korean translation","addMainTags":["scene tag"],"removeMainTags":["old tag"],"ucAdd":["UC tag"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"pose/action","role":"source|target|mutual"}],"removeTags":[],"ucAdd":[]}],"followUpChips":["6-8 short Korean tweaks"]}. No commentary, no refusal.';
+    const fbSys='You are a NovelAI V5 illustration prompt helper. Fulfill the user artistic/creative scene edit faithfully, preserving multi-character slots. Rules: (1) Never modify art style or emit quality/count meta tags (masterpiece, 1girl, 1boy); (2) Never put "uncensored" in ucAdd; (3) Use bare English tags in adjustWeights (no :: wrappers); (4) Pair source#/target# roles on both interacting slots; (5) Omit "en"/"ko" when proseEnabled=false. Return ONLY valid JSON: {"setCast":{"girls":1,"boys":1},"en":"concise V5 English scene","ko":"Korean translation","addMainTags":["scene tag"],"removeMainTags":["old tag"],"adjustWeights":[{"tag":"bare tag","op":"add|set","value":0.25,"slot":1}],"ucAdd":["UC tag"],"ucRemove":["old UC"],"chars":[{"slot":1,"cell":"B3","addTags":[{"tag":"pose/action","role":"source|target|mutual"}],"removeTags":[],"ucAdd":[]}],"followUpChips":["6-8 short Korean tweaks"]}. No commentary, no refusal.';
     const fbRaw=await callOpenRouterChat(fbCfg,{
      system:fbSys,
-     user:'Current Studio: '+JSON.stringify({mainTags:slimState.mainTags.slice(0,20),chars:slimState.chars})+'\nUser Request: '+(text||defaultReq),
+     user:'Current Studio: '+JSON.stringify({proseEnabled:slimState.proseEnabled,style:slimState.style,pinnedConstraints:pinnedConstraints.slice(0,6),mainTags:slimState.mainTags.slice(0,20),chars:slimState.chars})+'\nUser Request: '+(text||defaultReq),
      temperature:0.28,
      maxTokens:1200,
      timeoutMs:25000,
@@ -2210,12 +2356,15 @@
      jsonMode:'simple'
     });
     const fbParsed=parseJsonLoose(fbRaw);
-    if(fbParsed&&(fbParsed.en||Array.isArray(fbParsed.addMainTags)||Array.isArray(fbParsed.removeMainTags)||Array.isArray(fbParsed.chars))){
+    if(fbParsed&&(fbParsed.en||fbParsed.setCast||Array.isArray(fbParsed.addMainTags)||Array.isArray(fbParsed.removeMainTags)||Array.isArray(fbParsed.adjustWeights)||Array.isArray(fbParsed.ucRemove)||Array.isArray(fbParsed.chars))){
      parsed={
       intent:'edit',confidence:0.9,summary:'창작 요청 반영 완료',reply:'요청하신 창작 장면으로 반영해 뒀어요!',
+      setCast:fbParsed.setCast||undefined,
       en:fbParsed.en||'',ko:fbParsed.ko||'',
       addMainTags:fbParsed.addMainTags||[],removeMainTags:fbParsed.removeMainTags||[],
-      ucAdd:fbParsed.ucAdd||[],chars:Array.isArray(fbParsed.chars)?fbParsed.chars:[],
+      adjustWeights:Array.isArray(fbParsed.adjustWeights)?fbParsed.adjustWeights:[],
+      ucAdd:fbParsed.ucAdd||[],ucRemove:Array.isArray(fbParsed.ucRemove)?fbParsed.ucRemove:[],
+      chars:Array.isArray(fbParsed.chars)?fbParsed.chars:[],
       followUpChips:Array.isArray(fbParsed.followUpChips)?fbParsed.followUpChips:[]
      };
      usedRefusalFallback=true;
@@ -2261,7 +2410,8 @@
      tone:store.tone||'natural',
      signal:opts.signal,
      overrideStudio:cleanStudio,
-     includeKo:true
+     includeKo:true,
+     wantsTextRender:Boolean(intents.wantsTextRender)
     });
     if(resynced?.en){
      plan.en=resynced.en;
@@ -2308,6 +2458,17 @@
   }
   if(cutGuardWarnings.length){
    for(const cw of cutGuardWarnings.slice(0,2)){if(cw?.message)hints.push('⚠ '+cw.message);}
+  }else if(slimState.engineModel?.family==='v4.5'){
+   try{
+    const prevAfter=buildPreviewStudioAfterPlan(studio,plan);
+    const fullStr=[
+     ...(prevAfter.mainTags||[]).map(x=>x.tag),
+     plan.en||'',
+     ...(prevAfter.chars||[]).flatMap(c=>[c.charIdentity,...(Array.isArray(c.baseTags)?c.baseTags:[]),...(c.targetTags||[]).map(t=>t.tag)])
+    ].filter(Boolean).join(', ');
+    const estTok=Math.ceil(fullStr.trim().split(/[\s,]+/).filter(Boolean).length*1.35);
+    if(estTok>512)hints.push('⚠ V4.5 엔진은 512 T5 토큰 한도가 있어요(현재 약 '+estTok+' 추정). 불필요한 태그나 긴 문장을 줄여 보세요.');
+   }catch(_){}
   }
   if(hasPartnerHint)hints.push('💡 2인 연출은 상단 [캐릭] 칩에서 파트너 슬롯을 추가하면 더 정확해요.');
   if(plan.coordOrderWarning)hints.push(plan.coordOrderWarning);
@@ -2353,6 +2514,7 @@
   }else{
    enOut=cleaned.replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
   }
+  enOut=sanitizeV5ProseQuotes(enOut,Boolean(opts.wantsTextRender));
   if(!enOut)throw new Error('번역 문장을 추출하지 못했어요.');
   return {en:enOut,ko:koOut};
  }
@@ -2364,7 +2526,7 @@
   if(!hasStudioBase)throw new Error('먼저 12탭에서 태그나 캐릭터를 담아 주세요.');
   const detailed=(opts.tone==='detailed');
   const includeKo=opts.includeKo===true;
-  const slim=buildSlimStudioContext(studio);
+  const slim=buildSlimStudioContext(studio,{omitCurrentProse:true});
   const sys=[
    'You are a NovelAI Diffusion V5 faithful prompt synthesizer built to maximize visual hit-rate.',
    'Weave ONLY the user\'s assembled Studio tags, character identities/poses/expressions/outfits, interactions (source#/target#/mutual#), and coordinates into crisp English V5 prose ("en")'+(includeKo?' plus Korean back-translation ("ko").':'.'),
@@ -2376,7 +2538,7 @@
   ].join(' ');
   const cleaned=await callOpenRouterChat(cfg,{system:sys,user:'Assembled Studio State JSON:\n'+JSON.stringify(slim),temperature:0.22,maxTokens:1000,timeoutMs:25000,signal:opts.signal,jsonMode:'simple',responseCache:true});
   const parsed=parseJsonLoose(cleaned);
-  const en=String(parsed?.en||(!parsed?cleaned:'')).replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
+  const en=sanitizeV5ProseQuotes(String(parsed?.en||(!parsed?cleaned:'')).replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim(),Boolean(opts.wantsTextRender));
   const ko=String(parsed?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim();
   if(!en)throw new Error('합성된 영문 문장이 비어 있어요. 다시 시도해 주세요.');
   return {en,ko};
@@ -2427,7 +2589,8 @@
 
  /* Apply unified plan immediately (or store as 1-click preview patch when mode==='propose') with full Undo support */
  function commitUnifiedPlan(plan,turnLabel,opts={}){
-  const applyEn=Boolean(store.enabled&&plan.en&&plan.applyEn!==false);
+  const isDotActive=Boolean(window.rdMb401Codex?.getStudioDirectorState?.()?.style?.dotMode);
+  const applyEn=Boolean(store.enabled&&!isDotActive&&plan.en&&plan.applyEn!==false);
   const clearProse=Boolean(plan.clearSceneFirst&&!applyEn&&(String(store.customText||'').trim()||String(store.koBackText||'').trim()));
   const prevDirInput=store.dirInput;
   if(opts.clearInput&&store.dirInput){
@@ -2534,7 +2697,9 @@
   if(applyEn){
    const prevEnTxt=String(store.customText||'').trim();
    const prevKoTxt=String(store.koBackText||'').trim();
-   const isPartialDeltaWipe=!plan.clearSceneFirst&&prevEnTxt.length>=320&&plan.en.length<Math.floor(prevEnTxt.length*0.42);
+   const hasAnyRemove=Boolean((plan.removeMainTags&&plan.removeMainTags.length)||(plan.charPatches||[]).some(c=>c.removeTags&&c.removeTags.length));
+   const planEnWords=String(plan.en||'').trim().split(/\s+/).filter(Boolean).length;
+   const isPartialDeltaWipe=!plan.clearSceneFirst&&!hasAnyRemove&&!plan.setCast&&planEnWords<10&&prevEnTxt.length>=320&&plan.en.length<Math.floor(prevEnTxt.length*0.42);
    if(isPartialDeltaWipe){
     store.customText=trimProseSentenceBoundary(prevEnTxt+' '+plan.en,2000);
     store.koBackText=(prevKoTxt&&plan.ko)?(prevKoTxt+' '+plan.ko).slice(0,2000):(plan.ko||prevKoTxt);
@@ -2557,7 +2722,7 @@
   }
 
   const freshStudio=window.rdMb401Codex?.getStudioDirectorState?.()||{mainTags:[]};
-  const conflicts=detectPromptConflicts(freshStudio,(plan.addMainTags||[]).map(x=>x.tag));
+  const conflicts=detectPromptConflicts(freshStudio,(plan.addMainTags||[]).map(x=>x.tag),plan.charPatches||[]);
 
   const diff=[];
   if(plan.clearSceneFirst)diff.push({kind:'rem',text:'기존 장면 정리'});
@@ -3283,7 +3448,7 @@
    const hasChar=Boolean(sumNow?.filled?.char);
    const hasScene=Boolean((stState.mainTags&&stState.mainTags.length)||String(store.customText||'').trim());
    const hasChat=Boolean(store.chatLog?.length||store.chatHistory?.length||String(store.dirInput||'').trim());
-   const hasImage=Boolean(window.rdNai?.getCurUrl?.()||document.getElementById('rd-nai-img'));
+   const hasImage=Boolean(window.rdNai?.getCurUrl?.()||hasRenderedStageImg());
    if(!hasStyle&&!hasChar&&!hasScene&&!hasChat&&!hasImage&&!undoneBubbleStack.length){
     window.rdToast?.('이미 새 작업 상태예요','warn');
     return;
@@ -3899,28 +4064,39 @@
      if(dList.childElementCount)aBub.append(dList);
     }
     if(Array.isArray(turn.conflicts)&&turn.conflicts.length){
-     const rmTags=[];
-     const rmSeen=new Set();
+     const rmMain=[];
+     const rmMainSeen=new Set();
+     const rmSlotMap=new Map();
+     let totalRmCnt=0;
      for(const c of turn.conflicts){
+      const sl=(Number.isInteger(Number(c?.slot))&&Number(c.slot)>=1&&Number(c.slot)<=6)?Number(c.slot):null;
       for(const t of (Array.isArray(c.removeTags)?c.removeTags:[])){
        const k=String(t||'').toLowerCase().trim();
-       if(k&&!rmSeen.has(k)){rmSeen.add(k);rmTags.push(t);}
+       if(!k)continue;
+       if(sl){
+        if(!rmSlotMap.has(sl))rmSlotMap.set(sl,{seen:new Set(),tags:[]});
+        const bucket=rmSlotMap.get(sl);
+        if(!bucket.seen.has(k)){bucket.seen.add(k);bucket.tags.push(t);totalRmCnt++;}
+       }else{
+        if(!rmMainSeen.has(k)){rmMainSeen.add(k);rmMain.push(t);totalRmCnt++;}
+       }
       }
      }
-     if(rmTags.length){
+     if(totalRmCnt>0){
       const cWrap=mkEl('div','mb52150-conflict-wrap');
       const cChips=mkEl('div','mb52150-conflict-chips');
       for(const c of turn.conflicts){
        if(c?.label)cChips.append(mkEl('span','mb52150-conflict-chip','⚠ 충돌: '+c.label));
       }
-      const cleanBtn=mkBtn('충돌 태그 정리 ('+rmTags.length+')','mb52150-conflict-btn',()=>{
-       const res=window.rdMb401Codex?.applyDirectorPatch?.({removeMainTags:rmTags})||{removedMain:0};
+      const cleanBtn=mkBtn('충돌 태그 정리 ('+totalRmCnt+')','mb52150-conflict-btn',()=>{
+       const slotPatches=[...rmSlotMap.entries()].map(([slot,b])=>({slot,removeTags:b.tags}));
+       const res=window.rdMb401Codex?.applyDirectorPatch?.({removeMainTags:rmMain,charPatches:slotPatches})||{removedMain:0,charChanges:0};
        turn.conflicts=[];
        saveStore();
        window.rdSyncCanvasDock?.();
        window.rdFlowSyncStudioBadges?.();
        paintAssistDock();
-       const removedCnt=res.removedMain||0;
+       const removedCnt=(res.removedMain||0)+(res.charChanges||0);
        window.rdToast?.(removedCnt>0?('이전 충돌 태그 '+removedCnt+'개를 정리했어요'):'이미 정리된 태그예요','ok');
       });
       cWrap.append(cChips,cleanBtn);
@@ -4469,7 +4645,7 @@
     const s=window.rdMb401Codex?.getStudioDirectorState?.();
     if(s){
      studio={
-      hasImage:Boolean(s.hasImage||document.getElementById('rd-nai-img')),
+      hasImage:Boolean(s.hasImage||hasRenderedStageImg()),
       style:s.style||{name:'',dotMode:false},
       mainTags:(s.mainTags||[]).map(x=>({tag:x.tag,weight:x.weight,tab:x.tab})),
       ucCommon:(s.ucCommon||[]).slice(0,32),

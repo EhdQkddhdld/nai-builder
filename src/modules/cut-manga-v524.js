@@ -1075,14 +1075,31 @@
   return out;
  }
 
+ function fallbackAutoCastName(userText,tags){
+  const raw=String(userText||'').replace(/(?:으로|로)?\s*(?:만들어\s*줘|그려\s*줘|해\s*줘|변경|바꿔\s*줘|추가|구성해\s*줘|생성해\s*줘)\.?$/g,'').trim();
+  const compact=raw.replace(/[\r\n"'`]/g,'').replace(/\s+/g,' ').trim();
+  if(compact&&compact.length>=2){
+   const words=compact.split(' ').filter(Boolean);
+   let pick=words.length<=2?compact:(words[0]+' '+words[words.length-1]);
+   if(pick.length>12)pick=pick.slice(0,12).trim();
+   if(pick)return pick;
+  }
+  const tStr=(Array.isArray(tags)?tags:[]).join(',').toLowerCase();
+  if(/mature male|old man|ojisan/.test(tStr))return '중년 남성';
+  if(/1boy|\bboy\b|\bmale\b/.test(tStr))return '남자 캐릭';
+  if(/1girl|\bgirl\b|\bfemale\b/.test(tStr))return '여자 캐릭';
+  return '커마 인물';
+ }
+
  const CAST_CUSTOM_JSON_SCHEMA={
   name:'cast_custom_result',
   strict:true,
   schema:{
    type:'object',
    additionalProperties:false,
-   required:['reply','tags','uc'],
+   required:['name','reply','tags','uc'],
    properties:{
+    name:{type:'string'},
     reply:{type:'string'},
     tags:{type:'array',items:{type:'string'}},
     uc:{type:'array',items:{type:'string'}}
@@ -1093,12 +1110,13 @@
  const STATIC_CAST_CUSTOM_SYSTEM_PROMPT=[
   'You are an expert NovelAI Diffusion V5 character appearance & outfit customizer.',
   'The user describes a character appearance, gender, hair, eyes, build, or outfit in Korean (or English).',
+  'STRICT CHARACTER-ONLY SCOPE: Describe ONLY permanent/default character appearance, gender, hair, eyes, build, outfit, and worn accessories. NEVER include background, scenery, weather, time of day, lighting, camera framing/angle, or transient scene actions.',
   'Follow [Mode / Current State] in the user message:',
   '- mode=slot_custom: Preserve identity and DO NOT include count/gender header tags like "1boy", "1girl", "2girls", or "solo".',
-  '- mode=catalog_sheet: Preserve catalog character identity while applying requested customizations (do not duplicate "1girl"/"1boy").',
-  '- mode=original_sheet: Infer gender and traits naturally from the description (include "boy" or "girl" trait tag if creating an original character).',
-  'Return ONLY valid JSON: {"reply":"1 concise Korean sentence explaining what changed","tags":["base_tag1",...],"uc":["negative_tag1",...]}.',
-  'Rules: tags = 6 to 16 lowercase English Danbooru/NAI visual tags (no quality/meta tags); uc = 3 to 8 concise lowercase negative tags to prevent unwanted drift (never include "uncensored" or active positive tags). Merge/update current_tags and current_uc cleanly.'
+  '- mode=catalog_sheet: Preserve catalog character identity while applying requested customizations (never emit "1girl"/"1boy"/"solo").',
+  '- mode=original_sheet: Infer gender and traits naturally from the description using "girl" or "boy" only (NEVER emit count/quality/meta tags like "1girl", "1boy", "2girls", "solo", "masterpiece", "best quality", "score_9").',
+  'Return ONLY valid JSON: {"name":"short 2-8 char Korean character name/nickname matching the description (e.g. 거물 아저씨, 안경 남캐, 단발 코트녀; empty string for slot_custom)","reply":"1 concise Korean sentence explaining what changed","tags":["base_tag1",...],"uc":["negative_tag1",...]}.',
+  'Rules: tags = 6 to 16 lowercase English Danbooru/NAI visual tags (no quality/meta/count tags); uc = 2 to 4 concise lowercase negative tags to prevent unwanted drift (never include "uncensored" or active positive tags). Merge/update current_tags and current_uc cleanly.'
  ].join('\n');
 
  async function requestAiCastCustomize({charName,baseTags,currentTags,currentUc,userText,history,isSlotCustom,signal}){
@@ -1185,17 +1203,26 @@
   }
   if(parsed&&Array.isArray(parsed.tags)){
    const resolver=window.rdMb401Codex?.resolveDirectorTag;
+   const codexLoaded=typeof window.rdMb401Codex?.isCodexLoaded==='function'?window.rdMb401Codex.isCodexLoaded():false;
+   const CAST_META_RE=/^(?:masterpiece|best quality|amazing quality|very aesthetic|absurdres|highres|newest|recent|score_\d+|2girls|2boys|[3-9]\+?(?:girls|boys)|multiple (?:girls|boys)|solo)$/i;
    const normKey=s=>String(s||'').toLowerCase().replace(/_/g,' ').trim();
    const rawTags=parseTagList(parsed.tags.join(', '));
    const cleanTags=[];
    const seenTag=new Set();
-   for(const t of rawTags){
-    if(isSlotCustom&&/^(?:1girl|1boy|2girls|2boys|solo)$/i.test(t.trim()))continue;
+   for(const rawT of rawTags){
+    let t=rawT.trim();
+    if(isSlotCustom&&/^(?:1girl|1boy|2girls|2boys|solo)$/i.test(t))continue;
+    if(!isSlotCustom){
+     if(/^1girl$/i.test(t))t='girl';
+     else if(/^1boy$/i.test(t))t='boy';
+    }
+    if(CAST_META_RE.test(t))continue;
     const r=typeof resolver==='function'?resolver(t,'char'):null;
     if(r&&!r.valid)continue;
-    const val=r?.valid?r.tag:t.trim().toLowerCase();
+    const val=r?.valid?r.tag:t.toLowerCase();
     const nk=normKey(val);
-    if(!nk||seenTag.has(nk))continue;
+    if(!nk||CAST_META_RE.test(nk)||seenTag.has(nk))continue;
+    if(codexLoaded&&r&&!r.known&&nk.split(/\s+/).filter(Boolean).length>=3)continue;
     seenTag.add(nk);
     cleanTags.push(val);
    }
@@ -1203,23 +1230,29 @@
    const cleanUc=[];
    const seenUc=new Set();
    for(const u of rawUc){
+    if(cleanUc.length>=5)break;
     const r=typeof resolver==='function'?resolver(u,'uc'):null;
     if(r&&!r.valid)continue;
     const val=r?.valid?r.tag:u.trim().toLowerCase();
     const nk=normKey(val);
     if(!nk||nk==='uncensored'||r?.isUncensored||seenTag.has(nk)||seenUc.has(nk))continue;
+    if(codexLoaded&&r&&!r.known&&nk.split(/\s+/).filter(Boolean).length>=3)continue;
     seenUc.add(nk);
     cleanUc.push(val);
    }
+   const aiName=String(parsed.name||'').replace(/[\r\n"'`]/g,'').trim().slice(0,14);
    return {
+    name:aiName||fallbackAutoCastName(userText,cleanTags),
     reply:String(parsed.reply||'요청하신 베이스·네거티브 태그를 반영했어요.').trim(),
     tags:cleanTags,
     uc:cleanUc
    };
   }
+  const fbTags=parseTagList(cleaned.replace(/["[\]{}]/g,' '));
   return {
+   name:fallbackAutoCastName(userText,fbTags),
    reply:'요청하신 묘사를 베이스 태그로 정리했어요.',
-   tags:parseTagList(cleaned.replace(/["[\]{}]/g,' ')),
+   tags:fbTags,
    uc:currentUc||[]
   };
  }
@@ -1360,7 +1393,9 @@
   const nameLbl=el('span','mb524-field-lbl','인물 이름 / 호칭');
   const nameInp=el('input','mb524-inp mb524-inp-sm');
   nameInp.type='text';
-  nameInp.placeholder='예: 엽빛나, 민준';
+  nameInp.placeholder='비워두면 묘사에 맞게 자동 작명돼요';
+  let nameEditedManually=Boolean(editing&&String(editing.name||'').trim());
+  nameInp.addEventListener('input',()=>{nameEditedManually=Boolean(nameInp.value.trim());});
   nameInp.value=editing?editing.name:(opts?.presetName?String(opts.presetName).replace(/\s*\([^)]*\)/,'').trim():'');
   form.append(nameLbl,nameInp);
 
@@ -1416,6 +1451,9 @@
     if(mySeq!==aiReqSeq||!ov.isConnected)return;
     currentTags=res.tags;
     currentUc=res.uc;
+    if(!nameEditedManually&&res.name){
+     nameInp.value=res.name;
+    }
     chatHistory.push({role:'assistant',content:JSON.stringify(res),display:'✨ '+res.reply});
     renderAiLog();
     renderBaseChips();
