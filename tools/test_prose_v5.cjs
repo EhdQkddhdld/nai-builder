@@ -531,7 +531,9 @@ testAsync('32. v5.25.5 Real async runUnifiedAssistWithAi vague request keeps mod
       }]
     })
   }));
+  h.sandbox.window.MB_PROSE_V5.setBoldAutoApply(false);
   const plan = await h.runUnifiedAssistWithAi('좀 더 분위기 있게 예쁘게 바꿔줘', {});
+  h.sandbox.window.MB_PROSE_V5.setBoldAutoApply(true);
   assert.strictEqual(plan.mode, 'propose', 'Vague request without boldAutoApply must stay in propose mode at runtime');
   assert.strictEqual(plan.ambiguityLevel, 'vague', 'plan.ambiguityLevel must be vague');
   assert.strictEqual(plan.orthogonalChips.length, 3, 'plan.orthogonalChips must have 3 orthogonal axes');
@@ -816,6 +818,70 @@ test('47. v5.25.9 Studio & Cut-Manga visual unification across all 3 menus & sub
   assert(cssSrc.includes('body.rd-v30.rd-theme-light #rd-v30-lab .mb336-drop-head'), 'Light theme cards for NAI Inspector must be explicitly styled');
 });
 
+test('48. v5.25.10 Character tab right-swipe confirm, dynamic starter prompts & castSlots deletion cleanup', () => {
+  const wsSrc = fs.readFileSync('src/modules/workspace-v30.js', 'utf8');
+  const cmSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  assert(wsSrc.includes("const canConfirmStudio=Boolean(mb332ReturnToAi&&mb332ActiveTool==='char'&&dx<0&&targetIdx===tools.length)"), 'Character tab right-swipe confirm must be wired in touchmove');
+  assert(wsSrc.includes("peek.textContent='스튜디오 확정 →'"), 'Right-swipe confirm peek label must be 스튜디오 확정 →');
+  assert(!pgSrc.includes('const CHAT_HEADCOUNT_CHIPS=['), 'Legacy 1인~6인+ CHAT_HEADCOUNT_CHIPS must be removed');
+  assert(pgSrc.includes('function getStarterSetForCount(cnt)') && pgSrc.includes('CHAT_STARTER_PROMPTS'), 'Dynamic headcount-based starter prompts must exist');
+  assert(cmSrc.includes("const matchName=Boolean(delName&&String(sl.customName||'').trim()===delName)") && cmSrc.includes('api.removeCastSlot(i)'), 'deleteCastSheet must clear or remove matching castSlots');
+  assert(wsSrc.includes('/* v5.25.10: Costumes moved into AI Customizer modal chat to keep Character tab layout static */'), 'Character tab must hide inline skinBar to stay static');
+  assert(cmSrc.includes('mb524-ai-costume-msg') && cmSrc.includes('mb524-ai-costume-chip'), 'AI Customizer chat must render official costume chips when available');
+  assert(cmSrc.includes('function syncSheetIntoStudioSlots(sheet,opts)') && cmSrc.includes('else syncSheetIntoStudioSlots(saved);'), 'Saving a cast sheet must sync it into its own Studio castSlot without overwriting slot 0');
+  assert(pgSrc.includes('boldAutoApply:raw?.boldAutoApply!==false,') && pgSrc.includes('boldBtn.hidden=true;'), 'boldAutoApply must default to true and hide toggle button in UI');
+  const cssSrc = fs.readFileSync('src/styles/polish-v519.html', 'utf8');
+  assert(cssSrc.includes('.mb524-inline-cast-bar.is-single{') && cssSrc.includes('min-height:76px!important;'), 'Inline cast sheet bar must maintain static height before and after selection');
+});
+
+test('49. v5.25.10 Prompt pipeline fixes: role filter, UC dedupe/cleanup, framing clearSceneFirst guard & coord sync', () => {
+  const pgSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  const cxSrc = fs.readFileSync('src/modules/codex-v401.js', 'utf8');
+  assert(pgSrc.includes('extreme close-up') && pgSrc.includes('faceless male') && pgSrc.includes('muscular male'), 'STANDALONE_NON_INTERACTION_RE must strip roles from camera framing and trait tags');
+  assert(cxSrc.includes('extreme close-up') && cxSrc.includes('faceless male'), 'codex STANDALONE_ROLE_BLOCK_RE must stay in sync');
+  assert(pgSrc.includes('const customCoordMap=window.rdNai?.getCustomCoords?.()||{}'), 'buildHotfixLogPayload must overlay customCoords onto fullPrompt.chars[].coord');
+
+  // Behavioral test via normalizeUnifiedPlan
+  const studio6 = {
+    mainTags: [{tag:'bedroom',tab:'env'},{tag:'bed',tab:'env'},{tag:'multiple boys',tab:'count'}],
+    ucCommon: ['extra boys','against wall','pillar','male face','male eyes'],
+    chars: [
+      {slot:1,role:'female',label:'엽빛나',baseTags:['1girl'],targetTags:[],ucTags:[]},
+      {slot:2,role:'male',label:'남자1',baseTags:['1boy'],targetTags:[],ucTags:[]},
+      {slot:3,role:'male',label:'남자2',baseTags:['1boy'],targetTags:[],ucTags:[]},
+      {slot:4,role:'male',label:'남자3',baseTags:['1boy'],targetTags:[],ucTags:[]},
+      {slot:5,role:'male',label:'남자4',baseTags:['1boy'],targetTags:[],ucTags:[]},
+      {slot:6,role:'male',label:'남자5',baseTags:['1boy'],targetTags:[],ucTags:[]}
+    ]
+  };
+  const plan1 = h.normalizeUnifiedPlan({
+    intent:'edit',
+    clearSceneFirst:true,
+    addMainTags:['extreme close-up','dutch angle'],
+    ucAdd:['extra boys','bad anatomy'],
+    chars:[
+      {slot:1,addTags:[{tag:'close-up',role:'source'},{tag:'blush',role:'target'}],ucAdd:['male face']},
+      {slot:2,addTags:[{tag:'faceless male',role:'source'}],ucAdd:['male face','male eyes','blurry']}
+    ]
+  }, studio6, {userText:'빛나 클로즈업으로 당겨줘'});
+  assert.strictEqual(plan1.clearSceneFirst, false, 'Framing-only request without explicit reset must dampen clearSceneFirst');
+  assert.strictEqual(plan1.multiCharWarnings.length, 0, 'close-up and faceless male must not trigger 3+ char ambiguity warnings');
+  assert(!plan1.ucAdd.some(x=>x.tag==='extra boys'), 'extra boys must be blocked on multi-boy scene');
+  assert(plan1.ucRemove.some(x=>x.tag==='extra boys'), 'existing extra boys must be auto-removed on multi-boy scene');
+  const s2 = plan1.charPatches.find(c=>c.slot===2);
+  assert(s2 && !s2.addUc.some(x=>x.tag==='male face'||x.tag==='male eyes'), 'Slot UC must deduplicate against effective mainUc');
+  assert(s2 && s2.addUc.some(x=>x.tag==='blurry'), 'Non-duplicate slot UC must be preserved');
+
+  // Stale env UC cleanup on environment change
+  const plan2 = h.normalizeUnifiedPlan({
+    intent:'edit',
+    addMainTags:['classroom'],
+    ucAdd:[]
+  }, studio6, {userText:'교실로 배경 바꿔줘'});
+  assert(plan2.ucRemove.some(x=>x.tag==='against wall') && plan2.ucRemove.some(x=>x.tag==='pillar'), 'Stale env UCs must be pruned when switching environments');
+});
+
 (async () => {
   for (const t of asyncTests) {
     try {
@@ -832,5 +898,5 @@ test('47. v5.25.9 Studio & Cut-Manga visual unification across all 3 menus & sub
     console.error('Regression tests FAILED.');
     process.exit(1);
   }
-  console.log(`All ${passed} v5.25.9 regression tests PASSED.`);
+  console.log(`All ${passed} v5.25.10 regression tests PASSED.`);
 })();

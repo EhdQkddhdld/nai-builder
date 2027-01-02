@@ -180,7 +180,9 @@
   return clean;
  }
  function deleteCastSheet(id){
-  const list=loadSharedCast().filter(x=>x.id!==id);
+  const prevList=loadSharedCast();
+  const deleted=prevList.find(x=>x.id===id)||null;
+  const list=prevList.filter(x=>x.id!==id);
   saveSharedCast(list);
   const store=loadStore();
   for(const rm of store.rooms){
@@ -190,6 +192,44 @@
    }
   }
   saveStore(store);
+  try{
+   const api=window.rdMb401Codex;
+   if(deleted&&api&&typeof api.getCastSlots==='function'){
+    const delName=String(deleted.name||'').trim();
+    const delCharId=String(deleted.charId||'').trim();
+    const slots=api.getCastSlots()||[];
+    let touched=false;
+    for(let i=slots.length-1;i>=0;i--){
+     const sl=slots[i];
+     if(!sl)continue;
+     const matchName=Boolean(delName&&String(sl.customName||'').trim()===delName);
+     const matchChar=Boolean(delCharId&&String(sl.charId||'').trim()===delCharId);
+     if(!matchName&&!matchChar)continue;
+     touched=true;
+     if(slots.length>1&&typeof api.removeCastSlot==='function'){
+      api.removeCastSlot(i);
+     }else{
+      if(i===0&&sl.charId&&typeof api.setCastSlotChar==='function')api.setCastSlotChar(0,'');
+      if(i===0)syncGroupCharDom('');
+      sl.charId='';
+      sl.customName='';
+      sl.tags=[];
+      sl.ucTags=[];
+      sl.presetIds=[];
+      if(sl.targets)sl.targets={};
+      if(sl.role==='partner'){sl.role='female';delete sl.partnerKind;delete sl.kindAuto;}
+      api.setCastSlotName?.(i,'');
+      api.setCastSlotTagStrings?.(i,[],{defer:true});
+     }
+    }
+    if(touched){
+     window.generate?.();
+     window.rdFlowSyncStudioBadges?.();
+     window.rdSyncCanvasDock?.();
+     window.rdSyncAiToolbar?.();
+    }
+   }
+  }catch(_){}
  }
 
  function syncGroupCharDom(charId){
@@ -260,6 +300,39 @@
   if(!opts?.silent){
    window.rdToast?.('인물 시트 적용됨: '+sheet.name,'ok');
   }
+  return true;
+ }
+ /* Sync a single saved cast sheet into live Studio castSlots WITHOUT overwriting existing slot 0 character */
+ function syncSheetIntoStudioSlots(sheet,opts){
+  const api=window.rdMb401Codex;
+  if(!api||!sheet)return false;
+  const slots=api.getCastSlots?.()||[];
+  const shName=String(sheet.name||'').trim();
+  const shCharId=String(sheet.charId||'').trim();
+  let targetIdx=-1;
+  for(let i=0;i<slots.length;i++){
+   const sl=slots[i];
+   if(!sl)continue;
+   if((shName&&String(sl.customName||'').trim()===shName)||(shCharId&&String(sl.charId||'').trim()===shCharId)){
+    targetIdx=i;
+    break;
+   }
+  }
+  if(targetIdx<0){
+   const s0=slots[0];
+   const s0Empty=Boolean(s0&&!String(s0.charId||'').trim()&&!String(s0.customName||'').trim()&&!(Array.isArray(s0.tags)&&s0.tags.length));
+   if(s0Empty)targetIdx=0;
+   else if(slots.length<6)targetIdx=slots.length;
+   else targetIdx=slots.length-1;
+  }
+  const run=()=>{applySingleSheetObjToSlot(api,sheet,targetIdx);};
+  if(typeof window.withUndoSuppressed==='function')window.withUndoSuppressed(run);
+  else run();
+  window.generate?.();
+  window.rdSyncCanvasDock?.();
+  window.rdFlowSyncStudioBadges?.();
+  window.rdSyncAiToolbar?.();
+  if(!opts?.silent)window.rdToast?.(sheet.name+' 시트를 슬롯 '+(targetIdx+1)+'에 연동했어요','ok');
   return true;
  }
  /* Apply selected cast sheets into live Studio cast slots (works in BOTH Single & Cut-Manga) */
@@ -1481,7 +1554,7 @@
     saveStore(st);
    }
    if(applyNow)applyCastSheetsToStudio([saved]);
-   else window.rdToast?.(saved.name+' 시트를 확정했어요','ok');
+   else syncSheetIntoStudioSlots(saved);
    if(boardEl&&!boardEl.hidden)renderBoard();
    if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
    opts?.onChanged?.();
@@ -1560,11 +1633,53 @@
   aiHead.append(el('span','mb524-ai-st'+(aiCfg?' is-ok':''),aiCfg?'AI 연동됨':'AI 미설정'));
   aiSec.append(aiHead);
 
+  const rawCatMap=typeof window.getEffectiveCharacters==='function'?window.getEffectiveCharacters():{};
+  const fullCharObj=charId?(rawCatMap[charId]||null):null;
+  const skinEntries=fullCharObj?.skins?Object.entries(fullCharObj.skins):[];
+  const hasCostumes=skinEntries.length>1;
+  const readActiveSkin=()=>{
+   try{
+    if(typeof window.getActiveSingle==='function')return window.getActiveSingle('group-skin')||'default';
+    const act=document.querySelector('#group-skin .chip.active');
+    return act?.dataset?.val||'default';
+   }catch(_){return 'default';}
+  };
+
   const aiLog=el('div','mb524-ai-log');
   const renderAiLog=()=>{
    aiLog.replaceChildren();
+   if(hasCostumes){
+    const curSkin=readActiveSkin();
+    const cosBubble=el('div','mb524-ai-msg is-a mb524-ai-costume-msg');
+    cosBubble.append(el('div','mb524-ai-costume-ttl',displayName+' 공식 코스튬을 바로 바꿀 수 있어요'));
+    const cosRow=el('div','mb524-ai-costume-row');
+    for(const [skKey,skObj] of skinEntries){
+     const rawName=String(skObj?.name||skKey).replace(/^공식\s*/,'');
+     let shortName=rawName.replace(/\s*\([^)]*\)\s*$/,'').trim();
+     if(/^기본\s+[A-Za-z]/.test(shortName))shortName='기본';
+     const isAct=curSkin===skKey||(skKey==='default'&&!curSkin);
+     const cb=btn(shortName||rawName,'mb524-ai-costume-chip'+(isAct?' is-active':''),()=>{
+      const hiddenChip=document.querySelector('#group-skin .chip[data-val="'+skKey+'"]');
+      if(hiddenChip)hiddenChip.click();
+      else if(typeof window.setSingle==='function')window.setSingle('group-skin',skKey);
+      queueMicrotask(()=>{
+       window.generate?.();
+       window.rdFlowSyncStudioBadges?.();
+       window.rdSyncCanvasDock?.();
+       renderAiLog();
+      });
+     });
+     cb.title=rawName;
+     cb.setAttribute('aria-pressed',isAct?'true':'false');
+     cosRow.append(cb);
+    }
+    cosBubble.append(cosRow);
+    aiLog.append(cosBubble);
+   }
    if(!chatHistory.length){
-    aiLog.append(el('div','mb524-ai-msg is-hint',displayName+'의 의상·헤어·소품·분위기 변경을 한국어로 요청하면 현재 슬롯에 바로 반영돼요.'));
+    if(!hasCostumes){
+     aiLog.append(el('div','mb524-ai-msg is-hint',displayName+'의 의상·헤어·소품·분위기 변경을 한국어로 요청하면 현재 슬롯에 바로 반영돼요.'));
+    }
     return;
    }
    for(const m of chatHistory){
@@ -1831,9 +1946,15 @@
       pill.append(edB,delB);
      }else{
       const selB=btn(sh.name,'mb524-cast-pill-main',()=>{
-       const actIdx=typeof window.rdMb401Codex?.getActiveCastIdx==='function'?window.rdMb401Codex.getActiveCastIdx():0;
-       applyCastSheetToSlot(sh,actIdx);
-       onApplied?.();
+       const slotsNow=window.rdMb401Codex?.getCastSlots?.()||[];
+       const alreadyIn=slotsNow.some(sl=>sl&&((sh.name&&String(sl.customName||'').trim()===sh.name)||(sh.charId&&String(sl.charId||'').trim()===sh.charId)));
+       if(alreadyIn){
+        openCastModal(sh.id,{onChanged:()=>{onApplied?.();paintSingle();}});
+       }else{
+        syncSheetIntoStudioSlots(sh);
+        onApplied?.();
+        paintSingle();
+       }
       });
       selB.title=sh.name+' 적용';
       pill.append(selB);
