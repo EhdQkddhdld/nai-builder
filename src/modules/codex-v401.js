@@ -1693,7 +1693,7 @@
    timer=setTimeout(()=>{
     timer=0;chip._mb406LpFired=true;
     armReset(chip,2500);
-    try{if(navigator.userActivation?.hasBeenActive!==false)navigator.vibrate?.(15);}catch(_){}
+    try{if(typeof window.rdHaptic==='function')window.rdHaptic('tap');else if(navigator.userActivation?.hasBeenActive!==false)navigator.vibrate?.(15);}catch(_){}
     const spec=buildRefineChipSpec(chip);
     if(spec)openChipEditor(spec,chip,()=>applyAllRefineOverrides());
    },420);
@@ -10575,7 +10575,7 @@ const customGroups=readTabCustomGroups(tabId);
     const spec=getSpec();
     if(!spec)return;
     el._mb409LpFired=true;
-    if(navigator.userActivation?.hasBeenActive)try{navigator.vibrate?.(18);}catch(_){}
+    try{if(typeof window.rdHaptic==='function')window.rdHaptic('tap');else if(navigator.userActivation?.hasBeenActive)navigator.vibrate?.(18);}catch(_){}
     openChipEditor(spec,el,()=>{window._mb409RefreshRefineCustom?.();});
     armReset(2500);
    };

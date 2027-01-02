@@ -277,9 +277,37 @@ test('12. Style immutability guard, adjustWeights upsert, slotLabel, and fullscr
   assert(!galSrc.includes('.filter(r=>r.meta?.refineGroupId===gid).slice(0,20)'), 'fullscreen 20-image cap must be removed');
 });
 
+test('13. Batch 2 & 3 OpenRouter & learning guards (clothRe, 22-turn history, supportsVision, splitPromptForLearn, sanitizeChatLog)', () => {
+  const proseSrc = fs.readFileSync('src/modules/prose-generator-v5.js', 'utf8');
+  const sysStart = proseSrc.indexOf('const STATIC_UNIFIED_SYSTEM_PROMPT=[');
+  const sysEnd = proseSrc.indexOf("].join('\\n');", sysStart);
+  assert(sysStart > -1 && sysEnd > sysStart, 'STATIC_UNIFIED_SYSTEM_PROMPT block must exist');
+  const sysBlock = proseSrc.slice(sysStart, sysEnd);
+  assert(!sysBlock.includes('addUcCommon'), 'STATIC_UNIFIED_SYSTEM_PROMPT must not contain addUcCommon typo');
+  assert(proseSrc.includes('INTENT_GUARDS MEANING'), 'expected INTENT_GUARDS MEANING in system prompt');
+  assert(proseSrc.includes('supportsVision'), 'expected supportsVision guard');
+  assert(proseSrc.includes('let oneShotPrecision=false'), 'oneShotPrecision must be mutable let');
+  assert(!proseSrc.includes('|입|'), 'clothRe must not match standalone 입');
+  assert(proseSrc.includes('learnedId:typeof x.learnedId'), 'sanitizeChatLog must preserve learnedId');
+  assert(proseSrc.includes('metaBadges:Array.isArray(x.metaBadges)'), 'sanitizeChatLog must preserve metaBadges');
+  assert(proseSrc.includes("replace(/,\\s*::/g,'::')"), 'splitPromptForLearn must handle , :: cleanly');
+});
+
+test('14. Batch 2 & 3 Cut-Manga, ARIA, 2-tap cut delete, observer disconnect, and backup contracts', () => {
+  const cutSrc = fs.readFileSync('src/modules/cut-manga-v524.js', 'utf8');
+  assert(cutSrc.includes('function inferCastSheetMale'), 'expected inferCastSheetMale helper');
+  assert(cutSrc.includes('boy\\s*shorts'), 'inferCastSheetMale must exclude boy shorts');
+  assert(cutSrc.includes('schemaVersion:2'), 'loadStore must stamp schemaVersion: 2');
+  assert(cutSrc.includes('function applyCastSheetToSlot'), 'expected single-slot applyCastSheetToSlot');
+  assert(cutSrc.includes("ov.setAttribute('aria-modal','true')"), 'cut-manga modals must set aria-modal=true');
+  assert(cutSrc.includes("del.classList.add('is-arm')"), 'cut delete must use 2-tap arming guard');
+  assert(cutSrc.includes('obs.disconnect()'), 'boot MutationObserver must disconnect after mount');
+  assert(codexSrc.includes("SHARED_CAST_BACKUP_KEY='mb_shared_cast_sheets_v1'"), 'backup must include mb_shared_cast_sheets_v1');
+});
+
 if (process.exitCode) {
   console.error('Regression tests FAILED.');
   process.exit(1);
 }
 
-console.log(`All 12 v5.23.2 regression tests PASSED.`);
+console.log(`All 14 v5.24.7 regression tests PASSED.`);

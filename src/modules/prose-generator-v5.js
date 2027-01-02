@@ -94,7 +94,9 @@
    chips:Array.isArray(x.chips)?x.chips.filter(c=>typeof c==='string'&&c.trim()).slice(0,10).map(c=>c.trim().slice(0,26)):[],
    en:typeof x.en==='string'?trimProseSentenceBoundary(x.en,2000):'',
    ko:typeof x.ko==='string'?x.ko.slice(0,900):'',
-   creditMeta:typeof x.creditMeta==='string'?x.creditMeta.slice(0,48):''
+   creditMeta:typeof x.creditMeta==='string'?x.creditMeta.slice(0,48):'',
+   learnedId:typeof x.learnedId==='string'?x.learnedId.slice(0,64):'',
+   metaBadges:Array.isArray(x.metaBadges)?x.metaBadges.filter(b=>typeof b==='string'&&b.trim()).slice(0,8).map(b=>b.trim().slice(0,40)):[]
   }));
  }
 
@@ -1406,7 +1408,8 @@
   return LEARN_PRAISE_RE.test(s)&&!LEARN_NEG_RE.test(s);
  }
  function splitPromptForLearn(str,limit){
-  return String(str||'').split(',').map(x=>x.trim()).filter(x=>x&&!LEARN_BOILER_RE.test(x.replace(/^[0-9.]+::|::$/g,'').trim())).slice(0,limit);
+  const raw=String(str||'').replace(/,\s*::/g,'::');
+  return raw.split(',').map(x=>x.replace(/^-?[0-9.]+::/g,'').replace(/::/g,'').trim()).filter(x=>x&&!LEARN_BOILER_RE.test(x)).slice(0,limit);
  }
  function saveLearnedRecipeFromTurn(turn,source='praise'){
   if(!turn)return null;
@@ -3500,13 +3503,13 @@
      const aiRow=mkEl('div','mb52155-ai-row');
      const undoBtn=mkBubActionBtn('undo','이 변경 되돌리기','되돌리기','mb52154-bub-undo',async()=>{
       if(typeof window.undoLast!=='function')return;
-      recordRevertedPattern(turn);
       const snapTurn={u:turn.u,s:turn.s,mode:turn.mode||'edit'};
       const prevSig=chatSig();
       inBubbleHistoryOp=true;
       let ok=false;
       try{ok=Boolean(await window.undoLast());}finally{inBubbleHistoryOp=false;}
       if(!ok)return;
+      recordRevertedPattern(turn);
       const turnUndone=chatSig()!==prevSig;
       let rb=null;
       if(turnUndone){
@@ -3529,6 +3532,10 @@
      item.append(uBub,aiRow);
     }else{
      item.append(uBub,aBub);
+    }
+    if(isLatest&&!pendingTurn&&!dockBusy&&(!Array.isArray(turn.chips)||!turn.chips.length)&&selectedFollowupChips.length){
+     selectedFollowupChips=[];
+     syncChatBar();
     }
     if(isLatest&&!pendingTurn&&!dockBusy&&Array.isArray(turn.chips)&&turn.chips.length){
      const chipList=turn.chips.slice(0,10);
@@ -3571,10 +3578,22 @@
        return tops.length;
       };
       for(const b of btns){b.hidden=true;b.style.display='none';}
+      let pruned=false;
       for(const b of btns){
        b.hidden=false;b.style.display='';
-       if(countRows()>maxRows){b.hidden=true;b.style.display='none';}
+       if(countRows()>maxRows){
+        b.hidden=true;b.style.display='none';
+        const txt=b.textContent||'';
+        const ix=selectedFollowupChips.indexOf(txt);
+        if(ix>=0){
+         selectedFollowupChips.splice(ix,1);
+         b.classList.remove('is-selected');
+         b.setAttribute('aria-pressed','false');
+         pruned=true;
+        }
+       }
       }
+      if(pruned)syncChatBar();
      };
      requestAnimationFrame(()=>packChips(true));
      if(typeof ResizeObserver==='function'&&r.stream){

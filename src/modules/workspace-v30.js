@@ -7417,7 +7417,7 @@ const studioMenu=ep(button('⋯',()=>mb313Menu(studioMenu)));studioMenu.id='mb31
       body.append(kindHost);
       if(activeSlot.role==='partner'){
        if(typeof window.MB_CUT_MANGA?.renderInlineCastSheets==='function'){
-        window.MB_CUT_MANGA.renderInlineCastSheets(body,()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});});
+        window.MB_CUT_MANGA.renderInlineCastSheets(body,()=>{mb332AfterSelect();mb332RenderQuickSheet({keepScroll:true});},{singleBar:true});
        }
        if(title?.lastChild)title.lastChild.textContent=' '+(api401?.getCastSlotLabel?.(activeSlot,activeIdx)||(activeIdx===0?'캐릭':'캐릭'+(activeIdx+1)))+' · 태그';
       }else{

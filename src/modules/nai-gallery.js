@@ -2340,7 +2340,7 @@
         await showFromGallery(remaining[nextIdx].id,false,{scrollStage:false});
       }else{
         if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
-        cur=null;curBlob=null;
+        cur=null;curBlob=null;setOrigin(null);
         showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>생성된 이미지가 여기에 표시돼요.</p>');
         $("rd-nai-meta").textContent="";
         $("rd-nai-dl").disabled=true;$("rd-nai-togal").disabled=true;
@@ -2423,7 +2423,7 @@
       const curStill=cur?.id!=null&&remaining.some(r=>r.id===cur.id);
       if(cur?.id!=null&&!curStill){
         if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
-        cur=null;curBlob=null;
+        cur=null;curBlob=null;setOrigin(null);
         showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>생성된 이미지가 여기에 표시돼요.</p>');
         $("rd-nai-meta").textContent="";
         $("rd-nai-dl").disabled=true;$("rd-nai-togal").disabled=true;
@@ -2880,7 +2880,7 @@
         }
       }else if(prevNum===null||toRemove.length||!(cur?.id!=null&&remaining.some(r=>r.id===cur.id))){
         if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null;}
-        cur=null;curBlob=null;
+        cur=null;curBlob=null;setOrigin(null);
         showState("idle",'<div class="rd-nai-ph" aria-hidden="true"></div><p>생성된 이미지가 여기에 표시돼요.</p>');
         $("rd-nai-meta").textContent="";
         $("rd-nai-dl").disabled=true;$("rd-nai-togal").disabled=true;
