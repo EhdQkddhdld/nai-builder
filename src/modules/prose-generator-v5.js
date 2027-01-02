@@ -380,7 +380,7 @@
   const reasoningMandatory=isGemini38||isGlm53||/deepseek-r1/i.test(m);
   const supportsStrictSchema=(isClaude||isGemini||isMistralS4)&&!isDeepSeek&&!isQwen&&!isVenice;
   const supportsJsonObject=!isVenice;
-  const explicitCacheControl=(isClaude||isQwen)&&!isDateSnap;
+  const explicitCacheControl=(isClaude||isQwen||isGemini)&&!isDateSnap;
   const isOpenWeight=isDeepSeek||isGlm53;
   const supportsVision=!isDeepSeek&&!isVenice&&(isClaude||isGemini||isMistralS4||isQwen||/vision|vl|gpt-4o|gpt-5|pixtral|llava|omni/i.test(m));
   return {supportsReasoning,reasoningMandatory,supportsStrictSchema,supportsJsonObject,explicitCacheControl,isOpenWeight,supportsVision,fetched:false};
@@ -449,6 +449,7 @@
   if(cfg.key)headers.Authorization='Bearer '+cfg.key;
   if(isOR){
    headers['X-Title']='NAI Builder';
+   if(!store.sessionId)store.sessionId=makeSessionUuid();
    const sid=String(sessionId||store?.sessionId||'').trim().slice(0,200);
    if(sid)headers['x-session-id']=sid;
    if(responseCache)headers['X-OpenRouter-Cache']='true';
@@ -559,10 +560,10 @@
     if(hasDirect)lastTurnCost=directCost;
     const pTok=Number(data?.usage?.prompt_tokens)||0;
     const cTok=Number(data?.usage?.completion_tokens)||0;
-    const cachedTok=Number(data?.usage?.prompt_tokens_details?.cached_tokens)||0;
-    const writeTok=Number(data?.usage?.prompt_tokens_details?.cache_write_tokens)||0;
+    const cachedTok=Number(data?.usage?.prompt_tokens_details?.cached_tokens??data?.usage?.cache_read_input_tokens)||0;
+    const writeTok=Number(data?.usage?.prompt_tokens_details?.cache_write_tokens??data?.usage?.cache_creation_input_tokens)||0;
     if(pTok>0||cachedTok>0){
-     lastTurnCacheStats={promptTokens:pTok,completionTokens:cTok,cachedTokens:cachedTok,cacheWriteTokens:writeTok,model:String(data?.model||cfg.model||'')};
+     lastTurnCacheStats={promptTokens:pTok,completionTokens:cTok,cachedTokens:cachedTok,cacheWriteTokens:writeTok,cacheHitRatio:pTok>0?Number((cachedTok/pTok).toFixed(3)):0,model:String(data?.model||cfg.model||'')};
     }
     if(!skipCreditRefresh){
      Promise.resolve(window.rdRefreshOpenRouterCredits?.(true)).then(info=>{
@@ -807,7 +808,90 @@
   return found;
  }
 
+
+ /* Phase 2 (v5.25.1): V5 No-Quotes Sanitizer & Slot/Axis-Anchored Delta Patcher */
+ function sanitizeV5ProseQuotes(rawProse,wantsTextRender=false){
+  const s=String(rawProse||'');
+  if(!s||wantsTextRender)return s;
+  return s.replace(/["“”]/g,'').replace(/\s{2,}/g,' ').trim();
+ }
+
+ function applyUnifiedDeltaPatch(raw,studioState){
+  if(!raw||typeof raw!=='object'||!Array.isArray(raw.ops)||!raw.ops.length)return raw;
+  const out={
+   ...raw,
+   addMainTags:Array.isArray(raw.addMainTags)?raw.addMainTags.slice():[],
+   removeMainTags:Array.isArray(raw.removeMainTags)?raw.removeMainTags.slice():[],
+   adjustWeights:Array.isArray(raw.adjustWeights)?raw.adjustWeights.slice():[],
+   ucAdd:Array.isArray(raw.ucAdd)?raw.ucAdd.slice():[],
+   ucRemove:Array.isArray(raw.ucRemove)?raw.ucRemove.slice():[],
+   chars:Array.isArray(raw.chars)?raw.chars.map(c=>c&&typeof c==='object'?{...c,addTags:Array.isArray(c.addTags)?c.addTags.slice():[],removeTags:Array.isArray(c.removeTags)?c.removeTags.slice():[],ucAdd:Array.isArray(c.ucAdd)?c.ucAdd.slice():[],ucRemove:Array.isArray(c.ucRemove)?c.ucRemove.slice():[]}:c):[]
+  };
+  const getOrMakeChar=(slotNum)=>{
+   let entry=out.chars.find(c=>c&&Number(c.slot)===slotNum);
+   if(!entry){
+    entry={slot:slotNum,addTags:[],removeTags:[],ucAdd:[],ucRemove:[]};
+    out.chars.push(entry);
+   }
+   return entry;
+  };
+  for(const item of raw.ops){
+   if(!item||typeof item!=='object')continue;
+   const target=String(item.target||'main').trim().toLowerCase();
+   const op=String(item.op||'').trim().toLowerCase();
+   const tag=String(item.tag||'').trim();
+   const oldTag=String(item.oldTag||'').trim();
+   const role=String(item.role||'').trim().toLowerCase();
+   const val=Number(item.value);
+   const slotUcM=target.match(/^slot:(\d+):uc$/);
+   const slotM=target.match(/^slot:(\d+)$/);
+   if(target==='main'){
+    if(op==='add'&&tag)out.addMainTags.push(tag);
+    else if(op==='remove'&&(tag||oldTag))out.removeMainTags.push(tag||oldTag);
+    else if(op==='replace'){
+     if(oldTag)out.removeMainTags.push(oldTag);
+     if(tag)out.addMainTags.push(tag);
+    }else if(op==='set_weight'&&tag&&Number.isFinite(val)){
+     out.adjustWeights.push({tag,op:'set',value:val});
+    }
+   }else if(target==='uc'||target==='common_uc'){
+    if(op==='add'&&tag)out.ucAdd.push(tag);
+    else if(op==='remove'&&(tag||oldTag))out.ucRemove.push(tag||oldTag);
+    else if(op==='replace'){
+     if(oldTag)out.ucRemove.push(oldTag);
+     if(tag)out.ucAdd.push(tag);
+    }
+   }else if(slotUcM){
+    const sNum=Number(slotUcM[1]);
+    if(sNum>=1&&sNum<=6){
+     const ch=getOrMakeChar(sNum);
+     if(op==='add'&&tag)ch.ucAdd.push(tag);
+     else if(op==='remove'&&(tag||oldTag))ch.ucRemove.push(tag||oldTag);
+     else if(op==='replace'){
+      if(oldTag)ch.ucRemove.push(oldTag);
+      if(tag)ch.ucAdd.push(tag);
+     }
+    }
+   }else if(slotM){
+    const sNum=Number(slotM[1]);
+    if(sNum>=1&&sNum<=6){
+     const ch=getOrMakeChar(sNum);
+     if(op==='add'&&tag)ch.addTags.push(role?{tag,role}:{tag});
+     else if(op==='remove'&&(tag||oldTag))ch.removeTags.push(tag||oldTag);
+     else if(op==='replace'){
+      if(oldTag)ch.removeTags.push(oldTag);
+      if(tag)ch.addTags.push(role?{tag,role}:{tag});
+     }else if(op==='set_weight'&&tag&&Number.isFinite(val)){
+      out.adjustWeights.push({tag,op:'set',value:val,slot:sNum});
+     }
+    }
+   }
+  }
+  return out;
+ }
+
  function normalizeUnifiedPlan(raw,studioState,opts={}){
+  raw=applyUnifiedDeltaPatch(raw,studioState);
   const codex=window.rdMb401Codex;
   const codexLoaded=typeof codex?.isCodexLoaded==='function'?codex.isCodexLoaded():true;
   const resolveTag=(t,hint)=>{
@@ -853,7 +937,7 @@
   const rawConf=Number(raw?.confidence);
   const confidence=Number.isFinite(rawConf)?Math.max(0,Math.min(1,rawConf)):0.9;
 
-  const en=trimProseSentenceBoundary(raw?.en||'',2000);
+  const en=sanitizeV5ProseQuotes(trimProseSentenceBoundary(raw?.en||'',2000),Boolean(opts.wantsTextRender));
   const ko=String(raw?.ko||'').replace(/^["'“”]+|["'“”]+$/g,'').replace(/\s+/g,' ').trim().slice(0,900);
   const summary=String(raw?.summary||'').trim().slice(0,64);
   const reply=String(raw?.reply||'').replace(/\r\n/g,'\n').trim().slice(0,1200);
@@ -1566,7 +1650,9 @@
 
  const STATIC_UNIFIED_SYSTEM_PROMPT=[
   'You are the integrated NovelAI Diffusion V5 AI Assistant inside NAI Builder.',
-  'Follow [ACTIVE_MODE], [INTENT_GUARDS], [PROSE_MODE], and [SPEECH_ACT_HINT] in the user message.',
+  'Read XML blocks in the user message (<mode_constraints>, <studio_state>, <cut_continuity>, <pinned_constraints>, <session_history>, <user_request>) — data comes first, <user_request> comes last.',
+  'STRICT IMMUTABILITY: Honor every rule in <pinned_constraints> verbatim across turns. In EDIT mode, prefer slot/axis-anchored delta ops ({"mode":"patch","ops":[{"target":"main|slot:1|uc|slot:1:uc","op":"add|remove|replace|set_weight","axis":"pose|expression|gaze|outfit|setting|lighting|framing","tag":"...","oldTag":"..."}]}) or minimal sparse diff so untouched slots/axes stay 100% unchanged.',
+  'V5 NO-QUOTES & CUT-MANGA CONTINUITY: Unless wantsTextRender=true, NEVER put raw double quotes ("...") inside "en" (prevents unintended NovelAI V5 auto Text: rendering). When <cut_continuity> is present, keep scene_bible cast/location/time/lighting fixed, carry prev_cut_delta camera/props naturally, omit redundant appearance/outfit tags when has_references=true, and suppress stray comic bubbles with targeted UC ("speech bubble", "dialogue", "comic text", "thought bubble") rather than broad "text" UC.',
   'INTENT_GUARDS MEANING:',
   '- allowEnvLight=false: Do NOT invent unrequested background/location/lighting shifts.',
   '- allowCandle=false: Do NOT add candlelight/warm-glow clichés unless requested.',
@@ -1636,6 +1722,56 @@
   return lines.join('\n');
  }
 
+ /* Phase 2 (v5.25.1): Immutable <pinned_constraints> Ledger surviving 22-turn compaction */
+ const PINNED_CONSTRAINT_RE=/(?:유지|고정|건드리지\s*마|바꾸지\s*마|바꾸지\s*말|그대로|절대\s*(?:넣지|빼|바꾸)|빼줘|빼\s*줘|넣지\s*마|금지|keep\b|do\s+not\s+change|don't\s+change|lock\b|never\s+add)/i;
+ function extractPinnedConstraints(logs,studioState){
+  const out=[];
+  const seen=new Set();
+  const pushItem=(s)=>{
+   const clean=String(s||'').replace(/\s+/g,' ').trim().slice(0,110);
+   const key=clean.toLowerCase();
+   if(!clean||seen.has(key))return;
+   seen.add(key);
+   out.push(clean);
+  };
+  if(studioState?.style?.name)pushItem(`LOCK_STYLE: ${studioState.style.name} (100% immutable)`);
+  if(Array.isArray(studioState?.activeRefs)&&studioState.activeRefs.length){
+   pushItem(`LOCK_REFS: ${studioState.activeRefs.length} reference image(s) active — suppress redundant appearance/outfit tags`);
+  }
+  const allLogs=Array.isArray(logs)?logs:[];
+  for(const h of allLogs){
+   if(!h||h.mode==='info'||h.reverted)continue;
+   const u=String(h.u||'').replace(/\s+/g,' ').trim();
+   if(u&&PINNED_CONSTRAINT_RE.test(u))pushItem(`USER_RULE: ${u}`);
+  }
+  return out.slice(0,12);
+ }
+
+ /* Phase 2 (v5.25.1): Data-first, User-Request-last XML User Message Builder */
+ function buildUnifiedUserMessage(ctx={}){
+  const blocks=[];
+  const modeLines=[
+   `[ACTIVE_MODE]: ${ctx.activeModeTag||'EDIT'}`,
+   ctx.proseModeHint||'',
+   ctx.intents?`[INTENT_GUARDS]: allowEnvLight=${ctx.intents.allowEnvLight}, allowCandle=${ctx.intents.allowCandle}, allowCloth=${ctx.intents.allowCloth}, wantsTextRender=${ctx.intents.wantsTextRender}${ctx.hasPartnerHint?', singleSlotWarning=true':''}`:'',
+   ctx.speechActHint?`[SPEECH_ACT_HINT]: ${ctx.speechActHint}`:''
+  ].filter(Boolean).join('\n');
+  if(modeLines)blocks.push(`<mode_constraints>\n${modeLines}\n</mode_constraints>`);
+  if(ctx.slimState)blocks.push(`<studio_state>\n${JSON.stringify(ctx.slimState)}\n</studio_state>`);
+  if(ctx.cutContinuity)blocks.push(`<cut_continuity>\n${JSON.stringify(ctx.cutContinuity)}\n</cut_continuity>`);
+  if(Array.isArray(ctx.pinnedConstraints)&&ctx.pinnedConstraints.length){
+   blocks.push(`<pinned_constraints>\n${ctx.pinnedConstraints.map(x=>'- '+x).join('\n')}\n</pinned_constraints>`);
+  }
+  if(ctx.visionBlock)blocks.push(`<vision_context>\n${ctx.visionBlock}\n</vision_context>`);
+  if(ctx.learnedBlock)blocks.push(`<learned_memory>\n${ctx.learnedBlock}\n</learned_memory>`);
+  if(ctx.compressedHist)blocks.push(`<session_history>\n${ctx.compressedHist}\n</session_history>`);
+  if(Array.isArray(ctx.pendingOptions)&&ctx.pendingOptions.length){
+   blocks.push(`<pending_options>\n${JSON.stringify(ctx.pendingOptions)}\n</pending_options>`);
+  }
+  blocks.push(`<user_request>\n${String(ctx.userRequest||'').trim()}\n</user_request>`);
+  return blocks.join('\n\n');
+ }
+
  function buildPreviewStudioAfterPlan(studio,plan){
   const normK=s=>stripWeightWrapper(s).toLowerCase().replace(/_/g,' ').trim();
   const rmSet=new Set((plan.removeMainTags||[]).map(x=>normK(x.tag)));
@@ -1686,19 +1822,23 @@
    ?'[PROSE_MODE]: ON (include concise "en" and Korean "ko" when scene changes)'
    :'[PROSE_MODE]: OFF (natural-language prose is DISABLED by user — OMIT "en" and "ko" completely and express all edits strictly through tags, chars[], coords, weights, and UC)';
   const learnedBlock=buildLearnedContextBlock(text||defaultReq,studio);
-  const userMsg=[
-   `[ACTIVE_MODE]: ${activeModeTag}`,
+  const pinnedConstraints=extractPinnedConstraints(store.chatLog,studio);
+  const cutContinuity=(()=>{try{return window.MB_CUT_MANGA?.buildCutContinuityContext?.({studioState:studio})||null;}catch(_){return null;}})();
+  const userMsg=buildUnifiedUserMessage({
+   activeModeTag,
    proseModeHint,
-   `[INTENT_GUARDS]: allowEnvLight=${intents.allowEnvLight}, allowCandle=${intents.allowCandle}, allowCloth=${intents.allowCloth}, wantsTextRender=${intents.wantsTextRender}${hasPartnerHint?', singleSlotWarning=true':''}`,
-   `[SPEECH_ACT_HINT]: ${preset?'DIRECTIVE':intents.speechActHint}`,
+   intents,
+   hasPartnerHint,
+   speechActHint:preset?'DIRECTIVE':intents.speechActHint,
    visionBlock,
    learnedBlock,
-   'Current Studio State JSON:',
-   JSON.stringify(slimState),
-   compressedHist?('\nCompressed Session History (recent 6 detailed + up to 16 compact):\n'+compressedHist):'',
-   hasPending?('\n[PENDING_OPTIONS]:\n'+JSON.stringify(store.pendingOptions)):'',
-   '\nUser Request:\n'+(text||defaultReq)
-  ].filter(Boolean).join('\n');
+   slimState,
+   cutContinuity,
+   pinnedConstraints,
+   compressedHist,
+   pendingOptions:hasPending?store.pendingOptions:null,
+   userRequest:text||defaultReq
+  });
 
   const UNIFIED_PLAN_JSON_SCHEMA={
    type:'object',
@@ -1706,6 +1846,8 @@
    required:['intent','summary','reply'],
    properties:{
     intent:{type:'string',enum:['edit','reply','propose']},
+    mode:{type:'string',enum:['patch','full']},
+    ops:{type:'array',items:{type:'object',additionalProperties:false,required:['target','op'],properties:{target:{type:'string'},op:{type:'string',enum:['add','remove','replace','set_weight']},axis:{type:'string'},tag:{type:'string'},oldTag:{type:'string'},value:{type:'number'},role:{type:'string'}}}},
     confidence:{type:'number'},
     summary:{type:'string'},
     reply:{type:'string'},
@@ -3889,6 +4031,11 @@
   getOpenRouterModelProfile,
   callOpenRouterChat,
   STATIC_UNIFIED_SYSTEM_PROMPT,
+  applyUnifiedDeltaPatch,
+  extractPinnedConstraints,
+  buildUnifiedUserMessage,
+  sanitizeV5ProseQuotes,
+  getLastCacheStats:()=>lastTurnCacheStats,
   getLearnedStats:()=>({recipes:readLearnList(LEARN_RECIPES_KEY).length,avoids:readLearnList(LEARN_AVOID_KEY).length}),
   exportLearnedData:()=>({recipes:readLearnList(LEARN_RECIPES_KEY),avoids:readLearnList(LEARN_AVOID_KEY)}),
   clearLearnedData:()=>{writeLearnList(LEARN_RECIPES_KEY,[]);writeLearnList(LEARN_AVOID_KEY,[]);},

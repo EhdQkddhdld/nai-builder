@@ -3021,7 +3021,133 @@
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
  else boot();
 
+
+ /* ---- 7b. Cut-Manga 2-Tier Continuity & V4.5 512 T5 / Bubble UC Guards (v5.25.1) ---- */
+ const TARGETED_BUBBLE_UC=['speech bubble','dialogue','comic text','thought bubble'];
+ const TARGETED_BUBBLE_NEG_EMPHASIS='-1::speech bubble::';
+ const CUT_LOCATION_TIME_RE=/\b(?:indoors|outdoors|bedroom|classroom|rooftop|street|cafe|park|beach|forest|city|kitchen|library|office|school|night|day|sunset|sunrise|twilight|evening|morning|moonlight|sunlight|dim lighting|backlighting|neon|rain|snow)\b/i;
+ const CUT_CAMERA_PROP_RE=/\b(?:close-up|upper body|cowboy shot|full body|from above|from below|from behind|from side|dutch angle|pov|wide shot|portrait|holding|cup|book|phone|umbrella|sword|bag|flower|chair|table|window|door)\b/i;
+
+ function estT5Tokens(text){
+  const s=String(text||'').trim();
+  if(!s)return 0;
+  const parts=s.split(/[\s,]+/).filter(Boolean);
+  return Math.ceil(parts.length*1.35);
+ }
+
+ function extractTagsFromCutSnapshot(cut){
+  const out=[];
+  try{
+   const raw=cut?.snapshot?.mainPrompt||cut?.snapshot?.prompt||cut?.snapshot?.tags||'';
+   if(typeof raw==='string'&&raw.trim())out.push(...parseTagList(raw));
+   else if(Array.isArray(raw))out.push(...raw.map(x=>String(x||'').trim()).filter(Boolean));
+  }catch(_){}
+  return out;
+ }
+
+ function buildCutContinuityContext(opts={}){
+  const st=opts.store||loadStore();
+  if(!opts.room&&(!st||!st.active||st.view!=='cut'))return null;
+  const room=opts.room||getActiveRoom(st);
+  if(!room||!Array.isArray(room.cuts)||!room.cuts.length)return null;
+  const activeCutId=opts.cutId||room.activeCutId||room.cuts[0].id;
+  const cutIdx=Math.max(0,room.cuts.findIndex(c=>c&&c.id===activeCutId));
+  const curCut=room.cuts[cutIdx]||room.cuts[0];
+  const prevCut=cutIdx>0?room.cuts[cutIdx-1]:null;
+  const anchorCut=room.cuts.find(c=>c&&c.confirmed)||room.cuts[0];
+
+  const sheets=Array.isArray(opts.castSheets)?opts.castSheets:loadSharedCast();
+  const castIds=Array.isArray(curCut?.castIds)&&curCut.castIds.length?curCut.castIds:(Array.isArray(room.castIds)?room.castIds:[]);
+  const activeRefs=Array.isArray(opts.studioState?.activeRefs)?opts.studioState.activeRefs:[];
+  const hasRefs=Boolean(opts.hasReferences||activeRefs.length>0);
+
+  const bibleCast=castIds.map(cid=>{
+   const sh=sheets.find(s=>s&&s.id===cid);
+   if(!sh)return null;
+   return {
+    name:String(sh.name||'').slice(0,40),
+    role:inferCastSheetMale(sh,sh.tags||'')?'male':'female',
+    traits:hasRefs?'[suppressed: reference image active]':parseTagList(sh.tags||'').slice(0,10)
+   };
+  }).filter(Boolean);
+
+  const anchorTags=extractTagsFromCutSnapshot(anchorCut);
+  const bibleSetting=anchorTags.filter(t=>CUT_LOCATION_TIME_RE.test(t)).slice(0,8);
+
+  const prevTags=prevCut?extractTagsFromCutSnapshot(prevCut):[];
+  const prevCameraProps=prevTags.filter(t=>CUT_CAMERA_PROP_RE.test(t)).slice(0,8);
+
+  return {
+   roomTitle:String(room.title||'').slice(0,60),
+   cutIndex:cutIdx+1,
+   totalCuts:room.cuts.length,
+   has_references:hasRefs,
+   suppress_appearance_tags:hasRefs,
+   scene_bible:{
+    cast:bibleCast,
+    setting_and_lighting:bibleSetting,
+    anchor_note:String(anchorCut?.note||'').slice(0,120)
+   },
+   prev_cut_delta:prevCut?{
+    cutIndex:cutIdx,
+    note:String(prevCut.note||'').slice(0,120),
+    camera_and_props:prevCameraProps,
+    had_bubbles:Array.isArray(prevCut.bubbles)&&prevCut.bubbles.length>0
+   }:null,
+   bubble_uc_policy:{
+    targeted_uc:TARGETED_BUBBLE_UC.slice(),
+    negative_emphasis:TARGETED_BUBBLE_NEG_EMPHASIS,
+    avoid_broad_text_uc:true
+   }
+  };
+ }
+
+ function analyzeCutPromptGuards(ctx={}){
+  const mainP=String(ctx.mainPrompt||'');
+  const charPs=Array.isArray(ctx.charPrompts)?ctx.charPrompts.map(x=>String(x||'')):[];
+  const totalTok=estT5Tokens(mainP)+charPs.reduce((acc,s)=>acc+estT5Tokens(s),0);
+  const warnings=[];
+  const modelVer=String(ctx.modelVersion||'v4.5').toLowerCase();
+  const isV45=modelVer.includes('4.5')||modelVer.includes('v4');
+  const t5Limit=512;
+  const t5Exceeded=isV45&&totalTok>t5Limit;
+  const t5Near=isV45&&!t5Exceeded&&totalTok>=440;
+  if(t5Exceeded){
+   warnings.push({code:'V45_T5_OVERFLOW',level:'warn',message:`V4.5 T5 토큰 상한(${t5Limit}) 초과 추정 (${totalTok}토큰, ${charPs.length}인 컷). 캐릭터·배경 중복 태그를 줄여 주세요.`});
+  }else if(t5Near&&charPs.length>=4){
+   warnings.push({code:'V45_T5_NEAR_LIMIT',level:'info',message:`4인 이상 컷으로 V4.5 T5 상한(${t5Limit})에 근접했어요 (${totalTok}토큰).`});
+  }
+
+  const ucPreset=String(ctx.ucPreset||'').toLowerCase();
+  const combined=(mainP+' '+charPs.join(' ')).toLowerCase();
+  const hasFurry=/\b(?:furry|anthro|kemono|animal ears|wolf boy|cat boy)\b/i.test(combined);
+  if((ucPreset==='heavy'||ucPreset==='human focus')&&hasFurry){
+   warnings.push({code:'UC_PRESET_CONFLICT',level:'warn',message:`현재 UC 프리셋(${ctx.ucPreset})이 수인/케모노 태그와 충돌할 수 있어요.`});
+  }else if(ucPreset==='furry focus'&&!hasFurry&&charPs.length>=1){
+   warnings.push({code:'UC_PRESET_CONFLICT',level:'warn',message:`Furry Focus UC 프리셋이 일반 인물 컷과 충돌할 수 있어요.`});
+  }
+
+  const ucList=Array.isArray(ctx.ucTags)?ctx.ucTags.map(x=>String(x||'').toLowerCase().trim()):[];
+  const hasBroadTextUc=ucList.includes('text');
+  if(hasBroadTextUc&&ctx.hasDiegeticText){
+   warnings.push({code:'BROAD_TEXT_UC',level:'info',message:'장면 내 간판/텍스트 표현 시 광범위한 "text" UC 대신 타깃 말풍선 UC(speech bubble, dialogue, comic text, thought bubble)를 권장해요.'});
+  }
+
+  return {
+   estimatedT5Tokens:totalTok,
+   t5Limit,
+   t5Exceeded,
+   t5Near,
+   targetedBubbleUc:TARGETED_BUBBLE_UC.slice(),
+   targetedBubbleNegEmphasis:TARGETED_BUBBLE_NEG_EMPHASIS,
+   warnings
+  };
+ }
+
  window.MB_CUT_MANGA={
+  TARGETED_BUBBLE_UC,
+  buildCutContinuityContext,
+  analyzeCutPromptGuards,
   enter:enterCutMangaFromHome,
   exit:exitCutMangaToSingle,
   openRooms:openWorkroomsList,
