@@ -2375,17 +2375,36 @@ function mb313ImageTools(){
    suppressNextClick=false;
    const delay=histSelMode?170:360;
    const targetState=histSelMode?!histSelIds.has(id):true;
+   attachDragMoveListeners();
    lpTimer=setTimeout(()=>{
     lpTimer=0;
     beginDragSelect(card,idx,id,targetState);
    },delay);
   });
+  let dragMoveAttached=false;
+  const onWinPointerMove=e=>handleDragMove(e.clientX,e.clientY,e);
+  const onWinTouchMove=e=>{
+   const t=e.touches?.[0];
+   if(t)handleDragMove(t.clientX,t.clientY,e);
+  };
+  const attachDragMoveListeners=()=>{
+   if(dragMoveAttached)return;
+   dragMoveAttached=true;
+   window.addEventListener('pointermove',onWinPointerMove,{passive:false});
+   window.addEventListener('touchmove',onWinTouchMove,{passive:false});
+  };
+  const detachDragMoveListeners=()=>{
+   if(!dragMoveAttached)return;
+   dragMoveAttached=false;
+   window.removeEventListener('pointermove',onWinPointerMove,{passive:false});
+   window.removeEventListener('touchmove',onWinTouchMove,{passive:false});
+  };
   const handleDragMove=(cx,cy,e)=>{
    if(lpTimer){
-    if(Math.hypot(cx-lpStartX,cy-lpStartY)>10)clearLp();
+    if(Math.hypot(cx-lpStartX,cy-lpStartY)>10){clearLp();detachDragMoveListeners();}
     return;
    }
-   if(!dragSelecting)return;
+   if(!dragSelecting){detachDragMoveListeners();return;}
    if(e&&e.cancelable)e.preventDefault();
    const rect=dGrid.getBoundingClientRect();
    if(cy<rect.top+34)dGrid.scrollTop-=12;
@@ -2403,14 +2422,10 @@ function mb313ImageTools(){
     if(Number.isFinite(idx))applyDragRange(idx);
    }
   };
-  window.addEventListener('pointermove',e=>handleDragMove(e.clientX,e.clientY,e),{passive:false});
-  window.addEventListener('touchmove',e=>{
-   const t=e.touches?.[0];
-   if(t)handleDragMove(t.clientX,t.clientY,e);
-  },{passive:false});
   window.addEventListener('touchend',()=>endDragSelect());
   const endDragSelect=()=>{
    clearLp();
+   detachDragMoveListeners();
    if(!dragSelecting)return;
    dragSelecting=false;dragAnchorIdx=-1;dragBaseIds=null;
    dGrid.classList.remove('mb5237-drag-lock');

@@ -192,6 +192,8 @@
   window.redoLast=async function(...args){return runHistoryWithCodex(redoStack,priorRedo,args);};
  }
  // Include the key in ZIP rollback snapshots and plain JSON, leaving old imports untouched.
+ const SHARED_CAST_BACKUP_KEY='mb_shared_cast_sheets_v1';
+ const CUT_MANGA_BACKUP_KEY='mb_cut_manga_v2';
  const collectOriginal=collectBackupSettings,restoreOriginal=restoreBackup;
  collectBackupSettings=async function(...args){
   const data=await collectOriginal(...args);
@@ -200,16 +202,22 @@
   data.appExtras[HIDDEN_KEY]=JSON.stringify(hidden);
   const tagOv=localStorage.getItem(MB513_TAG_OV_KEY);
   if(tagOv)data.appExtras[MB513_TAG_OV_KEY]=tagOv;
+  const sharedCastRaw=localStorage.getItem(SHARED_CAST_BACKUP_KEY);
+  if(sharedCastRaw)data.appExtras[SHARED_CAST_BACKUP_KEY]=sharedCastRaw;
+  const cutMangaRaw=localStorage.getItem(CUT_MANGA_BACKUP_KEY);
+  if(cutMangaRaw)data.appExtras[CUT_MANGA_BACKUP_KEY]=cutMangaRaw;
   if(typeof computeBackupChecksum==='function')data.checksum=computeBackupChecksum(data);return data;
  };
  restoreBackup=function(data,validateOnly=false){
   const pending=new Map(),extras=data?.appExtras||{};
-  for(const key of [CAST_SLOTS_KEY,TAB_TAGS_KEY,HIDDEN_KEY]){
+  for(const key of [CAST_SLOTS_KEY,TAB_TAGS_KEY,HIDDEN_KEY,SHARED_CAST_BACKUP_KEY,CUT_MANGA_BACKUP_KEY]){
    if(!Object.hasOwn(extras,key))continue;
    const value=extras[key];
    if(typeof value!=='string'||value.length>2000000)throw new Error('설정 백업 형식 오류');
    const parsed=key===HIDDEN_KEY?parseHidden(value):JSON.parse(value);
-   if(key===CAST_SLOTS_KEY?(!Array.isArray(parsed)||!parsed.length||parsed.length>6):(!parsed||typeof parsed!=='object'||Array.isArray(parsed)))throw new Error('설정 백업 형식 오류');
+   if(key===CAST_SLOTS_KEY&&(!Array.isArray(parsed)||!parsed.length||parsed.length>6))throw new Error('설정 백업 형식 오류');
+   if(key===SHARED_CAST_BACKUP_KEY&&!Array.isArray(parsed))throw new Error('설정 백업 형식 오류');
+   if((key===TAB_TAGS_KEY||key===HIDDEN_KEY||key===CUT_MANGA_BACKUP_KEY)&&(!parsed||typeof parsed!=='object'||Array.isArray(parsed)))throw new Error('설정 백업 형식 오류');
    pending.set(key,key===HIDDEN_KEY?JSON.stringify(parsed):value);
   }
   if(validateOnly)return [...restoreOriginal(data,true),...pending.keys()];
@@ -637,7 +645,11 @@
  }
 
  function stepWeight(item,step){
-  // Allow existing out-of-range values to move towards the usual range without jumping.
+  // Allow negative weights (-2.5..-0.2) and positive weights (0.5..3.0) to step smoothly without jumping sign.
+  if(item.weight<0){
+   const next=Math.round((item.weight+step)*20)/20;
+   return Math.min(-0.2,Math.max(-2.5,next));
+  }
   const low=Math.min(0.5,item.originalWeight??1),high=Math.max(2,item.originalWeight??1);
   let next=Number((item.weight+step).toFixed(10));
   if(Math.abs(next)<0.0001)next=step>0?0.05:-0.05;
@@ -5956,7 +5968,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
      for(const [txt,aria,fn,cls] of controls){
       const ctl=button(txt,act(fn));ctl.setAttribute('aria-label',aria);
       if(cls)ctl.className=cls;
-      if(txt!=='×')ctl.disabled=item.weight===(txt==='−'?stepWeight(item,-0.05):txt==='+'?stepWeight(item,0.05):1);
+      if(txt!=='×'){const targetW=txt==='−'?setLiveWeight(stepWeight(item,-0.05)):txt==='+'?setLiveWeight(stepWeight(item,0.05)):1;ctl.disabled=Math.abs(item.weight-targetW)<0.005;}
        if(cls&&cls.includes('mb564-tray-wt-val')){
         let lpT=0;
         const showSnap=()=>{
@@ -5972,8 +5984,10 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
          for(const v of [0.85,1.00,1.15,1.30,1.50]){
           const sb=button(v.toFixed(2),()=>{
            if(!row.isConnected||(arr&&!arr.includes(item))){closePop();return;}
+           const nv=setLiveWeight(v);
+           if(Math.abs(item.weight-nv)<0.005){closePop();return;}
            pushUndo(slotNo?CAST_SLOTS_KEY:TAB_TAGS_KEY,true);
-           item.weight=setLiveWeight(v);
+           item.weight=nv;
            if(slotNo&&typeof syncPairedItemState==='function')syncPairedItemState(slotNo-1,id,item,{weight:item.weight});
            closePop();
            saveTabTags();
@@ -6053,7 +6067,7 @@ window.rdMountSeedInHistBar?.();queueMicrotask(()=>window.rdMountSeedInHistBar?.
    }
    return paintTray;
   }
-  function setLiveWeight(n){return Math.max(1,Math.min(3,Math.round(n*20)/20));}
+  function setLiveWeight(n){const v=Math.round(Number(n)*20)/20;if(!Number.isFinite(v))return 1;if(v<0)return Math.max(-2.5,Math.min(-0.2,v));return Math.max(0.5,Math.min(3,v));}
   const AI_SEARCH_CFG_KEY='mb_ai_search_cfg_v1';
   let aiConfigGeneration=0;
   const proPanels=new Set();
@@ -9006,7 +9020,8 @@ const customGroups=readTabCustomGroups(tabId);
     return {...promptObj,neg:nextNeg,tabUc:nextTabUc,pos:merge(pos,stripSlotRoles(actorSlots[0]?getSlotCombinedTags(actorSlots[0]).join(', '):'')),chars:[]};
    }
    const posActiveTokens=new Set();
-   filterNaiAst(pos,nd=>{
+   const posWithoutNeg=String(pos||'').replace(/-\d+(?:\.\d+)?::[\s\S]*?::/g,'');
+   filterNaiAst(posWithoutNeg,nd=>{
     if(Number.isFinite(nd.weight)&&nd.weight<0)return true;
     const nk=normKey(String(nd.norm||nd.raw||'').replace(SLOT_ROLE_RE,''));
     if(nk)posActiveTokens.add(nk);
@@ -10753,10 +10768,11 @@ const customGroups=readTabCustomGroups(tabId);
   resolveDirectorTag:(rawTag,fallbackTab='action')=>{
    const stripWt=s=>{let t=String(s||'').trim().replace(/^(?:source|target|mutual)#/i,'').trim();const m=t.match(/^[+-]?\d+(?:\.\d+)?::([\s\S]+?)(?:,\s*)?::$/);if(m)t=m[1].trim();return t.replace(/^(?:source|target|mutual)#/i,'').trim();};
    const clean=stripWt(rawTag);
-   if(!clean||!/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(clean)){
+   const low=dispTag(clean).toLowerCase();
+   const isWhitelistedMeta=/^meta:(?:novel era|golden era)$/i.test(low);
+   if(!clean||(!isWhitelistedMeta&&!/^[a-z\d][a-z\d _'().-]{0,75}$/i.test(clean))){
     return {valid:false,tag:'',ko:'',tab:'',tabLabel:'',known:false};
    }
-   const low=dispTag(clean).toLowerCase();
    const V5_OFFICIAL_WHITELIST={
     'depthness':{tab:'light',ko:'음영 깊이감 (V5)'},
     'attractive male':{tab:'body',ko:'매력적인 남성 (V5)'},
@@ -10857,11 +10873,12 @@ const customGroups=readTabCustomGroups(tabId);
      const so=readFn?readFn().find(s=>s.id===sid):null;
      const rawStyleStrs=so?[so.pos,so.neg,so.skin,so.tags,so.prompt].filter(Boolean):[];
      for(const rawS of rawStyleStrs){
-      for(const part of String(rawS).split(',')){
-       const cleaned=stripWt(String(part||'').replace(/^[{[\s]+|[}\]\s]+$/g,''));
+      filterNaiAst(String(rawS),nd=>{
+       const cleaned=stripWt(String(nd.norm||nd.raw||'').replace(/^[{[\s]+|[}\]\s]+$/g,''));
        const k=normKey(cleaned);
        if(k)styleProtected.add(k);
-      }
+       return true;
+      });
      }
     }
    }catch(_){}
@@ -10956,9 +10973,12 @@ const customGroups=readTabCustomGroups(tabId);
      const i=sl.ucTags.findIndex(x=>normKey(stripWt(x.tag))===nk);
      if(i>=0){sl.ucTags.splice(i,1);charChanges++;}
     }
+    const slotPosKeys=new Set();
+    for(const t of (sl.tags||[])){const k=normKey(stripWt(t?.tag||t));if(k)slotPosKeys.add(k);}
+    for(const tid of personTabs){for(const t of (sl.targets?.[tid]||[])){const k=normKey(stripWt(t?.tag||t));if(k)slotPosKeys.add(k);}}
     for(const raw of (Array.isArray(cp.addUc)?cp.addUc:[])){
      const r=window.rdMb401Codex.resolveDirectorTag(raw,'uc');
-     if(!r.valid||r.isUncensored)continue;
+     if(!r.valid||r.isUncensored||isStyleProtected(r.tag)||slotPosKeys.has(normKey(r.tag)))continue;
      if(!sl.ucTags.some(x=>normKey(stripWt(x.tag))===normKey(r.tag))){
       sl.ucTags.push({tag:r.tag,weight:1});
       rememberTag(r.tag);
@@ -11029,7 +11049,7 @@ const customGroups=readTabCustomGroups(tabId);
      weightsAdjusted++;
      if(isSlot)weightTouchedSlot=true;
      const bare=stripWt(hit.tag);
-     appliedWeights.push({tag:bare,ko:getKoForTag(bare)||'',prevW:curW,nextW,slot:slotNum,slotLabel:slotNum?getCastSlotLabel(slotNum-1):''});
+     appliedWeights.push({tag:bare,ko:getKoForTag(bare)||'',prevW:curW,nextW,slot:slotNum,slotLabel:slotNum?getCastSlotLabel(castSlots[slotNum-1],slotNum-1):''});
      return true;
     };
     let done=false;
@@ -11063,7 +11083,7 @@ const customGroups=readTabCustomGroups(tabId);
        arr.push({tag:rUp.tag,weight:targetW});
        rememberTag(rUp.tag);
        charChanges++;weightsAdjusted++;weightTouchedSlot=true;
-       appliedWeights.push({tag:rUp.tag,ko:getKoForTag(rUp.tag)||'',prevW:1,nextW:targetW,slot:sIdx+1,slotLabel:getCastSlotLabel(sIdx)});
+       appliedWeights.push({tag:rUp.tag,ko:getKoForTag(rUp.tag)||'',prevW:1,nextW:targetW,slot:sIdx+1,slotLabel:getCastSlotLabel(castSlots[sIdx],sIdx)});
       }else{
        const arr=state.tabTags[rUp.tab]||(state.tabTags[rUp.tab]=[]);
        arr.push({tag:rUp.tag,weight:targetW});
