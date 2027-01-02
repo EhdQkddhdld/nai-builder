@@ -1148,26 +1148,115 @@
  }
 
  /* Inline Cast Sheets strip inside Studio '캐릭터 선택' quick-sheet */
- function renderInlineCastSheets(container,onApplied){
+ function renderInlineCastSheets(container,onApplied,opts){
   if(!container)return;
   const list=loadSharedCast();
-  const wrap=el('div','mb524-inline-cast-bar');
+  const singleBar=Boolean(opts&&opts.singleBar);
+  const activeChar=opts?.activeChar||null;
+  const wrap=el('div','mb524-inline-cast-bar'+(singleBar?' is-single':''));
 
-  const head=el('div','mb524-inline-cast-head');
-  head.append(el('span','mb524-inline-cast-ttl','인물 시트'));
-  head.append(btn('관리','mb524-inline-cast-mgr',()=>openCastModal(null,{onChanged:onApplied})));
-  wrap.append(head);
+  if(singleBar){
+   let managing=false;
+   const paintSingle=()=>{
+    wrap.replaceChildren();
+    const curList=loadSharedCast();
+    const hasAny=Boolean(activeChar||curList.length);
+    if(!hasAny)managing=false;
+    wrap.classList.toggle('is-managing',managing);
 
-  const row=el('div','mb524-inline-cast-row');
-  for(const sh of list){
-   const b=btn(sh.name,'mb524-inline-cast-chip',()=>{
-    applyCastSheetsToStudio([sh]);
-    onApplied?.();
-   });
-   row.append(b);
+    const head=el('div','mb524-inline-cast-head is-single');
+    const headL=el('div','mb524-inline-cast-head-l');
+    headL.append(el('span','mb524-inline-cast-ttl','인물 시트'));
+    if(managing){
+     headL.append(el('span','mb524-inline-cast-sub is-mgr','칩 탭으로 수정 · ×로 삭제/해제'));
+    }else if(!hasAny){
+     headL.append(el('span','mb524-inline-cast-sub','도감에서 고르거나 + 추가로 생성'));
+    }
+    head.append(headL);
+    if(hasAny){
+     const mgrBtn=btn(managing?'완료':'관리','mb524-inline-cast-mgr is-compact'+(managing?' is-on':''),()=>{
+      managing=!managing;
+      paintSingle();
+     });
+     head.append(mgrBtn);
+    }
+    wrap.append(head);
+
+    const row=el('div','mb524-inline-cast-chips is-single');
+    if(activeChar){
+     const pill=el('div','mb524-cast-pill-grp is-active-char'+(managing?' is-mgr':''));
+     if(managing){
+      const edB=btn(activeChar.name,'mb524-cast-pill-main',()=>activeChar.onAiCustom?.());
+      edB.title='AI 커마 수정';
+      const clrBtn=btn('×','mb524-cast-pill-x',()=>{
+       activeChar.onClear?.();
+      });
+      clrBtn.title='선택 해제';
+      clrBtn.setAttribute('aria-label',activeChar.name+' 해제');
+      pill.append(edB,clrBtn);
+     }else{
+      const nameEl=el('span','mb524-cast-pill-nm',activeChar.name);
+      const aiBtn=btn('✨','mb524-cast-pill-ai',()=>activeChar.onAiCustom?.());
+      aiBtn.title='AI 커마';
+      aiBtn.setAttribute('aria-label',activeChar.name+' AI 커마');
+      pill.append(nameEl,aiBtn);
+     }
+     row.append(pill);
+    }
+    for(const sh of curList){
+     const pill=el('div','mb524-cast-pill-grp'+(managing?' is-mgr':''));
+     if(managing){
+      const edB=btn(sh.name,'mb524-cast-pill-main',()=>openCastModal(sh.id,{onChanged:()=>{onApplied?.();paintSingle();}}));
+      edB.title='시트 수정';
+      const delB=btn('×','mb524-cast-pill-x',e=>{
+       e.stopPropagation();
+       deleteCastSheet(sh.id);
+       if(boardEl&&!boardEl.hidden)renderBoard();
+       if(drawerEl&&!drawerEl.hidden)renderCutDrawer();
+       onApplied?.();
+       paintSingle();
+      });
+      delB.title='시트 삭제';
+      delB.setAttribute('aria-label',sh.name+' 삭제');
+      pill.append(edB,delB);
+     }else{
+      const selB=btn(sh.name,'mb524-cast-pill-main',()=>{
+       applyCastSheetsToStudio([sh]);
+       onApplied?.();
+      });
+      const aiB=btn('✨','mb524-cast-pill-ai',e=>{
+       e.stopPropagation();
+       openCastModal(sh.id,{onChanged:onApplied});
+      });
+      aiB.title='AI 커마 편집';
+      aiB.setAttribute('aria-label',sh.name+' AI 커마 편집');
+      pill.append(selB,aiB);
+     }
+     row.append(pill);
+    }
+    if(!managing){
+     row.append(btn('+ 추가','mb524-inline-cast-add is-single',()=>openCastModal(null,{onChanged:onApplied})));
+    }
+    wrap.append(row);
+   };
+   paintSingle();
+  }else{
+   const head=el('div','mb524-inline-cast-head');
+   head.append(el('span','mb524-inline-cast-ttl','인물 시트'));
+   head.append(btn('관리','mb524-inline-cast-mgr',()=>openCastModal(null,{onChanged:onApplied})));
+   wrap.append(head);
+
+   const row=el('div','mb524-inline-cast-row');
+   for(const sh of list){
+    const b=btn(sh.name,'mb524-inline-cast-chip',()=>{
+     applyCastSheetsToStudio([sh]);
+     onApplied?.();
+    });
+    row.append(b);
+   }
+   row.append(btn('+ AI 커마 추가','mb524-inline-cast-add',()=>openCastModal(null,{onChanged:onApplied})));
+   wrap.append(row);
   }
-  row.append(btn('+ AI 커마 추가','mb524-inline-cast-add',()=>openCastModal(null,{onChanged:onApplied})));
-  wrap.append(row);
   container.append(wrap);
  }
 
@@ -1412,6 +1501,8 @@
  }
 
  /* Room Workflow Board (Tightened spacing, no '단일 모드 공용', no '새 컷만화' chip) */
+
+
  function renderBoard(){
   ensureCutChrome();
   if(!boardEl)return;
@@ -1439,7 +1530,7 @@
   // Bible Card (compact spacing, no '단일 모드 공용' badge)
   const bible=el('div','mb524-bible-card');
   const bHead=el('div','mb524-bible-head');
-  bHead.append(el('span','mb524-bible-ttl','공통 바이블 · 화풍 & 등장인물'));
+  bHead.append(el('span','mb524-bible-ttl','화풍 / 등장인물'));
   bible.append(bHead);
 
   const castRow=el('div','mb524-bible-cast-row');
@@ -1472,7 +1563,20 @@
    chip.append(selBtn,edBtn);
    castRow.append(chip);
   }
-  castRow.append(btn('+ AI 커마 추가','mb524-cast-add-btn',()=>openCastModal(null)));
+  const charSheetPill=btn('캐릭터 선택','mb524-style-pill mb524-char-sheet-pill',()=>{
+   const pills=document.querySelectorAll('#mb5237-canvas-seed-bar .mb5222-seed-pill');
+   const chBtn=pills[1]||Array.from(pills).find(p=>p.textContent&&p.textContent.includes('캐릭터'));
+   if(chBtn){
+    boardEl.hidden=true;
+    document.body.classList.remove('mb524-cut-board-open');
+    renderCutEdgeTab();
+    chBtn.click();
+    window.rdToast?.('캐릭터·인물 시트를 고른 뒤 좌측 컷 메뉴에서 보드로 돌아오세요','ok');
+   }else{
+    openCastModal(null);
+   }
+  });
+  castRow.append(charSheetPill);
   bible.append(castRow);
   scroll.append(bible);
 
