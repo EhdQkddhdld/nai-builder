@@ -701,9 +701,10 @@
    style:studio.style||{name:'',dotMode:false},
    mainTags:mainSel.kept.map(x=>x.weight&&Math.abs(x.weight-1)>=0.01?(Number(x.weight).toFixed(2)+'::'+x.tag+'::'):x.tag),
    ucCommon:(studio.ucCommon||[]).slice(0,24),
-   coords:(studio.coords||[]).map(c=>({slot:c.slot,cell:c.cell})),
+   coords:(studio.coords||[]).map(c=>{const o={slot:c.slot,cell:c.cell};if(Number.isFinite(Number(c.x))&&Number.isFinite(Number(c.y))){o.x=Number(Number(c.x).toFixed(2));o.y=Number(Number(c.y).toFixed(2));}if(c.manual)o.manual=true;return o;}),
    chars:charsOut
   };
+  if((studio.coords||[]).some(c=>c&&c.manual))out.manualCoordsLocked=true;
   if(rawMain.length>=25||charTagAlert)out.tagBudgetAlert=true;
   if(highWeightCount>=4)out.highWeightAlert=true;
   if(mainSel.omitted>0||omittedCharTags>0)out.omittedTagsCount=mainSel.omitted+omittedCharTags;
@@ -1568,6 +1569,8 @@
    return [...fList,...pList];
   })();
   const projectedLabels=projectedChars.map((c,i)=>c?.label||('캐릭'+(i+1)));
+  const manualCoordSlots=new Set((Array.isArray(studioState?.coords)?studioState.coords:[]).filter(c=>c&&c.manual&&Number.isInteger(Number(c.slot))).map(c=>Number(c.slot)));
+  const userAskedCoordMove=Boolean(opts.preset==='coords'||/(?:좌표|위치|자리|배치|왼쪽|오른쪽|좌측|우측|가운데|중앙|위쪽|아래쪽|앞쪽|뒤쪽|바꿔|교환|옮겨|이동|떨어뜨|붙여|가까이|멀리|left|right|swap|move|position|coord)/i.test(String(opts.userText||'')));
   const charPatches=[],coords=[];
   for(const cp of (Array.isArray(raw?.chars)?raw.chars:[]).slice(0,6)){
    const slot=parseInt(cp?.slot,10);
@@ -1576,7 +1579,7 @@
    const slotLabel=projectedLabels[slot-1]||chInfo?.label||('캐릭'+slot);
    const cellM=typeof cp?.cell==='string'?cp.cell.trim().toUpperCase().match(/^([A-E])([1-5])$/):null;
    const hasXY=Number.isFinite(Number(cp?.x))&&Number.isFinite(Number(cp?.y));
-   if(opts.wantCoords!==false&&(cellM||hasXY)&&charCount>=2){
+   if(opts.wantCoords!==false&&(cellM||hasXY)&&charCount>=2&&(!manualCoordSlots.has(slot)||userAskedCoordMove)){
     const cObj={slot,cell:cellM?(cellM[1]+cellM[2]):'',label:slotLabel,on:true};
     if(hasXY){cObj.x=Math.round(Math.max(0.18,Math.min(0.82,Number(cp.x)))*100)/100;cObj.y=Math.round(Math.max(0.25,Math.min(0.75,Number(cp.y)))*100)/100;}
     coords.push(cObj);
@@ -1807,10 +1810,11 @@
    };
    const editedSlots=new Set(coords.map(c=>c.slot));
    const usedCells=new Set();
+   const curCoordBySlot=new Map((Array.isArray(studioState?.coords)?studioState.coords:[]).map(c=>[Number(c?.slot),String(c?.cell||'').trim().toUpperCase()]));
    for(let i=0;i<curChars.length;i++){
     const sl=i+1;
     if(editedSlots.has(sl))continue;
-    const rawC=String(curChars[i]?.cell||'').trim().toUpperCase();
+    const rawC=String(curChars[i]?.cell||curCoordBySlot.get(sl)||'').trim().toUpperCase();
     if(/^[A-E][1-5]$/.test(rawC))usedCells.add(rawC);
    }
    const orderedCoords=[...coords].sort((a,b)=>a.slot-b.slot);
@@ -2102,7 +2106,7 @@
   '   - COMPLAINT POLARITY: Korean complaints ("이건 X잖아", "왜 X야", "X로 고정됐네") describe what is WRONG—NEVER add X; REMOVE X, purge X from "en", add X to "ucAdd" if needed, and reinforce the opposite.',
   '   - ANGLE vs GAZE: "looking down" is CHARACTER GAZE, never a camera angle (use "from above"/"high angle"/"overhead"). Under "from below" use "cowboy shot"/"upper body"/"close-up". Under "from behind" (no "looking back") omit eyes/expression/"looking at viewer". Under non-viewer gaze, remove "looking at viewer", add "looking at another"/"looking away", and state head turn + target in "en".',
   '4b) BASE vs CHAR SEPARATION: Put scene-global tags (setting, time, lighting, weather, framing/angle, VFX) in addMainTags/removeMainTags. When chars.length >= 1, put ALL per-character tags (pose, expression, gaze, outfit, body/state, interaction roles) into chars[].addTags/removeTags—never duplicate across both.',
-  '5) MULTI-CHAR, ROLES & COORDS: Disambiguate same-gender chars in "en" via chars[].identity traits. Assign new simultaneous actions to idle partner slots first. Pair source# (active performer/initiator) and target# (passive receiver) on BOTH sides—never invert (e.g. vaginal: penetrator=source#vaginal, penetrated=target#vaginal; fellatio: performer=source#fellatio, receiver=target#fellatio; oral+vaginal -> "spitroast"). Even in 3+ char scenes, pair explicit source#/target# (or mutual#) when initiator/receiver slots are clear; omit # only when the target is unspecified. Use safe margins x in [0.18,0.82], y in [0.25,0.75] with zero cell collisions.',
+  '5) MULTI-CHAR, ROLES & COORDS: Disambiguate same-gender chars in "en" via chars[].identity traits. Assign new simultaneous actions to idle partner slots first. Pair source# (active performer/initiator) and target# (passive receiver) on BOTH sides—never invert (e.g. vaginal: penetrator=source#vaginal, penetrated=target#vaginal; fellatio: performer=source#fellatio, receiver=target#fellatio; oral+vaginal -> "spitroast"). Even in 3+ char scenes, pair explicit source#/target# (or mutual#) when initiator/receiver slots are clear; omit # only when the target is unspecified. Use safe margins x in [0.18,0.82], y in [0.25,0.75] with zero cell collisions. Honor manual:true entries in <studio_state>.coords / [MANUAL_COORDS] (user-placed on 2D pad): align gaze and spatial prose ("en") with those exact positions and NEVER overwrite manual coords unless the user explicitly asks to move, swap, or reposition characters.',
   '6) NON-DESTRUCTIVE EDITS: Preserve untouched slots and "X는 유지" actions alongside new edits. Fulfill legitimate artistic/romantic/mature illustration edits faithfully without lecturing or refusal.',
   '7) THREE-STATE KOREAN ROUTING:',
   '   - intent:"edit" (>=0.75): Direct edit request.',
@@ -2181,7 +2185,8 @@
    `[ACTIVE_MODE]: ${ctx.activeModeTag||'EDIT'}`,
    ctx.proseModeHint||'',
    ctx.intents?`[INTENT_GUARDS]: allowEnvLight=${ctx.intents.allowEnvLight}, allowCandle=${ctx.intents.allowCandle}, allowCloth=${ctx.intents.allowCloth}, wantsTextRender=${ctx.intents.wantsTextRender}${ctx.hasPartnerHint?', singleSlotWarning=true':''}`:'',
-   ctx.speechActHint?`[SPEECH_ACT_HINT]: ${ctx.speechActHint}`:''
+   ctx.speechActHint?`[SPEECH_ACT_HINT]: ${ctx.speechActHint}`:'',
+   ctx.manualCoordsHint||''
   ].filter(Boolean).join('\n');
   if(modeLines)blocks.push(`<mode_constraints>\n${modeLines}\n</mode_constraints>`);
   if(ctx.slimState)blocks.push(`<studio_state>\n${JSON.stringify(ctx.slimState)}\n</studio_state>`);
@@ -2267,12 +2272,17 @@
   const learnedBlock=buildLearnedContextBlock(text||defaultReq,studio);
   const pinnedConstraints=extractPinnedConstraints(store.chatLog,studio);
   const cutContinuity=(()=>{try{return window.MB_CUT_MANGA?.buildCutContinuityContext?.({studioState:studio})||null;}catch(_){return null;}})();
+  const manualCoordsList=(Array.isArray(studio.coords)?studio.coords:[]).filter(c=>c&&c.manual);
+  const manualCoordsHint=manualCoordsList.length
+   ?('[MANUAL_COORDS]: '+manualCoordsList.map(c=>'slot '+c.slot+'='+(c.cell||'?')+(Number.isFinite(Number(c.x))&&Number.isFinite(Number(c.y))?('('+Number(c.x).toFixed(2)+','+Number(c.y).toFixed(2)+')'):'')).join(', ')+' — User manually positioned these slots on the 2D coord pad; align spatial/gaze prose with them and do NOT overwrite unless the user explicitly asks to move/swap them.')
+   :'';
   const userMsg=buildUnifiedUserMessage({
    activeModeTag,
    proseModeHint,
    intents,
    hasPartnerHint,
    speechActHint:preset?'DIRECTIVE':intents.speechActHint,
+   manualCoordsHint,
    visionBlock,
    learnedBlock,
    slimState,
@@ -2383,6 +2393,7 @@
    allowCloth:intents.allowCloth,
    wantsTextRender:intents.wantsTextRender,
    userText:text,
+   preset,
    isDraftLike,
    clearSceneFirst:isRebuild
   });
