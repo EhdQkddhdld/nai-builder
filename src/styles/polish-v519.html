@@ -5849,17 +5849,12 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb5
  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb513-dock-folded:not(.mb513-shade-live) #mb332-canvas-dock{
   flex:0 0 auto!important;height:auto!important;min-height:0!important;
  }
- body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb52141-ai-kbd #rd-nai-modal .mb313-media{
-  flex:0 0 auto!important;
- }
- body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb52141-ai-kbd #rd-nai-modal #rd-nai-stage{
-  height:110px!important;min-height:96px!important;max-height:130px!important;
- }
+ /* v5.25.15: Keep image box (.mb313-media / #rd-nai-stage) full normal size while AI keyboard is open */
  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb52141-ai-kbd #mb332-dock-wrap{
-  flex:1 1 0!important;min-height:0!important;
+  flex:0 1 auto!important;min-height:0!important;
  }
  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb52141-ai-kbd #mb332-canvas-dock{
-  flex:1 1 0!important;height:100%!important;min-height:140px!important;
+  flex:0 1 auto!important;min-height:96px!important;max-height:min(240px,38dvh)!important;
  }
  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb52141-ai-kbd #rd-nai-modal .rd-nai-hist,
  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image].mb52141-ai-open.mb52141-ai-kbd #mb332-canvas-dock .mb513-dock-grabber{
@@ -7603,11 +7598,11 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb52
  top:50%!important;transform:translateY(-50%)!important;
  min-height:54px!important;padding:6px 3px 6px 5px!important;
 }
-body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd) #rd-nai-modal .mb313-media{
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal .mb313-media{
  min-height:152px!important;
 }
 @media (max-width:839px) and (max-height:700px){
- body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd) #rd-nai-modal .mb313-media{
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal .mb313-media{
   min-height:142px!important;
  }
  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab{
@@ -7659,11 +7654,11 @@ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb52
  pointer-events:auto!important;
 }
 /* 3) Canvas min-height & balanced right-side vertical spacing (캐릭 / 히스토리 / 시드잠금) */
-body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd):not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
+body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
  min-height:178px!important;
 }
 @media (max-width:839px) and (max-height:700px){
- body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52141-ai-kbd):not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
+ body.rd-v30[data-rd-workspace=studio][data-studio-tab=image]:not(.mb52155-ai-expanded):not(.mb513-tray-expanded):not(:has(#mb332-quick-sheet:not([hidden]))):not(:has(.flow-refine-options:not(.mb332-refine-collapsed))) #rd-nai-modal .mb313-media{
   min-height:158px!important;
  }
  body.rd-v30[data-rd-workspace=studio][data-studio-tab=image] #rd-nai-modal #mb5234-hist-tab{
