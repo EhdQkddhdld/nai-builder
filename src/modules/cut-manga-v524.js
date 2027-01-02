@@ -367,7 +367,16 @@
    hasImg:Boolean(c.hasImg||c.confirmedImg),
    confirmedHistId:c.confirmedHistId!=null?c.confirmedHistId:null,
    snapshot:(c.snapshot&&typeof c.snapshot==='object')?c.snapshot:null,
-   label:typeof c.label==='string'&&c.label.trim()?c.label.trim():base.label
+   label:typeof c.label==='string'&&c.label.trim()?c.label.trim():base.label,
+   bubbles:Array.isArray(c.bubbles)?c.bubbles.slice(0,8).filter(b=>b&&typeof b==='object').map(b=>({
+    id:typeof b.id==='string'&&b.id.trim()?b.id.trim():nextId('bub'),
+    type:(b.type==='thought'||b.type==='shout'||b.type==='narration')?b.type:'speech',
+    text:typeof b.text==='string'?b.text:'',
+    x:Number.isFinite(Number(b.x))?Math.min(0.92,Math.max(0.08,Number(b.x))):0.5,
+    y:Number.isFinite(Number(b.y))?Math.min(0.92,Math.max(0.08,Number(b.y))):0.22,
+    tail:(b.tail==='br'||b.tail==='tl'||b.tail==='tr'||b.tail==='none')?b.tail:'bl',
+    size:(b.size==='sm'||b.size==='lg')?b.size:'md'
+   })):[]
   };
  }
  function sanitizeRoomObj(rm,idx){
@@ -1836,6 +1845,440 @@
  }
 
  /* ---- 6. Cut-Manga Composite Export Modal (Vertical / 2x2 Grid PNG) ---- */
+
+ /* ---- 6b. Speech-Bubble & Narration Renderer + Drag Editor (v5.25.0) ---- */
+ function wrapBubbleLines(ctx,text,maxW){
+  const paras=String(text||'').replace(/\r\n/g,'\n').split('\n');
+  const lines=[];
+  for(const p of paras){
+   if(!p){lines.push('');continue;}
+   let cur='';
+   for(const ch of p){
+    const test=cur+ch;
+    if(cur&&ctx.measureText(test).width>maxW){
+     lines.push(cur.trimEnd());
+     cur=ch===' '?'':ch;
+    }else cur=test;
+   }
+   if(cur)lines.push(cur.trimEnd());
+  }
+  return lines.length?lines:['대사 입력'];
+ }
+
+ function drawRoundedRectPath(ctx,x,y,w,h,r){
+  const rr=Math.min(r,w/2,h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+rr,y);
+  ctx.arcTo(x+w,y,x+w,y+h,rr);
+  ctx.arcTo(x+w,y+h,x,y+h,rr);
+  ctx.arcTo(x,y+h,x,y,rr);
+  ctx.arcTo(x,y,x+w,y,rr);
+  ctx.closePath();
+ }
+
+ function drawShoutPath(ctx,cx,cy,rx,ry){
+  const spikes=16;
+  ctx.beginPath();
+  for(let i=0;i<spikes*2;i++){
+   const ang=(i*Math.PI)/spikes;
+   const mult=i%2===0?1.16:0.88;
+   const px=cx+Math.cos(ang)*rx*mult;
+   const py=cy+Math.sin(ang)*ry*mult;
+   if(i===0)ctx.moveTo(px,py);
+   else ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+ }
+
+ function drawThoughtPath(ctx,cx,cy,rx,ry){
+  const bumps=10;
+  ctx.beginPath();
+  for(let i=0;i<bumps;i++){
+   const a0=(i/bumps)*Math.PI*2;
+   const a1=((i+1)/bumps)*Math.PI*2;
+   const am=(a0+a1)/2;
+   const x0=cx+Math.cos(a0)*rx*0.92,y0=cy+Math.sin(a0)*ry*0.92;
+   const x1=cx+Math.cos(a1)*rx*0.92,y1=cy+Math.sin(a1)*ry*0.92;
+   const cpx=cx+Math.cos(am)*rx*1.20,cpy=cy+Math.sin(am)*ry*1.20;
+   if(i===0)ctx.moveTo(x0,y0);
+   ctx.quadraticCurveTo(cpx,cpy,x1,y1);
+  }
+  ctx.closePath();
+ }
+
+ function drawCutBubbles(ctx,cellX,cellY,cellW,cellH,bubbles,opts){
+  const list=Array.isArray(bubbles)?bubbles:[];
+  const hitboxes=[];
+  const selId=opts?.selectedId||'';
+  const strokeW=Math.max(2,Math.round(cellW*0.0042));
+  for(const b of list){
+   if(!b)continue;
+   const type=b.type||'speech';
+   const szMult=b.size==='sm'?0.84:(b.size==='lg'?1.22:1.0);
+   const fontPx=Math.max(13,Math.round(cellW*0.038*szMult));
+   const lineH=Math.round(fontPx*1.32);
+   const maxTextW=Math.max(72,Math.round(cellW*0.64));
+   ctx.save();
+   ctx.font=(type==='shout'?'800 ':'700 ')+fontPx+'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+   ctx.textAlign='center';
+   ctx.textBaseline='middle';
+   const lines=wrapBubbleLines(ctx,b.text||'대사 입력',maxTextW);
+   let textW=0;
+   for(const ln of lines)textW=Math.max(textW,ctx.measureText(ln).width);
+   const padX=Math.round(fontPx*(type==='narration'?0.72:0.95));
+   const padY=Math.round(fontPx*(type==='narration'?0.52:0.72));
+   const bw=Math.min(cellW-16,Math.max(Math.round(fontPx*3.2),Math.round(textW+padX*2)));
+   const bh=Math.min(cellH-16,Math.max(Math.round(fontPx*2.1),Math.round(lines.length*lineH+padY*2)));
+   const nx=Math.min(0.92,Math.max(0.08,Number.isFinite(b.x)?b.x:0.5));
+   const ny=Math.min(0.92,Math.max(0.08,Number.isFinite(b.y)?b.y:0.22));
+   let cx=cellX+nx*cellW;
+   let cy=cellY+ny*cellH;
+   cx=Math.min(cellX+cellW-bw/2-8,Math.max(cellX+bw/2+8,cx));
+   cy=Math.min(cellY+cellH-bh/2-8,Math.max(cellY+bh/2+8,cy));
+   const bx=cx-bw/2,by=cy-bh/2;
+   const tail=type==='narration'?'none':(b.tail||'bl');
+
+   ctx.lineWidth=strokeW;
+   ctx.strokeStyle='#111827';
+   ctx.fillStyle=type==='narration'?'rgba(255,255,255,0.96)':'#FFFFFF';
+   ctx.lineJoin='round';
+
+   // Tail behind body
+   if(tail!=='none'){
+    const isLeft=tail==='bl'||tail==='tl';
+    const isTop=tail==='tl'||tail==='tr';
+    const dirX=isLeft?-1:1;
+    const dirY=isTop?-1:1;
+    const tailLen=Math.max(12,Math.round(fontPx*0.92));
+    if(type==='thought'){
+     const r1=Math.max(4,Math.round(fontPx*0.24));
+     const r2=Math.max(2.5,Math.round(fontPx*0.14));
+     const sx=cx+dirX*bw*0.24,sy=cy+dirY*(bh/2+r1*1.1);
+     for(const [dx,dy,rr] of [[sx,sy,r1],[sx+dirX*r1*1.7,sy+dirY*r1*1.7,r2]]){
+      ctx.beginPath();
+      ctx.arc(dx,dy,rr,0,Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+     }
+    }else{
+     const base1X=cx+dirX*bw*0.12;
+     const base2X=cx+dirX*bw*0.30;
+     const baseY=cy+dirY*(bh*0.38);
+     const tipX=cx+dirX*(bw*0.34+tailLen*0.35);
+     const tipY=cy+dirY*(bh/2+tailLen);
+     ctx.beginPath();
+     ctx.moveTo(base1X,baseY);
+     ctx.lineTo(tipX,tipY);
+     ctx.lineTo(base2X,baseY);
+     ctx.closePath();
+     ctx.fill();
+     ctx.stroke();
+    }
+   }
+
+   // Main bubble body (stroke then fill-over-seam so tail connects cleanly)
+   const drawBody=()=>{
+    if(type==='narration'){
+     ctx.beginPath();
+     ctx.rect(bx,by,bw,bh);
+    }else if(type==='shout'){
+     drawShoutPath(ctx,cx,cy,bw/2,bh/2);
+    }else if(type==='thought'){
+     drawThoughtPath(ctx,cx,cy,bw/2,bh/2);
+    }else{
+     drawRoundedRectPath(ctx,bx,by,bw,bh,Math.min(bw,bh)*0.42);
+    }
+   };
+   drawBody();
+   ctx.fill();
+   ctx.stroke();
+
+   // Re-fill inner tail seam for speech/shout so no black seam line crosses tail base
+   if(tail!=='none'&&(type==='speech'||type==='shout')){
+    const isLeft=tail==='bl'||tail==='tl';
+    const isTop=tail==='tl'||tail==='tr';
+    const dirX=isLeft?-1:1,dirY=isTop?-1:1;
+    const tailLen=Math.max(12,Math.round(fontPx*0.92));
+    const base1X=cx+dirX*bw*0.13,base2X=cx+dirX*bw*0.29,baseY=cy+dirY*(bh*0.36);
+    const tipX=cx+dirX*(bw*0.34+tailLen*0.35),tipY=cy+dirY*(bh/2+tailLen);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(base1X,baseY);
+    ctx.lineTo(tipX,tipY);
+    ctx.lineTo(base2X,baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+   }
+
+   // Text
+   ctx.fillStyle='#111827';
+   const totalH=lines.length*lineH;
+   const startY=cy-totalH/2+lineH/2;
+   lines.forEach((ln,i)=>ctx.fillText(ln,cx,startY+i*lineH));
+
+   // Selection ring in editor
+   if(selId&&b.id===selId){
+    ctx.save();
+    ctx.strokeStyle='#6366F1';
+    ctx.lineWidth=Math.max(2,Math.round(strokeW*1.1));
+    ctx.setLineDash([6,4]);
+    ctx.strokeRect(bx-5,by-5,bw+10,bh+10);
+    ctx.restore();
+   }
+   ctx.restore();
+   hitboxes.push({id:b.id,x:bx-6,y:by-6,w:bw+12,h:bh+12});
+  }
+  return hitboxes;
+ }
+
+ function openBubbleEditorModal(cutId,onSaved){
+  const st=loadStore();
+  const room=getActiveRoom(st);
+  const cutIdx=room?room.cuts.findIndex(c=>c.id===cutId):-1;
+  if(!room||cutIdx<0)return;
+  const cut=room.cuts[cutIdx];
+  const prevFocus=document.activeElement;
+  if(document.getElementById('mb524-bubble-modal'))document.getElementById('mb524-bubble-modal').remove();
+
+  let draft=(Array.isArray(cut.bubbles)?cut.bubbles:[]).map(b=>({...b}));
+  let selId=draft[0]?.id||'';
+  let cutImg=null;
+  let hitboxes=[];
+
+  const ov=el('div','mb524-modal-ov');
+  ov.id='mb524-bubble-modal';
+  ov.setAttribute('data-rd-ephemeral','');
+  ov.setAttribute('role','dialog');
+  ov.setAttribute('aria-modal','true');
+  ov.setAttribute('aria-labelledby','mb524-bubble-modal-ttl');
+  const closeModal=()=>{ov.remove();try{prevFocus?.focus?.({preventScroll:true});}catch(_){}};
+  const box=el('div','mb524-modal-box mb524-bub-box');
+
+  const head=el('div','mb524-modal-head');
+  const ttl=el('strong','mb524-modal-title',(cutIdx+1)+'컷 말풍선·대사 편집');
+  ttl.id='mb524-bubble-modal-ttl';
+  const xBtn=btn('×','mb524-modal-x',closeModal);
+  xBtn.setAttribute('aria-label','닫기');
+  head.append(ttl,xBtn);
+  box.append(head);
+
+  const stageWrap=el('div','mb524-bub-stage');
+  const cv=document.createElement('canvas');
+  cv.className='mb524-bub-canvas';
+  stageWrap.append(cv);
+  const hintLine=el('div','mb524-bub-hint','말풍선을 드래그해 원하는 위치로 옮길 수 있어요');
+  box.append(stageWrap,hintLine);
+
+  const chipBar=el('div','mb524-bub-chips');
+  const editorWrap=el('div','mb524-bub-editor');
+  box.append(chipBar,editorWrap);
+
+  const drawStage=()=>{
+   const w=720;
+   const h=cutImg?Math.round(w*(cutImg.naturalHeight/Math.max(1,cutImg.naturalWidth))):900;
+   const clampedH=Math.min(1080,Math.max(480,h));
+   if(cv.width!==w||cv.height!==clampedH){cv.width=w;cv.height=clampedH;}
+   const ctx=cv.getContext('2d');
+   if(!ctx)return;
+   if(cutImg){
+    const sc=Math.max(w/cutImg.naturalWidth,clampedH/cutImg.naturalHeight);
+    const dw=cutImg.naturalWidth*sc,dh=cutImg.naturalHeight*sc;
+    ctx.drawImage(cutImg,(w-dw)/2,(clampedH-dh)/2,dw,dh);
+   }else{
+    ctx.fillStyle='#1E2436';
+    ctx.fillRect(0,0,w,clampedH);
+    ctx.fillStyle='#94A3B8';
+    ctx.font='700 26px sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText((cutIdx+1)+'컷 이미지 미생성 (대사 미리 배치 가능)',w/2,clampedH/2);
+   }
+   hitboxes=drawCutBubbles(ctx,0,0,w,clampedH,draft,{selectedId:selId});
+  };
+
+  // Drag & select on canvas
+  let dragId='',dragDx=0,dragDy=0;
+  const toCanvasPt=e=>{
+   const r=cv.getBoundingClientRect();
+   return {
+    x:(e.clientX-r.left)*(cv.width/Math.max(1,r.width)),
+    y:(e.clientY-r.top)*(cv.height/Math.max(1,r.height))
+   };
+  };
+  cv.addEventListener('pointerdown',e=>{
+   const pt=toCanvasPt(e);
+   for(let i=hitboxes.length-1;i>=0;i--){
+    const hb=hitboxes[i];
+    if(pt.x>=hb.x&&pt.x<=hb.x+hb.w&&pt.y>=hb.y&&pt.y<=hb.y+hb.h){
+     const b=draft.find(x=>x.id===hb.id);
+     if(!b)break;
+     selId=b.id;
+     dragId=b.id;
+     dragDx=pt.x-b.x*cv.width;
+     dragDy=pt.y-b.y*cv.height;
+     try{cv.setPointerCapture(e.pointerId);}catch(_){}
+     renderControls();
+     drawStage();
+     return;
+    }
+   }
+  });
+  cv.addEventListener('pointermove',e=>{
+   if(!dragId)return;
+   const b=draft.find(x=>x.id===dragId);
+   if(!b)return;
+   const pt=toCanvasPt(e);
+   b.x=Math.min(0.92,Math.max(0.08,(pt.x-dragDx)/Math.max(1,cv.width)));
+   b.y=Math.min(0.92,Math.max(0.08,(pt.y-dragDy)/Math.max(1,cv.height)));
+   drawStage();
+  });
+  const endDrag=()=>{dragId='';};
+  cv.addEventListener('pointerup',endDrag);
+  cv.addEventListener('pointercancel',endDrag);
+
+  const TYPE_LABELS={speech:'말풍선',thought:'생각',shout:'외침',narration:'내레이션'};
+  const TAIL_LABELS=[['bl','↙ 좌하'],['br','↘ 우하'],['tl','↖ 좌상'],['tr','↗ 우상'],['none','없음']];
+  const SIZE_LABELS=[['sm','소'],['md','중'],['lg','대']];
+
+  const renderControls=()=>{
+   chipBar.replaceChildren();
+   draft.forEach((b,i)=>{
+    const cBtn=btn('#'+(i+1)+' '+(TYPE_LABELS[b.type]||'말풍선'),'mb524-bub-chip'+(b.id===selId?' is-on':''),()=>{
+     selId=b.id;
+     renderControls();
+     drawStage();
+    });
+    chipBar.append(cBtn);
+   });
+   const addBtn=btn('+ 말풍선 추가','mb524-bub-chip is-add',()=>{
+    if(draft.length>=8){window.rdToast?.('컷당 말풍선은 최대 8개까지 추가할 수 있어요','warn');return;}
+    const nb={
+     id:nextId('bub'),
+     type:'speech',
+     text:'대사를 입력하세요',
+     x:Math.min(0.75,0.28+(draft.length%3)*0.22),
+     y:Math.min(0.78,0.18+Math.floor(draft.length/3)*0.24),
+     tail:'bl',
+     size:'md'
+    };
+    draft.push(nb);
+    selId=nb.id;
+    renderControls();
+    drawStage();
+    setTimeout(()=>editorWrap.querySelector('textarea')?.focus?.(),30);
+   });
+   chipBar.append(addBtn);
+
+   editorWrap.replaceChildren();
+   const cur=draft.find(x=>x.id===selId);
+   if(!cur){
+    editorWrap.append(el('div','mb524-bub-empty','위 "+ 말풍선 추가" 버튼을 눌러 대사나 내레이션을 올려 보세요.'));
+    return;
+   }
+
+   const ta=document.createElement('textarea');
+   ta.className='mb524-bub-ta';
+   ta.rows=2;
+   ta.placeholder='대사를 입력하세요 (엔터로 줄바꿈)';
+   ta.value=cur.text||'';
+   ta.addEventListener('input',()=>{
+    cur.text=ta.value;
+    drawStage();
+   });
+   editorWrap.append(ta);
+
+   const typeRow=el('div','mb524-bub-row');
+   typeRow.append(el('span','mb524-bub-lbl','스타일'));
+   for(const [k,lbl] of Object.entries(TYPE_LABELS)){
+    typeRow.append(btn(lbl,'mb524-bub-opt'+(cur.type===k?' is-on':''),()=>{
+     cur.type=k;
+     renderControls();
+     drawStage();
+    }));
+   }
+   editorWrap.append(typeRow);
+
+   if(cur.type!=='narration'){
+    const tailRow=el('div','mb524-bub-row');
+    tailRow.append(el('span','mb524-bub-lbl','꼬리'));
+    for(const [k,lbl] of TAIL_LABELS){
+     tailRow.append(btn(lbl,'mb524-bub-opt'+((cur.tail||'bl')===k?' is-on':''),()=>{
+      cur.tail=k;
+      renderControls();
+      drawStage();
+     }));
+    }
+    editorWrap.append(tailRow);
+   }
+
+   const sizeRow=el('div','mb524-bub-row');
+   sizeRow.append(el('span','mb524-bub-lbl','크기'));
+   for(const [k,lbl] of SIZE_LABELS){
+    sizeRow.append(btn(lbl,'mb524-bub-opt'+((cur.size||'md')===k?' is-on':''),()=>{
+     cur.size=k;
+     renderControls();
+     drawStage();
+    }));
+   }
+   const delBtn=btn('삭제','mb524-bub-opt is-del',()=>{
+    draft=draft.filter(x=>x.id!==cur.id);
+    selId=draft[0]?.id||'';
+    renderControls();
+    drawStage();
+   });
+   sizeRow.append(delBtn);
+   editorWrap.append(sizeRow);
+  };
+
+  const foot=el('div','mb524-modal-foot');
+  const saveBtn=btn('저장','mb524-btn-pri',()=>{
+   const fresh=loadStore();
+   const r2=getActiveRoom(fresh);
+   const c2=r2?.cuts.find(x=>x.id===cutId);
+   if(c2){
+    c2.bubbles=draft.map(b=>({
+     id:b.id,
+     type:b.type||'speech',
+     text:String(b.text||'').trim()||'대사',
+     x:Number(b.x.toFixed(4)),
+     y:Number(b.y.toFixed(4)),
+     tail:b.tail||'bl',
+     size:b.size||'md'
+    }));
+    r2.updatedAt=Date.now();
+    saveStore(fresh);
+   }
+   closeModal();
+   if(boardEl&&!boardEl.hidden)renderBoard();
+   if(typeof onSaved==='function')onSaved();
+   window.rdToast?.((cutIdx+1)+'컷 말풍선을 저장했어요','ok');
+  });
+  const cancelBtn=btn('취소','mb524-btn-sec',closeModal);
+  foot.append(saveBtn,cancelBtn);
+  box.append(foot);
+
+  ov.append(box);
+  ov.addEventListener('click',e=>{if(e.target===ov)closeModal();});
+  document.body.append(ov);
+
+  renderControls();
+  drawStage();
+
+  // Hydrate actual cut image async
+  (async()=>{
+   const src=getCutImgSync(cut)||await loadCutImgIdb(cut.id);
+   if(!src||!ov.isConnected)return;
+   const im=new Image();
+   im.onload=()=>{
+    if(!ov.isConnected)return;
+    cutImg=im;
+    drawStage();
+   };
+   im.src=src;
+  })();
+ }
+
  function openComposeModal(){
   const st=loadStore();
   const room=getActiveRoom(st);
@@ -1912,7 +2355,7 @@
      i.onerror=()=>res(null);
      i.src=src;
     });
-    if(im)loaded.push({im,note:c.note||''});
+    if(im)loaded.push({im,note:c.note||'',bubbles:Array.isArray(c.bubbles)?c.bubbles:[]});
    }
    if(mySeq!==renderSeq||!ov.isConnected)return;
    if(!loaded.length){
@@ -1952,7 +2395,9 @@
     ctx.strokeStyle='#111827';
     ctx.lineWidth=Math.max(2,Math.round(4*scale));
     ctx.strokeRect(x,y,cellW,cellH);
-    if(item.note){
+    if(item.bubbles&&item.bubbles.length){
+     drawCutBubbles(ctx,x,y,cellW,cellH,item.bubbles);
+    }else if(item.note){
      const fontPx=Math.max(14,Math.round(26*scale));
      ctx.font='700 '+fontPx+'px sans-serif';
      const tw=Math.min(cellW-Math.round(48*scale),ctx.measureText(item.note).width+Math.round(36*scale));
@@ -1974,7 +2419,25 @@
   const bVert=btn('세로 컷 (웹툰형)','mb524-role-btn is-on',()=>{layout='vertical';bVert.classList.add('is-on');bGrid.classList.remove('is-on');drawComposite();});
   const bGrid=btn('2×2 격자형','mb524-role-btn',()=>{layout='grid';bGrid.classList.add('is-on');bVert.classList.remove('is-on');drawComposite();});
   seg.append(bVert,bGrid);
-  box.append(seg,cv);
+  const compBubRow=el('div','mb524-comp-bub-row');
+  ready.forEach((c,i)=>{
+   const cnt=Array.isArray(c.bubbles)?c.bubbles.length:0;
+   const bChip=btn((i+1)+'컷 💬'+(cnt?' '+cnt:''),'mb524-bub-chip'+(cnt?' is-on':''),()=>{
+    openBubbleEditorModal(c.id,()=>{
+     const st2=loadStore();
+     const rm2=getActiveRoom(st2);
+     const c2=rm2?.cuts.find(x=>x.id===c.id);
+     if(c2){
+      c.bubbles=Array.isArray(c2.bubbles)?c2.bubbles:[];
+      bChip.textContent=(i+1)+'컷 💬'+(c.bubbles.length?' '+c.bubbles.length:'');
+      bChip.classList.toggle('is-on',c.bubbles.length>0);
+     }
+     drawComposite();
+    });
+   });
+   compBubRow.append(bChip);
+  });
+  box.append(seg,compBubRow,cv);
   box.append(dlBtn);
   ov.append(box);
   ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
@@ -2275,6 +2738,13 @@
    const names=activeCastIds.map(id=>castList.find(x=>x.id===id)?.name).filter(Boolean);
    body.append(el('div','mb524-cut-cast-mini',names.length?names.map(n=>'• '+n).join('  '):'출연진 미지정'));
 
+   const bubCnt=Array.isArray(cut.bubbles)?cut.bubbles.length:0;
+   const bubBtn=btn('💬 '+(bubCnt?bubCnt:'대사'),'mb524-cut-bub-btn'+(bubCnt?' has-bub':''),e=>{
+    e.stopPropagation();
+    openBubbleEditorModal(cut.id);
+   });
+   bubBtn.setAttribute('aria-label',(idx+1)+'컷 말풍선 편집');
+   thumb.append(bubBtn);
    card.append(thumb,body);
    card.addEventListener('click',()=>openCutScene(cut.id));
    grid.append(card);
@@ -2564,6 +3034,8 @@
   openCastModal,
   openSlotAiCustomModal,
   openComposeModal,
+  openBubbleEditorModal,
+  drawCutBubbles,
   openRoomModal,
   renderInlineCastSheets,
   loadSharedCast,
